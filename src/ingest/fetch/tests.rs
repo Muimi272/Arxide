@@ -406,7 +406,8 @@ async fn incremental_rounds_share_canonical_source_apply_utc_readback_and_preser
     );
     assert_eq!(db.corpus_generation().unwrap(), 1);
     db.write_tx(|conn| {
-        conn.execute_batch("INSERT INTO users VALUES (1,'issuer','subject','Test',NULL,0,NULL);
+        conn.execute_batch("INSERT INTO users (user_id, issuer, subject, username, created_at)
+            VALUES (1,'issuer','subject','Test',0);
             INSERT INTO tags VALUES (1,1,'saved',0);
             INSERT INTO tagged_papers SELECT 1, paper_id, 0 FROM papers WHERE arxiv_id = '2612.0001';")?;
         Ok(())

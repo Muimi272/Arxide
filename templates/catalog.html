@@ -53,10 +53,34 @@
   </details>
 </form>
 
+{% if !missing_tags.is_empty() %}
+<p class="notice" role="status">Unavailable tags:
+  {% for tag in missing_tags %}{% if !loop.first %}, {% endif %}{% if tag.is_empty() %}(empty){% else %}{{ tag }}{% endif %}{% endfor %}
+</p>
+{% endif %}
 {% match recommendation %}
 {% when Some with (message) %}
   <p class="notice" role="status">{{ message }}</p>
 {% when None %}
+  {% if !positive_weights.is_empty() || !negative_weights.is_empty() %}
+  <details class="filters recommendation-weights">
+    <summary>SVM term weights</summary>
+    {% if !positive_weights.is_empty() %}
+    <table class="weights-table">
+      <caption>Positive weights</caption>
+      <thead><tr><th scope="col">Term</th><th scope="col">Weight</th></tr></thead>
+      <tbody>{% for term in positive_weights %}<tr><th scope="row">{{ term.text }}</th><td>{{ "{:.5}"|format(term.weight) }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+    {% if !negative_weights.is_empty() %}
+    <table class="weights-table">
+      <caption>Negative weights</caption>
+      <thead><tr><th scope="col">Term</th><th scope="col">Weight</th></tr></thead>
+      <tbody>{% for term in negative_weights %}<tr><th scope="row">{{ term.text }}</th><td>{{ "{:.5}"|format(term.weight) }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+  </details>
+  {% endif %}
   {% if cards.is_empty() %}
     <p class="notice" role="status">{% if query.q.is_empty() %}No papers on this page.{% else %}No papers match this search.{% endif %}</p>
   {% else %}
@@ -66,6 +90,7 @@
         <div class="paper-meta">
           {% match paper.updated %}{% when Some with (updated) %}<time datetime="{{ updated.datetime }}">{{ updated.date }}</time>{% when None %}{% endmatch %}
           <span class="arxiv-id">{{ paper.arxiv_id }}</span>
+          {% match paper.score %}{% when Some with (score) %}<span class="recommendation-score">Score {{ "{:.2}"|format(score) }}</span>{% when None %}{% endmatch %}
           {% include "paper-categories.html" %}
         </div>
         <h2><a href="{{ paper.detail }}">{{ paper.title }}</a></h2>

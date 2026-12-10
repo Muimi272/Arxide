@@ -68,3 +68,17 @@
 每条查询预热一次后测量 20 次，均在 300 ms 门槛内，返回至多 25 条、错误数为 0，执行计划均包含 FTS5 `MATCH`。两组导入后和重建后审计均为 `clean`，源表与 FTS 行数相同。
 
 阶段 3 在 Windows 和 Linux 通过格式、Clippy、构建和 workspace 测试，分别通过 96 和 97 项测试。Linux 额外通过真实进程的 `SIGTERM` 取消测试。目标规格验收还执行 `db migrate`、`db migrate --check` 与 `index audit`，验证空库升级到 schema v4 后可用。用旧版按 CRLF 校验值建库并导入合成数据后，在新版本按 LF 迁移升级，10 篇论文的 FTS 审计通过。Windows 的 502 条导入故障注入和一致快照恢复演练通过。实际 HTTPS 回填 `cs.AI` 的一分钟窗口，第一次新增 1 篇，第二次跳过 1 篇，索引审计为 `clean`。[抓取与迁移契约](../DEVELOPMENT_PLAN.md#arxiv-数据采集与更新)
+
+## 阶段 5 生产推荐基准
+
+在 Linux 2 vCPU、4 GiB RAM、SSD 上复用具有上述 SHA-256 的两组真实语料。用生产 FTS 基准创建库，或使用已经导入该语料的 SQLite 一致快照。取副本并通过 `DATABASE_PATH=<副本.db> cargo run --locked -- db migrate` 升级到当前 schema。在两组数据中为合成用户准备同一 `tag_llm` 及固定的正样本集合。每次发布计时从独立的测试库或未关联有效特征文件的副本开始，先准备一个空的工件目录。
+
+```sh
+cargo bench --locked --bench recommend -- --operation build --db <副本.db> --data-dir <工件目录> --report <构建报告.json> --corpus-sha256 <SHA-256> --environment 'Linux 2 vCPU / 4 GiB / SSD'
+cargo bench --locked --bench recommend -- --operation train --db <副本.db> --data-dir <工件目录> --user-id <合成用户ID> --tag tag_llm --report <训练报告.json> --corpus-sha256 <SHA-256> --environment 'Linux 2 vCPU / 4 GiB / SSD'
+```
+
+- 两次命令分别在新的 release 基准进程执行。`peak_rss_kib` 来自各进程的 Linux `/proc/self/status` `VmHWM`，包含加载的 SQLite 与工件内存。构建报告要求 `built`，`operation_seconds` 包含生产 SQLite 快照读取、特征构建、写入、校验、发布和清理。
+- 训练使用空模型缓存。`load_seconds` 是工件的读取和验证时间，`fit_seconds` 从 SQLite 标签及正样本集合解析后开始，包含 SVM 拟合、全语料打分、排序及权重抽取。`operation_seconds` 包含这些阶段、SQLite 标签解析，以及显式请求分数导出时的结果整理。报告记录收敛状态、迭代次数、语料代次和正样本数。
+- 验收 30,000 篇构建 ≤ 60 秒，单标签训练 ≤ 10 秒，两进程各 ≤ 1.5 GiB。100,000 篇记录扩展数据。对照分数时可加 `--scores <文件.json>`，输出按 arXiv ID 排列的 `[arxiv_id, decision_score]` 原始分数对。单篇对照可用只包含该论文的标签，复用同一训练入口。
+- 固定 300 篇对照运行 `cargo test --locked --lib production_features_and_svm_match_pinned_python -- --nocapture`，检查完整词表、IDF、非零分量和行范数，报告 13 组 Spearman 与 Top 20 Jaccard。[AC-004](../ACCEPTANCE_CRITERIA.md#ac-004-tf-idf-与-svm-推荐)

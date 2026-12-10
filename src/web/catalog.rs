@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 use crate::db::{accounts, papers, unix_now};
 use crate::domain::PaperCategory;
 use crate::domain::paper::is_canonical_arxiv_id;
+use crate::recommend::{
+    DEFAULT_C, KeywordWeight, Recommendation, RecommendationSource, Status, TermWeight,
+};
 use crate::{AppError, Result, search};
 
 use super::AppState;
@@ -86,6 +89,7 @@ struct CatalogOptions {
     seed: i64,
     redirect_to_seed: bool,
     updated_since: Option<i64>,
+    svm_c: f64,
 }
 
 impl CatalogOptions {
@@ -132,14 +136,14 @@ impl CatalogOptions {
         } else {
             String::new()
         };
-        query.svm_c = query
+        let svm_c = query
             .svm_c
             .trim()
             .parse::<f64>()
             .ok()
             .filter(|value| value.is_finite() && *value > 0.0)
-            .unwrap_or(0.01)
-            .to_string();
+            .unwrap_or(DEFAULT_C);
+        query.svm_c = svm_c.to_string();
         let supplied_seed = query.seed.parse::<i64>().ok().filter(|seed| *seed >= 0);
         let redirect_to_seed = rank == Rank::Random && supplied_seed.is_none();
         let seed = if redirect_to_seed {
@@ -162,6 +166,7 @@ impl CatalogOptions {
             seed,
             redirect_to_seed,
             updated_since,
+            svm_c,
         })
     }
 
@@ -183,6 +188,9 @@ struct CatalogPage {
     cards: Vec<PaperCard>,
     tag_counts: Vec<accounts::TagCount>,
     recommendation: Option<&'static str>,
+    missing_tags: Vec<String>,
+    positive_weights: Vec<TermWeight>,
+    negative_weights: Vec<TermWeight>,
     viewer: Viewer,
     previous: Option<String>,
     next: Option<String>,
@@ -200,6 +208,7 @@ struct DetailPage {
     return_to: String,
     max_tag_chars: usize,
     ai_state: &'static str,
+    keywords: std::result::Result<Vec<KeywordWeight>, &'static str>,
 }
 
 #[derive(Template)]
@@ -251,6 +260,7 @@ struct PaperCard {
     detail: String,
     summary: String,
     similar: String,
+    score: Option<f64>,
 }
 
 impl PaperCard {
@@ -282,6 +292,7 @@ impl PaperCard {
             summary: format!("{detail}#ai-summary"),
             detail,
             similar,
+            score: None,
         })
     }
 }
@@ -297,42 +308,54 @@ pub(super) async fn index(
         let url = options.query.page_url(options.page)?;
         return Ok(Redirect::temporary(&url).into_response());
     }
-    let gate = state.gate.clone();
-    let page = gate
-        .run(move || list_page(&state, &headers, options))
-        .await?;
+    let recommendation = matches!(options.rank, Rank::Tags | Rank::Paper);
+    let page = if recommendation {
+        let gate = state.gate.clone();
+        let viewer = state.clone();
+        let session = gate.run(move || viewer.resolve_session(&headers)).await?;
+        let gate = state.recommendations.gate.clone();
+        gate.run(move || list_page(&state, &session, options))
+            .await?
+    } else {
+        let gate = state.gate.clone();
+        gate.run(move || {
+            let session = state.resolve_session(&headers)?;
+            list_page(&state, &session, options)
+        })
+        .await?
+    };
     Ok(render(&page))
 }
 
 fn list_page(
     state: &AppState,
-    headers: &HeaderMap,
+    session: &SessionContext,
     viewport: CatalogOptions,
 ) -> Result<CatalogPage> {
-    let session = state.resolve_session(headers)?;
-    let tag_counts = match session.user_id {
-        Some(user_id) => state
-            .db
-            .read(|connection| accounts::tags_for_user(connection, user_id))?,
-        None => Vec::new(),
-    };
     let options = viewport.options(session.user_id);
-    let (papers, has_next, recommendation) = match viewport.rank {
+    let (cards, has_next, tag_counts, recommendation) = match viewport.rank {
         Rank::Search => {
             let page = search::search(&state.db, &viewport.query.q, options)?;
-            let papers = page
+            let cards = page
                 .hits
                 .into_iter()
-                .map(|hit| papers::PaperDetails {
-                    paper: hit.paper,
-                    associations: papers::PaperAssociations {
-                        authors: hit.authors,
-                        categories: hit.categories,
-                        tags: hit.tags,
-                    },
+                .map(|hit| {
+                    PaperCard::new(papers::PaperDetails {
+                        paper: hit.paper,
+                        associations: papers::PaperAssociations {
+                            authors: hit.authors,
+                            categories: hit.categories,
+                            tags: hit.tags,
+                        },
+                    })
                 })
-                .collect();
-            (papers, page.has_next, None)
+                .collect::<Result<_>>()?;
+            (
+                cards,
+                page.has_next,
+                catalog_tags(state, session)?,
+                Recommendation::default(),
+            )
         }
         Rank::Time | Rank::Random => {
             let order = if viewport.rank == Rank::Time {
@@ -343,31 +366,39 @@ fn list_page(
                 }
             };
             let page = papers::list(&state.db, order, options)?;
-            (page.papers, page.has_next, None)
+            let cards = page
+                .papers
+                .into_iter()
+                .map(PaperCard::new)
+                .collect::<Result<_>>()?;
+            (
+                cards,
+                page.has_next,
+                catalog_tags(state, session)?,
+                Recommendation::default(),
+            )
         }
-        Rank::Tags => {
-            let message = if session.user_id.is_none() {
-                "Sign in to use your tags for recommendations."
-            } else if viewport.query.tags.trim().is_empty() {
-                "Enter one or more tags, or use all to select every tag."
+        Rank::Tags | Rank::Paper => {
+            let source = if viewport.rank == Rank::Tags {
+                RecommendationSource::Tags(&viewport.query.tags)
             } else {
-                "Recommendations from your tags are being prepared."
+                RecommendationSource::Paper(&viewport.query.pid)
             };
-            (Vec::new(), false, Some(message))
-        }
-        Rank::Paper => {
-            let message = if viewport.query.pid.is_empty() {
-                "Enter an arXiv ID or choose Similar papers from a paper in the catalog."
-            } else {
-                "Similar paper recommendations are being prepared."
-            };
-            (Vec::new(), false, Some(message))
+            let mut page =
+                state
+                    .recommendations
+                    .page(&state.db, source, viewport.svm_c, options)?;
+            let cards = std::mem::take(&mut page.papers)
+                .into_iter()
+                .map(|(details, score)| {
+                    let mut card = PaperCard::new(details)?;
+                    card.score = Some(score);
+                    Ok(card)
+                })
+                .collect::<Result<_>>()?;
+            (cards, page.has_next, std::mem::take(&mut page.tags), page)
         }
     };
-    let cards = papers
-        .into_iter()
-        .map(PaperCard::new)
-        .collect::<Result<_>>()?;
     let return_to = viewport.query.page_url(viewport.page)?;
     let next = viewport
         .page
@@ -382,8 +413,11 @@ fn list_page(
         query: viewport.query,
         cards,
         tag_counts,
-        recommendation,
-        viewer: Viewer::from_session(state, &session),
+        recommendation: recommendation.status.map(recommendation_message),
+        missing_tags: recommendation.missing_tags,
+        positive_weights: recommendation.positive_weights,
+        negative_weights: recommendation.negative_weights,
+        viewer: Viewer::from_session(state, session),
         previous,
         next,
         page_number: viewport.page,
@@ -391,6 +425,15 @@ fn list_page(
         max_query_chars: search::MAX_QUERY_CHARS,
         max_tag_chars: MAX_TAG_CHARS,
     })
+}
+
+fn catalog_tags(state: &AppState, session: &SessionContext) -> Result<Vec<accounts::TagCount>> {
+    match session.user_id {
+        Some(user_id) => state
+            .db
+            .read(|connection| accounts::tags_for_user(connection, user_id)),
+        None => Ok(Vec::new()),
+    }
 }
 
 #[derive(Deserialize)]
@@ -411,8 +454,14 @@ pub(super) async fn inspect(
     let page = gate
         .run(move || {
             let session = state.resolve_session(&headers)?;
-            let details = papers::detail(&state.db, &query.pid, session.user_id)?
-                .ok_or_else(|| AppError::not_found("That arXiv paper is unavailable."))?;
+            let (details, keywords) = state.db.read_snapshot(|connection| {
+                let details = papers::detail(connection, &query.pid, session.user_id)?
+                    .ok_or_else(|| AppError::not_found("That arXiv paper is unavailable."))?;
+                let keywords = state
+                    .recommendations
+                    .keywords(connection, details.paper.paper_id)?;
+                Ok((details, keywords))
+            })?;
             let paper = PaperCard::new(details)?;
             let ai_state = if !state.config.llm_enabled {
                 "AI reading is disabled on this instance."
@@ -425,10 +474,50 @@ pub(super) async fn inspect(
                 viewer: Viewer::from_session(&state, &session),
                 max_tag_chars: MAX_TAG_CHARS,
                 ai_state,
+                keywords: keywords.map_err(keyword_message),
             })
         })
         .await?;
     Ok(render(&page))
+}
+
+fn recommendation_message(status: Status) -> &'static str {
+    match status {
+        Status::SignIn => "Sign in to use your tags for recommendations.",
+        Status::SelectTags => "Enter one or more tags, or use all to select every tag.",
+        Status::SelectPaper => {
+            "Enter an arXiv ID or choose Similar papers from a paper in the catalog."
+        }
+        Status::UnknownTags => "None of the selected tags is available.",
+        Status::MissingPaper => "That arXiv paper is unavailable for recommendations.",
+        Status::Pending => "Recommendations are being prepared for the current corpus.",
+        Status::InvalidArtifact => {
+            "The recommendation feature file could not be verified. Arxide will try to rebuild it."
+        }
+        Status::EmptyCorpus => "Add papers to the corpus to use recommendations.",
+        Status::EmptyVocabulary => {
+            "The current corpus has no terms that meet the recommendation frequency thresholds."
+        }
+        Status::EmptyRow => "This paper has no nonzero features in the current vocabulary.",
+        Status::NoPositiveSamples => "The selected tags contain no papers for training.",
+        Status::NoNegativeSamples => {
+            "The selection covers the entire corpus. Choose a smaller selection for training."
+        }
+        Status::InvalidC => "SVM C is too small or too large for these training samples.",
+        Status::DidNotConverge => {
+            "SVM training did not converge. Try a lower SVM C or a different selection."
+        }
+    }
+}
+
+fn keyword_message(status: Status) -> &'static str {
+    match status {
+        Status::Pending => "TF-IDF weights are being prepared for the current corpus.",
+        Status::InvalidArtifact => {
+            "The TF-IDF feature file could not be verified. Arxide will try to rebuild it."
+        }
+        _ => recommendation_message(status),
+    }
 }
 
 pub(super) async fn stats(

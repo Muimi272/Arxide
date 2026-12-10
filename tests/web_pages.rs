@@ -91,11 +91,8 @@ async fn catalog_keeps_upstream_parameters_and_get_range_pagination() {
     );
     assert!(pending.body.contains("value=\"0.2\""));
     let similar = http_get(server.addr, "/?rank=pid&pid=2612.00001").await;
-    assert!(
-        similar
-            .body
-            .contains("Similar paper recommendations are being prepared.")
-    );
+    assert_eq!(similar.status, 200);
+    assert!(similar.body.contains("current corpus"));
     server.stop().await;
 }
 

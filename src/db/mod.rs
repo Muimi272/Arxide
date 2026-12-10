@@ -138,12 +138,17 @@ impl Db {
 
     /// Read multiple queries from one SQLite snapshot.
     pub fn read_snapshot<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        self.read(|connection| {
-            let transaction = connection.unchecked_transaction()?;
-            let value = f(&transaction)?;
-            transaction.commit()?;
-            Ok(value)
-        })
+        self.read(|connection| read_snapshot(connection, f))
+    }
+
+    /// Read a snapshot on a separate read-only connection. Bounded feature
+    /// construction and recommendation jobs use this without taking a reader
+    /// from the pool that serves browse, search and health checks.
+    pub(crate) fn read_dedicated_snapshot<T>(
+        &self,
+        f: impl FnOnce(&Connection) -> Result<T>,
+    ) -> Result<T> {
+        read_snapshot(&open_read_only_connection(&self.path)?, f)
     }
 
     /// Run `f` inside one immediate corpus transaction.
@@ -930,7 +935,17 @@ fn pragma_flag(connection: &Connection, name: &str) -> Result<bool> {
     Ok(value != 0)
 }
 
-fn read_corpus_generation(connection: &Connection) -> Result<i64> {
+fn read_snapshot<T>(
+    connection: &Connection,
+    f: impl FnOnce(&Connection) -> Result<T>,
+) -> Result<T> {
+    let transaction = connection.unchecked_transaction()?;
+    let value = f(&transaction)?;
+    transaction.commit()?;
+    Ok(value)
+}
+
+pub(crate) fn read_corpus_generation(connection: &Connection) -> Result<i64> {
     if !migrations::table_exists(connection, "instance_settings")? {
         return Err(AppError::migration(
             "corpus writes require the current schema; run `arxide db migrate`",

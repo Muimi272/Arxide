@@ -152,17 +152,50 @@ pub(crate) fn list(db: &Db, ordering: SortOrder, options: PaperPageOptions) -> R
     })
 }
 
-pub(crate) fn detail(db: &Db, id: &str, user_id: Option<i64>) -> Result<Option<PaperDetails>> {
-    db.read_snapshot(|connection| {
-        let paper = connection.prepare_cached(
-            "SELECT paper_id, arxiv_id, version, title, abstract, submitted_at, updated_at, abs_url, pdf_url
-             FROM papers WHERE arxiv_id = ?1",
-        )?.query_row([id], paper_from_row).optional()?;
-        let Some(paper) = paper else { return Ok(None) };
-        let associations = load_associations(connection, user_id, &[paper.paper_id])?
-            .remove(&paper.paper_id).unwrap_or_default();
-        Ok(Some(PaperDetails { paper, associations }))
-    })
+pub(crate) fn detail(
+    connection: &Connection,
+    id: &str,
+    user_id: Option<i64>,
+) -> Result<Option<PaperDetails>> {
+    let paper = connection.prepare_cached(
+        "SELECT paper_id, arxiv_id, version, title, abstract, submitted_at, updated_at, abs_url, pdf_url
+         FROM papers WHERE arxiv_id = ?1",
+    )?.query_row([id], paper_from_row).optional()?;
+    let Some(paper) = paper else { return Ok(None) };
+    let associations = load_associations(connection, user_id, &[paper.paper_id])?
+        .remove(&paper.paper_id)
+        .unwrap_or_default();
+    Ok(Some(PaperDetails {
+        paper,
+        associations,
+    }))
+}
+
+pub(crate) fn details_for_ids(
+    connection: &Connection,
+    user_id: Option<i64>,
+    paper_ids: &[i64],
+) -> Result<Vec<PaperDetails>> {
+    if paper_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids = encode_ids(paper_ids)?;
+    let mut statement = connection.prepare_cached(
+        "SELECT p.paper_id, p.arxiv_id, p.version, p.title, p.abstract, p.submitted_at,
+                p.updated_at, p.abs_url, p.pdf_url
+         FROM json_each(?1) ids JOIN papers p ON p.paper_id = ids.value ORDER BY ids.key",
+    )?;
+    let papers = statement
+        .query_map([ids], paper_from_row)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut associations = load_associations(connection, user_id, paper_ids)?;
+    Ok(papers
+        .into_iter()
+        .map(|paper| PaperDetails {
+            associations: associations.remove(&paper.paper_id).unwrap_or_default(),
+            paper,
+        })
+        .collect())
 }
 
 pub(crate) fn paper_from_row(row: &Row<'_>) -> rusqlite::Result<Paper> {
@@ -188,8 +221,7 @@ pub(crate) fn load_associations(
         return Ok(HashMap::new());
     }
     let mut by_id: HashMap<i64, PaperAssociations> = HashMap::with_capacity(paper_ids.len());
-    let ids = serde_json::to_string(paper_ids)
-        .map_err(|err| AppError::internal(format!("encode page paper IDs: {err}")))?;
+    let ids = encode_ids(paper_ids)?;
     let mut authors = connection.prepare_cached(
         "SELECT pa.paper_id, a.display_name FROM paper_authors pa
          JOIN authors a ON a.author_id = pa.author_id
@@ -236,6 +268,11 @@ pub(crate) fn load_associations(
         }
     }
     Ok(by_id)
+}
+
+fn encode_ids(paper_ids: &[i64]) -> Result<String> {
+    serde_json::to_string(paper_ids)
+        .map_err(|err| AppError::internal(format!("encode page paper IDs: {err}")))
 }
 
 pub(crate) struct CorpusStats {

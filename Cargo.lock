@@ -107,6 +107,7 @@ dependencies = [
  "httpdate",
  "ipnet",
  "quick-xml",
+ "regex",
  "reqwest",
  "rusqlite",
  "serde",
@@ -120,6 +121,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "unicode-normalization",
 ]
 
 [[package]]

@@ -161,6 +161,7 @@ details > summary { min-height: 44px; padding-block: 0.55rem; font-weight: 600; 
 .paper-card > h2 a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration-thickness: 0.04em; text-decoration-color: var(--control-border); }
 .paper-card > h2 a:hover { color: var(--green); }
 .paper-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; font-size: 0.85rem; color: var(--muted); }
+.recommendation-score { color: var(--green); font-variant-numeric: tabular-nums; }
 .arxiv-id, time { font-variant-numeric: tabular-nums; }
 .arxiv-id { font-family: var(--mono); font-size: 0.86rem; color: var(--muted); }
 .categories, .tag-list { display: flex; flex-wrap: wrap; gap: 0.25rem 0.4rem; list-style: none; padding: 0; margin: 0; }
@@ -209,11 +210,14 @@ dd { margin: 0; }
 .stat-overview div { border-block-start: 2px solid var(--green); padding-block: 0.75rem; }
 .stat-overview dt { color: var(--muted); font-weight: 600; }
 .stat-overview dd { font: 400 clamp(1.6rem, 4vw, 3.4rem)/1.15 var(--display); }
-.stats-table { width: min(100%, 40rem); border-collapse: collapse; }
-.stats-table th, .stats-table td { padding: 0.6rem; border-block-end: 1px solid var(--rule); text-align: end; }
-.stats-table thead { background: var(--tint); }
-.stats-table th:first-child { text-align: start; }
-.stats-table tbody th { font-weight: 500; }
+.stats-table, .weights-table { width: min(100%, 40rem); border-collapse: collapse; }
+.stats-table th, .stats-table td, .weights-table th, .weights-table td { padding: 0.6rem; border-block-end: 1px solid var(--rule); text-align: end; }
+.stats-table thead, .weights-table thead { background: var(--tint); }
+.stats-table th:first-child, .weights-table th:first-child { text-align: start; }
+.stats-table tbody th, .weights-table tbody th { font-weight: 500; }
+.weights-table { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.weights-table caption { padding-block: 0.65rem; text-align: start; font-weight: 600; }
+.recommendation-weights { margin-block: 1rem; }
 .about { max-width: 72ch; }
 
 @media (max-width: 42rem) {

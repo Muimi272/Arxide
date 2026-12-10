@@ -33,7 +33,18 @@
   </section>
   <section id="weights" class="detail-section" aria-labelledby="weights-heading">
     <h2 id="weights-heading">Keyword weights</h2>
-    <p role="status">TF-IDF weights are being prepared.</p>
+    {% match keywords %}
+    {% when Ok with (weights) %}
+    <table class="weights-table">
+      <thead><tr><th scope="col">Term</th><th scope="col">TF-IDF</th><th scope="col">IDF</th></tr></thead>
+      <tbody>
+      {% for term in weights %}
+        <tr><th scope="row">{{ term.text }}</th><td>{{ "{:.5}"|format(term.tfidf) }}</td><td>{{ "{:.5}"|format(term.idf) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% when Err with (message) %}<p role="status">{{ message }}</p>
+    {% endmatch %}
   </section>
   <section id="ai-summary" class="detail-section" aria-labelledby="summary-heading">
     <h2 id="summary-heading">AI reading</h2>

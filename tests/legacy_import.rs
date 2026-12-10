@@ -379,6 +379,28 @@ fn reimporting_the_baseline_package_changes_nothing() {
     let expected = expected_report("baseline");
     import::run(temp.db(), &package, &map, ImportMode::Import).expect("first import");
     let after_first = snapshot(temp.db());
+    let revisions = || {
+        temp.db()
+            .read(|connection| {
+                let mut statement = connection.prepare(
+                    "SELECT u.tag_revision, count(DISTINCT t.tag_id) + count(tp.paper_id)
+             FROM users u LEFT JOIN tags t ON t.user_id = u.user_id
+             LEFT JOIN tagged_papers tp ON tp.tag_id = t.tag_id
+             GROUP BY u.user_id ORDER BY u.user_id",
+                )?;
+                Ok(statement
+                    .query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?)
+            })
+            .unwrap()
+    };
+    let initial_revisions = revisions();
+    assert!(initial_revisions.iter().any(|&(revision, _)| revision > 0));
+    assert!(
+        initial_revisions
+            .iter()
+            .all(|(revision, changes)| revision == changes)
+    );
 
     let outcome = import::run(temp.db(), &package, &map, ImportMode::Import).expect("reimport");
 
@@ -388,6 +410,7 @@ fn reimporting_the_baseline_package_changes_nothing() {
     assert_eq!(outcome.report.papers.committed_batches, 0);
     assert_eq!(outcome.report.users.transactions_committed, 0);
     assert_eq!(snapshot(temp.db()), after_first);
+    assert_eq!(revisions(), initial_revisions);
     assert_state(temp.db(), &expected["state_after_import"]);
 }
 

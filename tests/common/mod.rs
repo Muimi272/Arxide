@@ -265,6 +265,7 @@ pub fn web_state(config: Config, keys: SessionKeyRing) -> (AppState, Arc<Db>) {
         gate: BlockingGate::new(config.db_pool_size),
         sessions: SessionStore::new(Arc::clone(&db), keys),
         identity: Arc::new(AnonymousAdapter),
+        recommendations: arxide::recommend::RecommendationService::new(&config.data_dir),
         instance_lock: None,
     };
     (state, db)

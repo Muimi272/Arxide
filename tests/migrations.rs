@@ -309,12 +309,12 @@ fn applying_the_first_migration_then_migrating_reaches_the_latest_version() {
 
     let full = migrations::default_set().expect("default migration set");
     let second = db.migrate_with(&full).expect("apply remaining migrations");
-    assert_eq!(second.applied, vec![2, 3, 4]);
+    assert_eq!(second.applied, vec![2, 3, 4, 5]);
     assert_eq!(
         db.schema_version().expect("schema version"),
         full.latest_version()
     );
-    assert_eq!(common::count_rows(&db, "schema_migrations"), 4);
+    assert_eq!(common::count_rows(&db, "schema_migrations"), 5);
     assert_eq!(common::count_rows(&db, "paper_fts"), 0);
     assert!(db.check_migrations_with(&full).expect("check").is_clean());
 }
@@ -361,6 +361,125 @@ fn a_failing_migration_rolls_back_to_the_previous_version() {
     let status = db.check_migrations_with(&set).expect("check after failure");
     assert_eq!(status.pending, vec![2]);
     assert_eq!(status.settings_schema_version, Some(1));
+}
+
+#[test]
+fn v5_upgrade_and_failed_migration_preserve_a_populated_v4_database() {
+    let directory = tempfile::tempdir().unwrap();
+    let db = Db::open_path(&directory.path().join("v4.db"), 1).unwrap();
+    let full = MigrationSet::embedded().unwrap();
+    let v4 = MigrationSet::from_migrations(full.migrations()[..4].to_vec()).unwrap();
+    assert_eq!(db.migrate_with(&v4).unwrap().current_version, 4);
+    let paper = db
+        .write(|tx| tx.upsert_paper(&common::sample_paper("2401.00001")))
+        .unwrap();
+    db.write_tx(|connection| {
+        connection.execute_batch(
+            "INSERT INTO users (user_id, issuer, subject, username, created_at)
+                 VALUES (1, 'test', 'one', 'one', 0), (2, 'test', 'two', 'two', 0);
+             INSERT INTO tags (tag_id, user_id, name, created_at) VALUES (1, 1, 'read', 0);
+             INSERT INTO derived_artifacts (kind, generation, path, checksum, created_at)
+                 VALUES ('tfidf', 1, 'old.bin', 'old', 0);",
+        )?;
+        connection.execute("INSERT INTO tagged_papers VALUES (1, ?1, 0)", [paper])?;
+        Ok(())
+    })
+    .unwrap();
+    let mut broken = full.migrations().to_vec();
+    broken
+        .last_mut()
+        .unwrap()
+        .sql
+        .push_str("\nCREATE TABLE users (fail INTEGER);");
+    let broken = MigrationSet::from_migrations(broken).unwrap();
+    assert_eq!(
+        db.migrate_with(&broken).unwrap_err().code(),
+        "migration_error"
+    );
+    assert!(db.check_migrations_with(&v4).unwrap().is_clean());
+    assert!(!common::schema_objects(&db).contains("trigger:tags_revision_insert"));
+    db.read(|connection| {
+        assert!(
+            connection
+                .prepare("SELECT tag_revision FROM users")
+                .is_err()
+        );
+        assert!(
+            connection
+                .prepare("SELECT format_version FROM derived_artifacts")
+                .is_err()
+        );
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(db.migrate_with(&full).unwrap().applied, [5]);
+    assert!(db.check_migrations_with(&full).unwrap().is_clean());
+    assert_eq!(common::count_rows(&db, "tagged_papers"), 1);
+    assert_eq!(common::count_rows(&db, "paper_fts"), 1);
+    assert_eq!(common::corpus_generation(&db), 1);
+    assert_eq!(
+        db.read(|connection| Ok(connection.query_row(
+            "SELECT format_version FROM derived_artifacts WHERE kind = 'tfidf'",
+            [],
+            |row| row.get::<_, i64>(0)
+        )?))
+        .unwrap(),
+        0
+    );
+
+    let revisions = || {
+        db.read(|connection| {
+            let mut statement =
+                connection.prepare("SELECT tag_revision FROM users ORDER BY user_id")?;
+            Ok(statement
+                .query_map([], |row| row.get::<_, i64>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .unwrap()
+    };
+    assert_eq!(revisions(), [0, 0]);
+    db.write_tx(|connection| {
+        connection.execute_batch(
+            "INSERT INTO tagged_papers SELECT * FROM tagged_papers WHERE tag_id = 1 ON CONFLICT DO NOTHING;
+             UPDATE tags SET name = name WHERE tag_id = 1;
+             UPDATE tagged_papers SET added_at = added_at;
+             DELETE FROM tags WHERE tag_id = 999;",
+        )?;
+        Ok(())
+    }).unwrap();
+    assert_eq!(revisions(), [0, 0]);
+    let failed = db.write_tx(|connection| -> arxide::Result<()> {
+        connection.execute("DELETE FROM tags WHERE tag_id = 1", [])?;
+        Err(arxide::AppError::internal("injected tag rollback"))
+    });
+    assert!(failed.is_err());
+    assert_eq!(revisions(), [0, 0]);
+    assert_eq!(common::count_rows(&db, "tagged_papers"), 1);
+    db.write_tx(|connection| {
+        connection.execute("UPDATE tags SET user_id = 2 WHERE tag_id = 1", [])?;
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(revisions(), [1, 1]);
+    assert_eq!(common::corpus_generation(&db), 1);
+    db.write(|tx| tx.delete_paper(paper)).unwrap();
+    assert_eq!(revisions(), [1, 2]);
+    assert_eq!(common::count_rows(&db, "tagged_papers"), 0);
+    assert_eq!(common::corpus_generation(&db), 2);
+    db.write_tx(|connection| {
+        connection.execute("DELETE FROM tags WHERE tag_id = 1", [])?;
+        assert!(
+            connection
+                .prepare("PRAGMA foreign_key_check")?
+                .query([])?
+                .next()?
+                .is_none()
+        );
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(revisions(), [1, 3]);
+    assert_eq!(common::corpus_generation(&db), 2);
 }
 
 #[test]
@@ -413,7 +532,7 @@ fn migrate_check_reports_pending_and_incompatible_states_without_writing() {
     let missing = migrations::check_path(&db_path, &set).expect("check missing database");
     assert!(missing.database_missing);
     assert!(!missing.is_clean());
-    assert_eq!(missing.pending, vec![1, 2, 3, 4]);
+    assert_eq!(missing.pending, vec![1, 2, 3, 4, 5]);
     assert!(!db_path.exists(), "the check must not create the database");
 
     let db = Db::open_path(&db_path, 1).expect("open database");
@@ -427,13 +546,13 @@ fn migrate_check_reports_pending_and_incompatible_states_without_writing() {
 
     let pending = db.check_migrations_with(&set).expect("check pending");
     assert!(!pending.is_clean());
-    assert_eq!(pending.pending, vec![2, 3, 4]);
+    assert_eq!(pending.pending, vec![2, 3, 4, 5]);
     assert!(pending.incompatible.is_empty());
     assert_eq!(pending.settings_schema_version, Some(1));
 
     let read_only = migrations::check_path(&db_path, &set).expect("read-only check");
     assert!(!read_only.database_missing);
-    assert_eq!(read_only.pending, vec![2, 3, 4]);
+    assert_eq!(read_only.pending, vec![2, 3, 4, 5]);
 
     assert_eq!(common::count_rows(&db, "schema_migrations"), applied_before);
     assert_eq!(

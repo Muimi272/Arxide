@@ -18,6 +18,7 @@ use arxide::ingest::{
     import::{self, ExportPackage, IdentityMap, ImportMode},
 };
 use arxide::logging;
+use arxide::recommend;
 use arxide::web::server;
 use clap::Parser;
 use serde::Serialize;
@@ -72,9 +73,7 @@ fn dispatch(command: &Command, config: &Arc<Config>) -> Result<u8> {
         Command::Fetch(args) => run_fetch(config, args),
         Command::Index { command } => index(config, command),
         Command::Features { command } => match command {
-            FeaturesCommand::Build => Err(AppError::not_implemented(
-                "features build is implemented in phase 5",
-            )),
+            FeaturesCommand::Build => build_features(config),
         },
         Command::Mail { command } => match command {
             MailCommand::Digest { dry_run } => Err(AppError::not_implemented(format!(
@@ -118,6 +117,15 @@ fn index(config: &Config, command: &IndexCommand) -> Result<u8> {
             Ok(0)
         }
     }
+}
+
+fn build_features(config: &Config) -> Result<u8> {
+    check_schema(config)?;
+    db::ensure_required_directories(config)?;
+    let db = Db::open(config)?;
+    let report = recommend::build_features(&db, &config.data_dir)?;
+    print_json(&report)?;
+    Ok(report.exit_code())
 }
 
 fn print_json(report: &impl Serialize) -> Result<()> {

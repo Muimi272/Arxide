@@ -10,11 +10,13 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use tokio::net::TcpListener;
+use tokio::sync::watch;
 
 use crate::config::{Config, SecretPresenceEntry};
 use crate::db::{self, BlockingGate, Db, InstanceLock};
 use crate::domain::identity::{AnonymousAdapter, IdentityAdapter, TrustedProxyAdapter};
 use crate::error::{AppError, Result};
+use crate::recommend::RecommendationService;
 
 use super::session::{SessionKeyRing, SessionStore};
 use super::{AppState, router};
@@ -41,15 +43,29 @@ impl Server {
     /// Serve until `shutdown` resolves, then let in-flight requests finish.
     /// Dropping the returned future and this server releases the instance lock.
     pub async fn run(self, shutdown: impl Future<Output = ()> + Send + 'static) -> Result<()> {
+        let (stop, receiver) = watch::channel(false);
+        let maintenance = tokio::spawn(
+            self.state
+                .recommendations
+                .clone()
+                .maintain(Arc::clone(&self.state.db), receiver),
+        );
+        let stop_on_shutdown = stop.clone();
         let app = router(self.state.clone());
-        axum::serve(
+        let result = axum::serve(
             self.listener,
             app.into_make_service_with_connect_info::<SocketAddr>(),
         )
-        .with_graceful_shutdown(shutdown)
-        .await
-        .map_err(|err| AppError::internal(format!("http server failed: {err}")))?;
-        Ok(())
+        .with_graceful_shutdown(async move {
+            shutdown.await;
+            let _ = stop_on_shutdown.send(true);
+        })
+        .await;
+        let _ = stop.send(true);
+        if let Err(error) = maintenance.await {
+            tracing::error!(%error, "TF-IDF maintenance stopped unexpectedly");
+        }
+        result.map_err(|err| AppError::internal(format!("http server failed: {err}")))
     }
 }
 
@@ -88,6 +104,7 @@ pub async fn prepare(config: Arc<Config>) -> Result<Server> {
         gate: BlockingGate::new(config.db_pool_size),
         sessions,
         identity,
+        recommendations: RecommendationService::new(&config.data_dir),
         instance_lock: Some(Arc::new(lock)),
     };
 

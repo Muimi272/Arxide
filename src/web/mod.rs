@@ -26,6 +26,7 @@ use crate::config::Config;
 use crate::db::{BlockingGate, Db, InstanceLock};
 use crate::domain::identity::{DEV_LOGIN_ISSUER, IdentityAdapter, Role};
 use crate::error::{AppError, Result};
+use crate::recommend::RecommendationService;
 
 use session::{EnsuredSession, SessionContext, SessionId, SessionStore, cookie_value};
 use views::{WebError, WebResult};
@@ -43,6 +44,8 @@ pub struct AppState {
     pub sessions: SessionStore,
     /// Identity adapter consulted only by the login endpoint.
     pub identity: Arc<dyn IdentityAdapter>,
+    /// Generation-matched features and recommendation fits.
+    pub recommendations: RecommendationService,
     /// Instance lock held by this process, `None` when no lock is held.
     pub instance_lock: Option<Arc<InstanceLock>>,
 }

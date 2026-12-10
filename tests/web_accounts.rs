@@ -332,9 +332,7 @@ async fn tags_and_email_are_user_scoped_and_logout_revokes_the_original_cookie()
     )
     .await;
     assert!(
-        tag_rank
-            .body
-            .contains("Recommendations from your tags are being prepared.")
+        tag_rank.body.contains("Unavailable tags:") && tag_rank.body.contains("current corpus")
     );
 
     let strange_tag = "笔记 / \"<mark>lit</mark>\" & science";
