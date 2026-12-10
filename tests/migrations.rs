@@ -5,8 +5,167 @@ mod common;
 
 use arxide::db::Db;
 use arxide::db::migrations::{self, MigrationSet};
+use rusqlite::{Connection, params};
+use std::{fs, path::Path, process::Command};
 
 use common::{TempDb, copy_migrations};
+
+#[test]
+fn v3_database_created_with_crlf_restores_and_upgrades_with_lf_migrations() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let source_dir = directory.path().join("source");
+    let migrations_dir = directory.path().join("crlf");
+    let restored_dir = directory.path().join("restored");
+    for path in [&source_dir, &migrations_dir, &restored_dir] {
+        fs::create_dir(path).expect("create test dirs");
+    }
+    let old_path = source_dir.join("old.db");
+    let restored_path = restored_dir.join("restored.db");
+
+    let embedded = MigrationSet::embedded().expect("embedded migrations");
+    for migration in &embedded.migrations()[..3] {
+        assert!(!migration.sql.contains('\r'), "checkout must use LF");
+        let crlf_sql = migration.sql.replace('\n', "\r\n");
+        fs::write(migrations_dir.join(&migration.file_name), crlf_sql)
+            .expect("write CRLF migration");
+    }
+    let crlf = MigrationSet::from_dir(&migrations_dir).expect("CRLF migrations");
+    let checksums = |db: &Db| {
+        db.read(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT checksum FROM schema_migrations WHERE version <= 3 ORDER BY version",
+            )?;
+            Ok(statement
+                .query_map([], |row| row.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .expect("checksums")
+    };
+    let old_checksums = {
+        let old = Db::open_path(&old_path, 1).expect("open v3 database");
+        assert_eq!(
+            old.migrate_with(&crlf).expect("apply CRLF v3").applied,
+            [1, 2, 3]
+        );
+        old.write(|tx| tx.upsert_paper(&common::sample_paper("2401.0001")))
+            .expect("seed source DB");
+        checksums(&old)
+    };
+    assert_eq!(
+        old_checksums,
+        crlf.migrations()
+            .iter()
+            .map(|row| &row.checksum)
+            .cloned()
+            .collect::<Vec<_>>()
+    );
+    assert_ne!(
+        old_checksums,
+        embedded.migrations()[..3]
+            .iter()
+            .map(|row| &row.checksum)
+            .cloned()
+            .collect::<Vec<_>>()
+    );
+    // The closed source has checkpointed. Restore its standalone SQLite file
+    // to a new directory and use the CLI without a migrations directory.
+    fs::copy(&old_path, &restored_path).expect("restore source snapshot");
+    let cli = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_arxide"))
+            .current_dir(&restored_dir)
+            .env_clear()
+            .env("DATABASE_PATH", &restored_path)
+            .args(args)
+            .output()
+            .expect("CLI")
+    };
+    let pending = cli(&["db", "migrate", "--check"]);
+    assert_eq!(pending.status.code(), Some(5));
+    let stdout = String::from_utf8(pending.stdout).expect("UTF-8 stdout");
+    assert!(stdout.contains("pending migrations: 0004"));
+    assert!(stdout.contains("incompatible migrations: none"));
+    assert!(cli(&["db", "migrate"]).status.success());
+    assert!(cli(&["db", "migrate", "--check"]).status.success());
+
+    let restored = Db::open_path(&restored_path, 1).expect("open restored DB");
+    let disk = MigrationSet::from_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations"))
+        .expect("production migrations on disk");
+    assert!(restored.check_migrations_with(&disk).unwrap().is_clean());
+    assert_eq!(checksums(&restored), old_checksums);
+    assert_eq!(common::corpus_generation(&restored), 1);
+    assert_eq!(common::count_rows(&restored, "papers"), 1);
+    assert_eq!(common::count_rows(&restored, "paper_fts"), 1);
+    assert!(common::schema_objects(&restored).contains("index:authors_display_search_idx"));
+
+    restored
+        .write_tx(|connection| {
+            let duplicate = &common::sample_paper("2401.0001").authors[0];
+            connection.execute(
+                "INSERT INTO authors (display_name, search_name) VALUES (?1, ?2)",
+                params![duplicate, duplicate.to_lowercase()],
+            )?;
+            Ok(())
+        })
+        .expect("the new index allows duplicate names");
+    assert_eq!(common::count_rows(&restored, "authors"), 3);
+
+    let modified = directory.path().join("modified");
+    fs::create_dir(&modified).unwrap();
+    for migration in disk.migrations() {
+        let sql = match migration.version {
+            2 => migration.sql.replace("prefix = '2 3'", "prefix = '3 4'"),
+            4 => migration.sql.replace('\n', "\r\n"),
+            _ => migration.sql.clone(),
+        };
+        fs::write(modified.join(&migration.file_name), sql).unwrap();
+    }
+    let modified = MigrationSet::from_dir(&modified).unwrap();
+    let rejected = restored.check_migrations_with(&modified).unwrap();
+    assert_eq!(
+        rejected
+            .incompatible
+            .iter()
+            .map(|row| row.version)
+            .collect::<Vec<_>>(),
+        [2, 4]
+    );
+    assert!(restored.migrate_with(&modified).is_err());
+    assert_eq!(checksums(&restored), old_checksums);
+}
+
+#[test]
+fn lf_records_can_be_checked_with_the_exact_published_crlf_files() {
+    let db = TempDb::new();
+    let old_migrations = db.dir().join("migrations");
+    fs::create_dir(&old_migrations).unwrap();
+    let embedded = MigrationSet::embedded().unwrap();
+    for migration in embedded.migrations() {
+        let sql = if migration.version <= 3 {
+            migration.sql.replace('\n', "\r\n")
+        } else {
+            migration.sql.clone()
+        };
+        fs::write(old_migrations.join(&migration.file_name), sql).unwrap();
+    }
+    let crlf = MigrationSet::from_dir(&old_migrations).unwrap();
+    assert!(db.db().check_migrations_with(&crlf).unwrap().is_clean());
+
+    let connection = Connection::open(db.path()).unwrap();
+    connection
+        .execute(
+            "UPDATE schema_migrations SET checksum = ?1 WHERE version = 1",
+            params!["0".repeat(64)],
+        )
+        .unwrap();
+    assert_eq!(
+        db.db()
+            .check_migrations_with(&crlf)
+            .unwrap()
+            .incompatible
+            .len(),
+        1
+    );
+}
 
 #[test]
 fn empty_database_migrates_to_the_latest_version() {
@@ -84,6 +243,7 @@ fn initial_schema_contains_every_required_table_and_index() {
     for index in [
         "papers_updated_idx",
         "paper_authors_author_idx",
+        "authors_display_search_idx",
         "paper_categories_category_idx",
         "tagged_papers_paper_idx",
         "sessions_user_idx",
@@ -149,12 +309,12 @@ fn applying_the_first_migration_then_migrating_reaches_the_latest_version() {
 
     let full = migrations::default_set().expect("default migration set");
     let second = db.migrate_with(&full).expect("apply remaining migrations");
-    assert_eq!(second.applied, vec![2, 3]);
+    assert_eq!(second.applied, vec![2, 3, 4]);
     assert_eq!(
         db.schema_version().expect("schema version"),
         full.latest_version()
     );
-    assert_eq!(common::count_rows(&db, "schema_migrations"), 3);
+    assert_eq!(common::count_rows(&db, "schema_migrations"), 4);
     assert_eq!(common::count_rows(&db, "paper_fts"), 0);
     assert!(db.check_migrations_with(&full).expect("check").is_clean());
 }
@@ -253,7 +413,7 @@ fn migrate_check_reports_pending_and_incompatible_states_without_writing() {
     let missing = migrations::check_path(&db_path, &set).expect("check missing database");
     assert!(missing.database_missing);
     assert!(!missing.is_clean());
-    assert_eq!(missing.pending, vec![1, 2, 3]);
+    assert_eq!(missing.pending, vec![1, 2, 3, 4]);
     assert!(!db_path.exists(), "the check must not create the database");
 
     let db = Db::open_path(&db_path, 1).expect("open database");
@@ -267,13 +427,13 @@ fn migrate_check_reports_pending_and_incompatible_states_without_writing() {
 
     let pending = db.check_migrations_with(&set).expect("check pending");
     assert!(!pending.is_clean());
-    assert_eq!(pending.pending, vec![2, 3]);
+    assert_eq!(pending.pending, vec![2, 3, 4]);
     assert!(pending.incompatible.is_empty());
     assert_eq!(pending.settings_schema_version, Some(1));
 
     let read_only = migrations::check_path(&db_path, &set).expect("read-only check");
     assert!(!read_only.database_missing);
-    assert_eq!(read_only.pending, vec![2, 3]);
+    assert_eq!(read_only.pending, vec![2, 3, 4]);
 
     assert_eq!(common::count_rows(&db, "schema_migrations"), applied_before);
     assert_eq!(

@@ -19,6 +19,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 
+use crate::domain::paper::is_canonical_arxiv_id;
 use crate::domain::{CategoryInput, PaperInput};
 use crate::error::{AppError, Result};
 
@@ -540,14 +541,15 @@ fn validate_users(records: Vec<RawUserRecord>) -> Result<Vec<UserRecord>> {
         if let Some(email) = &record.email {
             require_trimmed(USERS_FILE, line, "email", email)?;
         }
-        if let Some(last_active_at) = record.last_active_at {
-            if last_active_at < 0 {
-                return Err(invalid(
-                    USERS_FILE,
-                    line,
-                    "last_active_at must not be negative",
-                ));
-            }
+        if record
+            .last_active_at
+            .is_some_and(|last_active_at| last_active_at < 0)
+        {
+            return Err(invalid(
+                USERS_FILE,
+                line,
+                "last_active_at must not be negative",
+            ));
         }
 
         let mut tag_names = HashSet::new();
@@ -642,48 +644,4 @@ fn is_sha256_hex(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
-/// Whether `value` is a canonical arXiv identifier without a version suffix.
-///
-/// Modern identifiers are `YYMM.NNNN` or `YYMM.NNNNN`, historical ones are
-/// `archive[.subject]/YYMMNNN`.
-pub fn is_canonical_arxiv_id(value: &str) -> bool {
-    if let Some((prefix, digits)) = value.split_once('/') {
-        if digits.len() != 7 || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-            return false;
-        }
-        let mut parts = prefix.split('.');
-        let Some(archive) = parts.next() else {
-            return false;
-        };
-        let subject = parts.next();
-        if parts.next().is_some() {
-            return false;
-        }
-        if !is_identifier_part(archive) {
-            return false;
-        }
-        match subject {
-            Some(subject) => is_identifier_part(subject),
-            None => true,
-        }
-    } else {
-        let Some((year_month, number)) = value.split_once('.') else {
-            return false;
-        };
-        year_month.len() == 4
-            && year_month.bytes().all(|byte| byte.is_ascii_digit())
-            && (number.len() == 4 || number.len() == 5)
-            && number.bytes().all(|byte| byte.is_ascii_digit())
-    }
-}
-
-fn is_identifier_part(value: &str) -> bool {
-    let mut bytes = value.bytes();
-    match bytes.next() {
-        Some(first) if first.is_ascii_alphabetic() => {}
-        _ => return false,
-    }
-    bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }

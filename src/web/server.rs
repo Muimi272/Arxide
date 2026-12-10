@@ -105,32 +105,7 @@ pub async fn prepare(config: Arc<Config>) -> Result<Server> {
 /// Run `arxide serve`: prepare, then serve until Ctrl-C or SIGTERM.
 pub async fn serve(config: Arc<Config>) -> Result<()> {
     let server = prepare(config).await?;
-    server.run(shutdown_signal()).await
-}
-
-async fn shutdown_signal() {
-    let interrupt = async {
-        if let Err(err) = tokio::signal::ctrl_c().await {
-            tracing::error!(error = %err, "could not listen for Ctrl-C");
-        }
-    };
-
-    #[cfg(unix)]
-    let terminate = async {
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            Ok(mut signal) => {
-                signal.recv().await;
-            }
-            Err(err) => tracing::error!(error = %err, "could not listen for SIGTERM"),
-        }
-    };
-    #[cfg(not(unix))]
-    let terminate = std::future::pending::<()>();
-
-    tokio::select! {
-        _ = interrupt => tracing::info!("received Ctrl-C, shutting down"),
-        _ = terminate => tracing::info!("received SIGTERM, shutting down"),
-    }
+    server.run(crate::shutdown::signal()).await
 }
 
 fn log_startup_summary(

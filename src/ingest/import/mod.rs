@@ -297,13 +297,15 @@ fn import_papers(
                     match db.write_if_changed(|tx| {
                         let classifications = classify_batch(tx.connection(), chunk)?;
                         let mut written = 0usize;
+                        let mut features_changed = false;
                         for (record, classification) in chunk.iter().zip(&classifications) {
                             if classification.action.needs_write() {
-                                tx.upsert_paper(&record.to_paper_input())?;
+                                features_changed |=
+                                    tx.upsert_paper_with_feature_change(&record.to_paper_input())?;
                                 written += 1;
                             }
                         }
-                        Ok(((classifications, written), written > 0))
+                        Ok(((classifications, written), features_changed))
                     }) {
                         Ok((classifications, written)) => (classifications, written, true),
                         Err(err) => {
@@ -486,10 +488,10 @@ fn load_existing_papers(
         while let Some(row) = rows.next()? {
             let paper_id: i64 = row.get(0)?;
             let display_name: String = row.get(1)?;
-            if let Some(arxiv_id) = by_paper_id.get(&paper_id) {
-                if let Some(paper) = papers.get_mut(arxiv_id) {
-                    paper.authors.push(display_name);
-                }
+            if let Some(arxiv_id) = by_paper_id.get(&paper_id)
+                && let Some(paper) = papers.get_mut(arxiv_id)
+            {
+                paper.authors.push(display_name);
             }
         }
     }
@@ -507,10 +509,10 @@ fn load_existing_papers(
             let paper_id: i64 = row.get(0)?;
             let code: String = row.get(1)?;
             let is_primary = row.get::<_, i64>(2)? != 0;
-            if let Some(arxiv_id) = by_paper_id.get(&paper_id) {
-                if let Some(paper) = papers.get_mut(arxiv_id) {
-                    paper.categories.insert((code, is_primary));
-                }
+            if let Some(arxiv_id) = by_paper_id.get(&paper_id)
+                && let Some(paper) = papers.get_mut(arxiv_id)
+            {
+                paper.categories.insert((code, is_primary));
             }
         }
     }

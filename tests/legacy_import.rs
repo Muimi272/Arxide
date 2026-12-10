@@ -9,7 +9,9 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use arxide::db::Db;
-use arxide::ingest::import::{self, ExportPackage, IdentityMap, ImportMode, ImportReport};
+use arxide::ingest::import::{
+    self, CategoryRecord, ExportPackage, IdentityMap, ImportMode, ImportReport,
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -39,6 +41,54 @@ fn load(scenario: &str) -> (ExportPackage, IdentityMap) {
     let package = ExportPackage::load(&export_dir(scenario)).expect("load export package");
     let map = IdentityMap::load(&identity_map_path(scenario)).expect("load identity map");
     (package, map)
+}
+
+#[test]
+fn metadata_only_import_commits_its_batch_and_preserves_the_feature_generation() {
+    let db = TempDb::new();
+    let (mut package, map) = load("baseline");
+    let initial = import::run(db.db(), &package, &map, ImportMode::Import).unwrap();
+    assert!(!initial.failed());
+    let generation = common::corpus_generation(db.db());
+    let paper = package
+        .papers
+        .iter_mut()
+        .find(|paper| paper.authors.len() > 1)
+        .unwrap();
+    let paper_id = common::paper_id(db.db(), &paper.arxiv_id).unwrap();
+
+    paper.version += 1;
+    paper.updated_at += 60;
+    paper.abs_url = format!("https://arxiv.org/abs/{}v{}", paper.arxiv_id, paper.version);
+    paper.pdf_url = format!("https://arxiv.org/pdf/{}v{}", paper.arxiv_id, paper.version);
+    paper.categories = vec![CategoryRecord {
+        code: "cs.RO".into(),
+        is_primary: true,
+    }];
+    let updated = import::run(db.db(), &package, &map, ImportMode::Import).unwrap();
+    assert!(!updated.failed());
+    assert_eq!(updated.report.papers.updated, 1);
+    assert_eq!(updated.report.papers.committed_batches, 1);
+    assert_eq!(updated.report.corpus_generation.batches_committed, 1);
+    assert_eq!(updated.report.corpus_generation.after, generation);
+    assert_eq!(common::fts_document(db.db(), paper_id).unwrap().3, "cs.RO");
+
+    let paper = package
+        .papers
+        .iter_mut()
+        .find(|paper| paper.authors.len() > 1)
+        .unwrap();
+    paper.updated_at += 1;
+    paper.authors.reverse();
+    let ordered_authors = paper.authors.join(" ");
+    let changed = import::run(db.db(), &package, &map, ImportMode::Import).unwrap();
+    assert!(!changed.failed());
+    assert_eq!(changed.report.papers.updated, 1);
+    assert_eq!(changed.report.corpus_generation.after, generation + 1);
+    assert_eq!(
+        common::fts_document(db.db(), paper_id).unwrap().1,
+        ordered_authors
+    );
 }
 
 fn report_value(report: &ImportReport) -> Value {

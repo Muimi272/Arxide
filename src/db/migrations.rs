@@ -9,7 +9,8 @@
 //!
 //! Released migration files are never modified; a recorded checksum that no
 //! longer matches the file on disk is reported as incompatible by
-//! [`check`] and refused by [`apply`].
+//! [`check`] and refused by [`apply`]. The three migrations released before
+//! the LF checkout rule accept either of their exact released byte hashes.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -36,6 +37,31 @@ const EMBEDDED: &[(&str, &[u8])] = &[
     (
         "0003_legacy_account_claims.sql",
         include_bytes!("../../migrations/0003_legacy_account_claims.sql"),
+    ),
+    (
+        "0004_authors_name_index.sql",
+        include_bytes!("../../migrations/0004_authors_name_index.sql"),
+    ),
+];
+
+// The previous release stored the hash of the checkout bytes, which could
+// differ between Windows and Linux. Only these exact released files are
+// interchangeable across the two line endings. Keep recorded hashes intact.
+const RELEASED_LINE_ENDING_HASHES: &[(&str, &str, &str)] = &[
+    (
+        "0001_initial.sql",
+        "db41d8bfe4de6aaa521de289d14cc02c0cf6047eb7d4281b3c1a49d3f472e37c",
+        "0f69b791dd36085fff16b3c8268131ff9da4086c1cb4499b5c6a989dbed884d7",
+    ),
+    (
+        "0002_paper_fts.sql",
+        "ec6b34f53b69d0a2ec5c0f381c13ee43b2da1775f2571c5f7d5ecaba98ca7990",
+        "8013ecf63384c1edd7f876a08998023b2883e5a4a579a654e02a0577e20547d1",
+    ),
+    (
+        "0003_legacy_account_claims.sql",
+        "ae07e896df283a0be057731ee59d63f0c10de6cc91714562c9fddbae1420fd01",
+        "43f06f12795277b6c8a5e044ca0685a9d287ebc6ff7e30e2e3385befaa98d3de",
     ),
 ];
 
@@ -84,6 +110,15 @@ impl Migration {
             checksum: sha256_hex(bytes),
             sql,
         })
+    }
+
+    fn checksum_matches(&self, recorded: &str) -> bool {
+        self.checksum == recorded
+            || RELEASED_LINE_ENDING_HASHES.iter().any(|&(name, lf, crlf)| {
+                self.file_name == name
+                    && ((self.checksum == lf && recorded == crlf)
+                        || (self.checksum == crlf && recorded == lf))
+            })
     }
 }
 
@@ -266,7 +301,7 @@ pub fn apply(connection: &mut Connection, set: &MigrationSet) -> Result<ApplyRep
     let mut newly_applied = Vec::new();
     for migration in set.migrations() {
         if let Some(record) = applied.get(&migration.version) {
-            if record.checksum != migration.checksum {
+            if !migration.checksum_matches(&record.checksum) {
                 return Err(incompatible_error(migration, &record.checksum));
             }
             continue;
@@ -322,7 +357,7 @@ pub fn check(connection: &Connection, set: &MigrationSet) -> Result<MigrationSta
     for migration in set.migrations() {
         match applied.get(&migration.version) {
             None => pending.push(migration.version),
-            Some(record) if record.checksum != migration.checksum => {
+            Some(record) if !migration.checksum_matches(&record.checksum) => {
                 incompatible.push(IncompatibleMigration {
                     version: migration.version,
                     name: migration.name.clone(),

@@ -130,8 +130,15 @@ fn the_documented_subcommand_surface_parses() {
         Cli::try_parse_from(["arxide", "fetch"])
             .expect("fetch")
             .command,
-        Command::Fetch
+        Command::Fetch(_)
     ));
+
+    assert!(matches!(
+        Cli::try_parse_from(["arxide", "fetch", "--from", "2026-11-01T00:00:00Z", "--to", "2026-11-08T00:00:00Z"])
+            .expect("fetch backfill").command,
+        Command::Fetch(args) if args.from.is_some() && args.to.is_some()
+    ));
+    assert!(Cli::try_parse_from(["arxide", "fetch", "--from", "2026-11-01T00:00:00Z"]).is_err());
 
     assert!(matches!(
         Cli::try_parse_from(["arxide", "index", "audit"])

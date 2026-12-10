@@ -15,7 +15,9 @@
 - BM25 权重依次为 `8.0`、`4.0`、`1.0`、`2.0`，按 `bm25()` 升序、`updated_at` 降序、`paper_id` 降序分页。
 - 用户输入不直接作为 MATCH 表达式：先限长（256 字符，超长返回 400），再由自有编译器把每个词项或短语包成双引号字面量（内部引号加倍），词末 `*` 转为前缀查询，词项之间用 `AND` 连接，最后以绑定参数传入。FTS 运算符（`OR`、`NEAR`、`^`、`title:`）因此按字面量匹配，不会注入。
 - 论文、作者或分类变化时在同一事务内 `DELETE` 再 `INSERT` 对应 FTS 文档；FTS 文档内容在 Rust 侧拼接，不依赖 `group_concat` 的隐式顺序。
-- 审计比较源表与 FTS 的行数、缺失、多余和逐行内容，并执行 `INSERT INTO paper_fts(paper_fts) VALUES('integrity-check')`；重建在单事务内全量重写。
+- 审计在会回滚的写事务中比较源表与 FTS 的行数、缺失、多余和逐行内容，并执行 `INSERT INTO paper_fts(paper_fts) VALUES('integrity-check')`。全量及单篇重建分别在一个事务内重写和校验。JSON 报告与退出码见索引 CLI 契约。[索引审计与重建](../DEVELOPMENT_PLAN.md#索引审计与重建)
+- 阶段 3 通过新迁移为作者的 `(display_name, search_name)` 查询增加非唯一索引。作者复用仍按匹配行中最早的 `author_id` 选择，导入大语料时可用索引定位候选行。
+- SQL 迁移在 Git 中固定为 LF。为升级以前从 Windows 的 CRLF 检出初始化的数据库，版本 1 至 3 接受已发布文件的 LF 和 CRLF 两组已知校验值，SQLite 中已有的校验记录原样保留。版本 4 起校验文件原始字节。
 
 ## 替代方案
 

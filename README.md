@@ -6,7 +6,7 @@ Arxide 是一个以 Rust 重写 arXiv Sanity Lite 的论文发现与推荐项目
 
 ## 当前状态
 
-阶段 0（范围与技术验证）已完成，阶段 1 起进入骨架实现。
+阶段 1 建立 Rust 服务、SQLite 和签名会话基础。阶段 2 提供旧库导入与对账。阶段 3 提供 arXiv 增量抓取、历史回填和 FTS5 索引维护。
 
 - 技术决策与实测结果：[docs/adr/](docs/adr/README.md)
 - 上游功能基线：[docs/reference/UPSTREAM_BASELINE.md](docs/reference/UPSTREAM_BASELINE.md)
@@ -26,7 +26,19 @@ cargo run --release -p arxide-spikes --bin pdf_spike --features pdf
 
 TF-IDF 与 SVM 参考输出由 `tools/reference/gen_reference.py` 在固定参考环境（CPython 3.9.13 + numpy 1.21.4 + scikit-learn 1.0.1 + scipy 1.7.3 + joblib 1.1.0 + threadpoolctl 3.0.0）生成，重复生成结果逐字节一致。
 
-## LLM 运行模式
+## 初始化与采集
+
+```sh
+cargo run --locked -- db migrate
+cargo run --locked -- fetch
+cargo run --locked -- fetch --from 2026-11-01T00:00:00Z --to 2026-11-08T00:00:00Z
+cargo run --locked -- index audit
+cargo run --locked -- serve
+```
+
+增量抓取按分类集合保存水位，失败后从待处理窗口首页恢复。指定 `--from` 和 `--to` 时只处理给定范围。索引审计发现差异时，可在维护窗口运行 `arxide index rebuild`，或用 `--paper <无版本 arXiv ID>` 修复指定论文。抓取与索引命令的报告和退出码见[开发计划](docs/DEVELOPMENT_PLAN.md#抓取-cli-报告与退出码)。
+
+## LLM 运行模式（阶段 6）
 
 `EnablePreviewMode` 默认为 `false`。
 

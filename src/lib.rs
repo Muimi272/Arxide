@@ -17,6 +17,7 @@ pub mod logging;
 pub mod mail;
 pub mod recommend;
 pub mod search;
+mod shutdown;
 pub mod web;
 pub mod worker;
 

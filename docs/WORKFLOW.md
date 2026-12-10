@@ -52,7 +52,8 @@ cargo run -- db migrate --check
 | 改动 | 必须执行的专项验证 |
 | --- | --- |
 | SQL 或数据模型 | 从空库迁移、从当前 release 数据库升级、语料与代次原子提交及失败回滚、外键和约束测试 |
-| FTS 查询 | 文本解析单元测试、Unicode/短语/前缀集成测试、`EXPLAIN QUERY PLAN`、插入更新删除后的索引审计 |
+| arXiv 抓取 | 用模拟 transport 和固定时钟测试分类水位、回填、分页与缩窗、限流及取消后恢复，核对 CLI 的 JSON、退出码和已提交统计。见 [AC-101](ACCEPTANCE_CRITERIA.md#ac-101-arxiv-数据更新) |
+| FTS 查询 | 文本解析单元测试、Unicode/短语/前缀集成测试、`EXPLAIN QUERY PLAN`、审计和重建 CLI 的 JSON、退出码与事务回滚 |
 | TF-IDF 或 SVM | 固定参考语料测试、旧版输出对照、正负样本和空语料边界测试、30k 数据基准 |
 | Web/API | handler 集成测试、权限/CSRF/输入校验测试、错误响应、分页与过滤组合测试 |
 | 身份/会话 | 受信任代理接入、客户端身份头清理、登录、会话撤销及跨用户隔离 |
@@ -172,7 +173,13 @@ if ($LASTEXITCODE -ne 0) { throw 'SQLite snapshot failed' }
 
 导入和发布操作使用互斥锁防止两个管理员并发执行。可恢复步骤记录应用级进度或使用幂等键。无法安全重试时先按已验证的快照恢复。
 
-## 8. 发布候选验收
+## 8. FTS 基准与发布候选验收
+
+### 阶段 3 数据访问层基准
+
+在 Linux 2 vCPU、4 GiB RAM、SSD 上，对 30,000 篇和 100,000 篇语料各执行一次 `cargo bench --locked --bench fts`。沿用 ADR-0010 的语料与固定用例，结果附 JSON 报告、实际命令、环境及数据集校验。逐条核对 10 个首屏查询的 p95、错误数和 FTS5 执行计划，同时检查导入、索引重建与审计结果。小型正确性夹具继续通过 `cargo test --workspace --locked` 执行。[基准命令与报告字段](adr/0010-benchmarks.md#阶段-3-fts-基准交付)
+
+### 发布候选验收
 
 发布负责人从目标提交创建候选版本，在干净环境完成：
 

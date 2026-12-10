@@ -48,3 +48,10 @@
 补充数据：30,000 篇导入论文、作者、分类与 FTS 文档共 5.46 秒，数据库约 222 MB；100,000 篇导入 40.25 秒，数据库约 857 MB，Rust 侧全量重建 FTS 61.78 秒。两种规模的执行计划均为 `SCAN paper_fts VIRTUAL TABLE INDEX 0:M4`。
 
 尚未验证：2 vCPU / 4 GiB 环境下的数值、并发可靠性（20 读 + 2 写）、HTTP 层延迟。
+
+## 阶段 3 FTS 基准交付
+
+1. 提交 `benches/fts.rs`，在 Cargo 中声明 `fts` bench target 和 `harness = false`。分别以 `cargo bench --locked --bench fts -- --input <语料.jsonl> --db <新测试库.db> --report <报告.json>` 运行 30,000 篇和 100,000 篇两组。优先复用上文数据集，重建语料时记录实际 manifest 和 SHA-256。
+2. 用生产迁移初始化测试库，通过共享论文写入接口装载，运行生产索引审计与重建。查询调用 `src/search/` 的生产数据访问入口，计时包括输入编译、受控 `MATCH`、BM25、过滤、分页和返回行的关联加载。查询页为首页，每页 25 条。[开发计划](../DEVELOPMENT_PLAN.md#检索与排序设计)
+3. 复用阶段 0 的 10 条固定查询及筛选场景，截止时间以语料的最大 `updated_at` 减 7 天计算，固定演示标签和用户。每条查询预热后测量至少 20 次，报告 p50、p95、返回条数、错误数和同一生产查询的 `EXPLAIN QUERY PLAN`。通过条件为每条 p95 ≤ 300 ms、至多返回 25 条、无错误且计划包含 FTS5 `MATCH` 索引路径。
+4. 提交命令、查询定义和可复核报告。报告注明目标 Linux 2 vCPU、4 GiB RAM、SSD、代码提交、SQLite 版本、语料 SHA-256、装载及重建耗时、主库与 WAL 大小。索引大小使用 bundled SQLite 的 `dbstat` 汇总 `paper_fts` 及其影子表。原始语料和数据库按现有约定存放在仓库外。开发机测量作为对照，目标规格报告用于阶段验收。[验收标准](../ACCEPTANCE_CRITERIA.md#性能容量与稳定性门槛)

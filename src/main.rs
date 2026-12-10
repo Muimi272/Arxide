@@ -3,24 +3,29 @@
 //! Startup only: parse the CLI, load the configuration, initialise logging,
 //! dispatch the subcommand and map errors to exit codes.
 
+use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use arxide::cli::{Cli, Command, DbCommand, FeaturesCommand, IndexCommand, MailCommand, ServeArgs};
+use arxide::cli::{Cli, Command, DbCommand, FeaturesCommand, FetchArgs, IndexCommand, MailCommand};
 use arxide::config::{Config, ConfigOverrides};
 use arxide::db::migrations::{self, MigrationStatus};
-use arxide::db::{self, Db, TaskLock, TaskLockKind};
+use arxide::db::{self, Db, TaskLock, TaskLockKind, fts};
 use arxide::error::{AppError, Result};
-use arxide::ingest::import::{self, ExportPackage, IdentityMap, ImportMode};
+use arxide::ingest::{
+    fetch,
+    import::{self, ExportPackage, IdentityMap, ImportMode},
+};
 use arxide::logging;
 use arxide::web::server;
 use clap::Parser;
+use serde::Serialize;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match run(&cli) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => ExitCode::from(code),
         Err(err) => {
             eprintln!("error [{}]: {}", err.code(), err);
             tracing::error!(
@@ -33,7 +38,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: &Cli) -> Result<()> {
+fn run(cli: &Cli) -> Result<u8> {
     let config = Arc::new(Config::load(&config_overrides(&cli.command))?);
     logging::init(&config)?;
     logging::log_startup(&config);
@@ -50,9 +55,11 @@ fn config_overrides(command: &Command) -> ConfigOverrides {
     }
 }
 
-fn dispatch(command: &Command, config: &Arc<Config>) -> Result<()> {
+fn dispatch(command: &Command, config: &Arc<Config>) -> Result<u8> {
     match command {
-        Command::Serve(args) => serve(args, config),
+        Command::Serve(_) => runtime()?
+            .block_on(server::serve(Arc::clone(config)))
+            .map(|()| 0),
         Command::Db { command } => match command {
             DbCommand::Migrate { check } => db_migrate(config, *check),
             DbCommand::Import {
@@ -60,19 +67,10 @@ fn dispatch(command: &Command, config: &Arc<Config>) -> Result<()> {
                 dry_run,
                 identity_map,
             } => db_import(config, input, *dry_run, identity_map.as_deref()),
-        },
-        Command::Fetch => Err(AppError::not_implemented("fetch is implemented in phase 3")),
-        Command::Index { command } => match command {
-            IndexCommand::Audit => Err(AppError::not_implemented(
-                "index audit is implemented in phase 3",
-            )),
-            IndexCommand::Rebuild { paper } => Err(AppError::not_implemented(match paper {
-                Some(arxiv_id) => {
-                    format!("index rebuild --paper {arxiv_id} is implemented in phase 3")
-                }
-                None => "index rebuild is implemented in phase 3".to_string(),
-            })),
-        },
+        }
+        .map(|()| 0),
+        Command::Fetch(args) => run_fetch(config, args),
+        Command::Index { command } => index(config, command),
         Command::Features { command } => match command {
             FeaturesCommand::Build => Err(AppError::not_implemented(
                 "features build is implemented in phase 5",
@@ -86,12 +84,50 @@ fn dispatch(command: &Command, config: &Arc<Config>) -> Result<()> {
     }
 }
 
-fn serve(_args: &ServeArgs, config: &Arc<Config>) -> Result<()> {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
+fn runtime() -> Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(|err| AppError::internal(format!("tokio runtime could not be created: {err}")))?;
-    runtime.block_on(server::serve(Arc::clone(config)))
+        .map_err(|err| AppError::internal(format!("tokio runtime could not be created: {err}")))
+}
+
+fn run_fetch(config: &Config, args: &FetchArgs) -> Result<u8> {
+    let report = runtime()?.block_on(fetch::execute(
+        config,
+        args.from.as_deref(),
+        args.to.as_deref(),
+    ))?;
+    print_json(&report)?;
+    Ok(report.exit_code())
+}
+
+fn index(config: &Config, command: &IndexCommand) -> Result<u8> {
+    if let IndexCommand::Rebuild { paper } = command {
+        fts::validate_rebuild_id(paper.as_deref())?;
+    }
+    check_schema(config)?;
+    let db = Db::open(config)?;
+    match command {
+        IndexCommand::Audit => {
+            let report = fts::audit(&db)?;
+            print_json(&report)?;
+            Ok(if report.is_clean() { 0 } else { 7 })
+        }
+        IndexCommand::Rebuild { paper } => {
+            print_json(&fts::rebuild(&db, paper.as_deref())?)?;
+            Ok(0)
+        }
+    }
+}
+
+fn print_json(report: &impl Serialize) -> Result<()> {
+    let mut stdout = io::stdout().lock();
+    let json = serde_json::to_vec(report)
+        .map_err(|err| AppError::internal(format!("serialise CLI report: {err}")))?;
+    stdout.write_all(&json)?;
+    stdout.write_all(b"\n")?;
+    stdout.flush()?;
+    Ok(())
 }
 
 fn db_migrate(config: &Config, check: bool) -> Result<()> {
@@ -136,13 +172,7 @@ fn db_import(
     dry_run: bool,
     identity_map: Option<&Path>,
 ) -> Result<()> {
-    let set = migrations::default_set()?;
-    let status = migrations::check_path(&config.database_path, &set)?;
-    if !status.is_clean() {
-        return Err(AppError::migration(
-            "recorded schema does not match the migration set; run `arxide db migrate`",
-        ));
-    }
+    check_schema(config)?;
     db::ensure_required_directories(config)?;
     let _lock = TaskLock::acquire(&config.data_dir, TaskLockKind::Import)?;
 
@@ -181,6 +211,17 @@ fn db_import(
     match outcome.runtime_error {
         Some(err) => Err(err),
         None => Ok(()),
+    }
+}
+
+fn check_schema(config: &Config) -> Result<()> {
+    let set = migrations::default_set()?;
+    if migrations::check_path(&config.database_path, &set)?.is_clean() {
+        Ok(())
+    } else {
+        Err(AppError::migration(
+            "recorded schema does not match the migration set; run `arxide db migrate`",
+        ))
     }
 }
 

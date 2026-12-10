@@ -14,6 +14,7 @@
 //! Every other write (sessions, tags, settings) goes through [`Db::write_tx`],
 //! which uses one transaction and leaves the corpus generation untouched.
 
+pub mod fts;
 pub mod migrations;
 
 use std::collections::HashMap;
@@ -73,13 +74,13 @@ impl Db {
         if pool_size == 0 {
             return Err(AppError::validation("reader pool size must be at least 1"));
         }
-        if let Some(directory) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
-            if !directory.is_dir() {
-                return Err(AppError::io(
-                    format!("database directory does not exist: {}", directory.display()),
-                    std::io::Error::from(std::io::ErrorKind::NotFound),
-                ));
-            }
+        if let Some(directory) = path.parent().filter(|dir| !dir.as_os_str().is_empty())
+            && !directory.is_dir()
+        {
+            return Err(AppError::io(
+                format!("database directory does not exist: {}", directory.display()),
+                std::io::Error::from(std::io::ErrorKind::NotFound),
+            ));
         }
         let writer = Connection::open(path)?;
         configure(&writer)?;
@@ -133,6 +134,16 @@ impl Db {
         f(connection.connection())
     }
 
+    /// Read multiple queries from one SQLite snapshot.
+    pub fn read_snapshot<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        self.read(|connection| {
+            let transaction = connection.unchecked_transaction()?;
+            let value = f(&transaction)?;
+            transaction.commit()?;
+            Ok(value)
+        })
+    }
+
     /// Run `f` inside one immediate corpus transaction.
     ///
     /// A successful commit increments `instance_settings.corpus_generation`
@@ -163,13 +174,9 @@ impl Db {
         Ok(value)
     }
 
-    /// Run `f` inside one immediate corpus transaction and commit only when the
-    /// corpus actually changed.
-    ///
-    /// `f` returns `(value, changed)`. When `changed` is `false` nothing is
-    /// written and `instance_settings.corpus_generation` stays untouched, so a
-    /// caller that re-checks its work inside the transaction never publishes a
-    /// new generation for a batch that turned out to need no writes.
+    /// Commit one corpus transaction. `f` returns `(value, features_changed)`.
+    /// The generation increments only when paper membership or TF-IDF input
+    /// changed. Metadata and FTS changes can commit without a new generation.
     pub fn write_if_changed<T>(
         &self,
         f: impl FnOnce(&mut CorpusTx<'_>) -> Result<(T, bool)>,
@@ -184,8 +191,8 @@ impl Db {
             authors: HashMap::new(),
             categories: HashMap::new(),
         };
-        let (value, changed) = f(&mut corpus)?;
-        if changed {
+        let (value, features_changed) = f(&mut corpus)?;
+        if features_changed {
             corpus.transaction.execute(
                 "UPDATE instance_settings
                  SET corpus_generation = corpus_generation + 1, updated_at = ?1
@@ -209,6 +216,14 @@ impl Db {
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let value = f(&transaction)?;
         transaction.commit()?;
+        Ok(value)
+    }
+
+    fn inspect_writer<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        let mut writer = self.lock_writer()?;
+        let transaction = writer.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let value = f(&transaction)?;
+        transaction.rollback()?;
         Ok(value)
     }
 
@@ -480,8 +495,6 @@ impl CorpusTx<'_> {
     /// Insert or update one paper together with its authors, categories and
     /// FTS document. Existing tag relations are preserved.
     pub fn upsert_paper(&mut self, paper: &PaperInput) -> Result<i64> {
-        validate_paper(paper)?;
-
         let existing: Option<i64> = self
             .transaction
             .query_row(
@@ -490,7 +503,37 @@ impl CorpusTx<'_> {
                 |row| row.get(0),
             )
             .optional()?;
+        self.write_paper(paper, existing)
+    }
 
+    /// Insert or update a paper and record whether its TF-IDF input changed.
+    pub(crate) fn upsert_paper_with_feature_change(&mut self, paper: &PaperInput) -> Result<bool> {
+        let previous = self
+            .transaction
+            .prepare_cached("SELECT paper_id, title, abstract FROM papers WHERE arxiv_id = ?1")?
+            .query_row([&paper.arxiv_id], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })
+            .optional()?;
+        let (paper_id, features_changed) = match previous {
+            None => (None, true),
+            Some((paper_id, title, abstract_text)) => {
+                let changed = title != paper.title
+                    || abstract_text != paper.abstract_text
+                    || fts::author_names(&self.transaction, paper_id)? != paper.authors;
+                (Some(paper_id), changed)
+            }
+        };
+        self.write_paper(paper, paper_id)?;
+        Ok(features_changed)
+    }
+
+    fn write_paper(&mut self, paper: &PaperInput, existing: Option<i64>) -> Result<i64> {
+        validate_paper(paper)?;
         let paper_id = match existing {
             Some(paper_id) => {
                 self.transaction.execute(
@@ -572,57 +615,7 @@ impl CorpusTx<'_> {
 
     /// Rewrite the FTS document of `paper_id` from the source tables.
     pub fn rewrite_fts_doc(&mut self, paper_id: i64) -> Result<()> {
-        let row = self
-            .transaction
-            .query_row(
-                "SELECT title, abstract FROM papers WHERE paper_id = ?1",
-                [paper_id],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-            )
-            .optional()?;
-
-        let Some((title, abstract_text)) = row else {
-            self.transaction
-                .execute("DELETE FROM paper_fts WHERE rowid = ?1", [paper_id])?;
-            return Err(AppError::not_found(format!(
-                "paper {paper_id} does not exist"
-            )));
-        };
-
-        let authors = self.joined_names(
-            "SELECT a.display_name FROM paper_authors pa
-             JOIN authors a ON a.author_id = pa.author_id
-             WHERE pa.paper_id = ?1 ORDER BY pa.position",
-            paper_id,
-        )?;
-        let categories = self.joined_names(
-            "SELECT c.code FROM paper_categories pc
-             JOIN categories c ON c.category_id = pc.category_id
-             WHERE pc.paper_id = ?1 ORDER BY c.code",
-            paper_id,
-        )?;
-
-        self.transaction
-            .execute("DELETE FROM paper_fts WHERE rowid = ?1", [paper_id])?;
-        self.transaction.execute(
-            "INSERT INTO paper_fts (rowid, title, authors, abstract, categories)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![paper_id, title, authors, abstract_text, categories],
-        )?;
-        Ok(())
-    }
-
-    fn joined_names(&self, sql: &str, paper_id: i64) -> Result<String> {
-        let mut statement = self.transaction.prepare(sql)?;
-        let mut rows = statement.query([paper_id])?;
-        let mut joined = String::new();
-        while let Some(row) = rows.next()? {
-            if !joined.is_empty() {
-                joined.push(' ');
-            }
-            joined.push_str(&row.get::<_, String>(0)?);
-        }
-        Ok(joined)
+        fts::rewrite_document(&self.transaction, paper_id)
     }
 
     fn author_id(&mut self, display_name: &str) -> Result<i64> {
@@ -877,11 +870,11 @@ impl PooledConnection<'_> {
 
 impl Drop for PooledConnection<'_> {
     fn drop(&mut self) {
-        if let Some(connection) = self.connection.take() {
-            if let Ok(mut idle) = self.pool.idle.lock() {
-                idle.push(connection);
-                self.pool.available.notify_one();
-            }
+        if let Some(connection) = self.connection.take()
+            && let Ok(mut idle) = self.pool.idle.lock()
+        {
+            idle.push(connection);
+            self.pool.available.notify_one();
         }
     }
 }

@@ -8,6 +8,7 @@
 //! is a reserved Rust keyword the field is named `abstract_text` here.
 
 pub mod identity;
+pub mod paper;
 
 use serde::{Deserialize, Serialize};
 

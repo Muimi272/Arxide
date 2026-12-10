@@ -448,10 +448,10 @@ fn parse_feed(xml: &str) -> Result<Vec<Paper>> {
                         }
                         a.in_author = false;
                     }
-                } else if name == "entry" {
-                    if let Some(a) = acc.take() {
-                        out.push(finish_entry(a)?);
-                    }
+                } else if name == "entry"
+                    && let Some(a) = acc.take()
+                {
+                    out.push(finish_entry(a)?);
                 }
                 stack.pop();
             }
@@ -540,11 +540,11 @@ fn main() -> Result<()> {
     // arXiv rejects deep paging (start >= 10000 returned HTTP 500 in every
     // probe), so the corpus is built from explicit lastUpdatedDate windows.
     while by_id.len() < args.count {
-        if let Some(floor) = args.from {
-            if window_end <= floor {
-                eprintln!("reached --from bound, stopping");
-                break;
-            }
+        if let Some(floor) = args.from
+            && window_end <= floor
+        {
+            eprintln!("reached --from bound, stopping");
+            break;
         }
         let mut window_start = window_end - window_span + 60;
         if let Some(floor) = args.from {
@@ -565,17 +565,16 @@ fn main() -> Result<()> {
             );
             let xml = fetcher.get(&url)?;
             requests += 1;
-            if start == 0 {
-                if let Some(total) = parse_total_results(&xml) {
-                    if total > args.max_start + args.page_size {
-                        eprintln!(
-                            "warning: window {}..{} reports {total} results, deeper than max_start={}",
-                            format_minute(window_start),
-                            format_minute(window_end),
-                            args.max_start
-                        );
-                    }
-                }
+            if start == 0
+                && let Some(total) = parse_total_results(&xml)
+                && total > args.max_start + args.page_size
+            {
+                eprintln!(
+                    "warning: window {}..{} reports {total} results, deeper than max_start={}",
+                    format_minute(window_start),
+                    format_minute(window_end),
+                    args.max_start
+                );
             }
             let papers = parse_feed(&xml)?;
             let got = papers.len();
@@ -616,10 +615,10 @@ fn main() -> Result<()> {
     });
     papers.truncate(args.count);
 
-    if let Some(parent) = args.out.parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent)?;
-        }
+    if let Some(parent) = args.out.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
     }
     let file = File::create(&args.out).with_context(|| format!("create {:?}", args.out))?;
     let mut writer = BufWriter::new(file);

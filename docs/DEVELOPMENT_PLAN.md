@@ -81,8 +81,9 @@ HTTP handler 验证请求后调用领域服务。SQLite 查询使用参数绑定
 | `arxide serve` | 启动 Web 与进程内 worker，提供 `/health/live` 和 `/health/ready` |
 | `arxide db migrate` | 按序应用 schema migration，`--check` 只读检查版本与 migration 校验值，有待执行或不兼容时返回非零状态 |
 | `arxide db import --input <目录>` | 从 JSONL 导入到目标库。`--identity-map <文件>` 提供旧账号归属，省略时只导入论文与公共元数据。`--dry-run` 验证同一输入并生成对账报告，目标库保持原状 |
-| `arxide fetch` | 执行一轮增量抓取并报告新增、更新和跳过数量。历史回填用显式时间范围 |
-| `arxide index audit`、`arxide index rebuild` | 校验和修复 FTS 索引。重建命令可用 `--paper <arXiv ID>` 指定单篇 |
+| `arxide fetch` | 执行一轮增量抓取，或同时传 `--from <UTC>` 和 `--to <UTC>` 回填历史数据。按抓取 CLI 契约输出 JSON 与退出码 |
+| `arxide index audit` | 校验 FTS 文档与关系表的一致性，输出 JSON。通过退出 `0`，发现差异退出 `7` |
+| `arxide index rebuild [--paper <arXiv ID>]` | 按源表原子重建全库或指定论文的 FTS 文档，输出 JSON。成功退出 `0`，规范论文 ID 查无记录时退出 `3` |
 | `arxide features build` | 为当前语料代次构建并发布 TF-IDF 工件 |
 | `arxide mail digest --dry-run` | 预览可选的邮件推荐 |
 
@@ -123,18 +124,94 @@ TF-IDF 构建从同一个 SQLite 读快照读取语料与代次，生成带代�
 
 ## arXiv 数据采集与更新
 
-- 使用 HTTPS Atom API。默认采集上游六个分类 `cs.CV`、`cs.LG`、`cs.CL`、`cs.AI`、`cs.NE`、`cs.RO`，部署可配置。按源共享并发和请求间隔，默认单连接且请求至少间隔 3 秒。对 429 遵循 `Retry-After`，网络瞬时错误使用有界退避。[arXiv API 使用条款](https://info.arxiv.org/help/api/tou.html)
-- 从 `/abs/` 后的完整路径解析规范 arXiv ID 和版本后缀，覆盖序号为四位、五位以及含斜杠的历史 ID。将 Atom 日期解析为 UTC。新版本覆盖旧版本，版本相同时仅接受更新时刻更晚的元数据。标签和用户关联以 `paper_id` 维持。
-- 按 `lastUpdatedDate` 降序读取，在本地检查时间窗口并保留边界重叠，用幂等 upsert 去重。窗口全部落库后推进完成时间，中断后从未完成窗口重新读取。空页和合法短末页正常结束，坏条目计入错误并留窗口待复验。
-- `fetch` 在提交批次后记录新增和更新数，成功抓取零篇视为正常。特征计划任务比较 SQLite 中的当前语料代次与活动工件，补建缺失的新代次。抓取和构建分别互斥运行。
+- 使用 HTTPS Atom API。默认采集上游六个分类 `cs.CV`、`cs.LG`、`cs.CL`、`cs.AI`、`cs.NE`、`cs.RO`，部署可配置。两种抓取方式共用 `Fetch` 任务锁和请求节流，单连接且请求间隔至少为 `ARXIV_MIN_INTERVAL_MS` 与 3000 毫秒中的较大值。对 429 遵循 `Retry-After`，网络瞬时错误使用有界退避。[arXiv API 使用条款](https://info.arxiv.org/help/api/tou.html) · [ADR-0003](adr/0003-arxiv-ingest-constraints.md)
+- 从 `/abs/` 后的完整路径解析规范 arXiv ID 和版本后缀，覆盖序号为四位、五位以及含斜杠的历史 ID。将 Atom 日期解析为 UTC。按无版本 ID 幂等写入，版本较高时更新，版本相同时仅接受更新时刻更晚的记录。标签和用户关联以 `paper_id` 维持。
+
+### 增量窗口与历史回填
+
+- 从 `ARXIV_CATEGORIES` 按逗号拆分，去除首尾空白和空项，保留分类代码的大小写，去重并按 ASCII 升序排列。每项须符合 `^[a-z][a-z0-9-]*(\.[A-Za-z0-9-]+)?$` 的单一分类代码格式。集合为空或代码格式非法时退出 `2`。用 `arxiv:cat:` 加逗号连接的代码作为 `ingest_state.source`，例如 `arxiv:cat:cs.AI,cs.LG`。同一集合共用一行，添加或删除分类后使用独立水位。两种抓取方式用这组代码构建 `cat` 查询，报告使用相同的 `source` 格式。
+- `arxide fetch` 启动时把当前 UTC 时间向下取整到分钟作为本轮上界。首次抓取该上界之前的近 7 天。随后从 `completed_window_end` 开始补齐至本轮上界，相邻窗口回读上一分钟。若已有待处理窗口，先使用保存的实际边界从 `start=0` 重读，再处理后续窗口。完成水位已达到或超过本轮上界且无待处理窗口时，本轮计数为零。仅当已保存的 `pending_window_end` 严格晚于本轮上界时触发 `clock_before_pending_window`，在首次网络请求前结束本轮。时钟追上待处理上界后按保存的边界恢复。
+- `arxide fetch --from 2026-11-01T00:00:00Z --to 2026-11-08T00:00:00Z` 回填 `lastUpdatedDate` 位于 `[from, to)` 的论文。两个参数必须同时提供，采用整分钟 UTC RFC3339，要求 `from < to`，`to` 至多为当前整分钟。回填单独运行，读写论文与索引，增量 `ingest_state` 仅由无参数抓取更新。回填中断后用相同命令幂等重跑。
+- 增量持有 `Fetch` 锁后将 `state` 置为 `running`。每个窗口首次请求前写入 `pending_window_start`（计入回读的实际下界）及 `pending_window_end`（排他的上界）。有待处理窗口时，逻辑下界取 `completed_window_end`，首次增量尚未有水位时取 `pending_window_start`。进程被强制终止留下 `running` 时，新持锁者也按已持久化边界恢复。
+- 确认窗口全部页面已落库后，在同一短事务写入该逻辑窗口的 `completed_window_start` 和 `completed_window_end`、清除待处理边界并更新 `last_success_at`。经分页校验确认的空窗口也完成此提交。整轮成功（含零条的空跑）置为 `idle`，运行失败置为 `failed`，按信号取消置为 `cancelled`。即使终态写入受 SQLite 故障阻断，恢复仍以最后已提交的完成水位和待处理边界为准。`updated_at` 在每次状态行写入时更新，SQLite 中的时间字段使用 UTC Unix 秒。
+
+### 窗口缩分与分页校验
+
+- 两种方式都从旧到新处理跨度至多 7 天的逻辑窗口 `[L, U)`。实际下界 `A` 为 `L` 减一分钟，首次增量和回填分别以其原始起点为下限。arXiv 查询使用含端点的整分钟 `A` 和 `U`，本地按 Atom `updated` 保留 `[A, U)`。每页请求 `max_results=1000`、按 `lastUpdatedDate` 降序，`start` 从 `0` 开始，最大为 `9000`。
+- 对 HTTP 200 响应先解析完整 Atom feed，再校验单条论文内容及分页。三个 OpenSearch 字段 `totalResults`、`startIndex`、`itemsPerPage` 各须出现一次且能解析为非负整数。令 `T = totalResults`、`S` 为本次请求的 `start`、`N` 为过滤和去重前的 Atom `entry` 数量。要求 `startIndex == S`、`itemsPerPage == 1000`，并且 `S < T` 或 `S == T == 0`。接着校验 `N == min(1000, T - S)`，且同一查询窗口的后续页面 `T` 与首页相同。任一条件不满足即为分页矛盾。通过全部条目校验及下述容量检查后，过滤并提交页面。`S + N == T` 时完成窗口，覆盖空首页、短末页与满末页。`S + N < T` 时以 `S + N` 为偏移请求下一页。
+- 在范围过滤前检查当前窗口这次扫描见过的规范无版本 arXiv ID。同页或跨页出现重复 ID 均为分页矛盾，因为上游结果变化可能使重复条目挤掉其他条目。重新从首页扫描或切换子窗时清空本次扫描的 ID 集合。相邻窗口回读和目标库已有论文按版本与更新时间比较处理。
+- 仅合法的首页可触发缩窗。当该页 `T > 10000` 时，丢弃探测页及其计数。若逻辑跨度为 `d` 个整分钟且 `d >= 2`，取 `M = L + floor(d / 2)` 分钟，先处理 `[L, M)`，再处理 `[M, U)`。较早子窗沿用 `A`，增量在请求前以 `[A, M)` 更新待处理边界。每个子窗都从 `start=0` 开始并独立验证总数，较晚子窗按原回读规则计算下界。当前逻辑跨度已是一分钟且其首页仍报告超限时，以 `window_too_large` 结束本轮。余下范围可从已完成水位继续生成。
+- 增量每完成一个实际分页处理的子窗，就执行窗口完成事务。若 `[L, M)` 直接处理完毕，立即提交 `completed_window_start=L`、`completed_window_end=M`、清除该待处理窗口并更新 `last_success_at`，然后才保存及请求较晚子窗。若较早子窗继续二分，其已完成子窗各自提交水位，完成至 `M` 后再进入较晚子窗。两次窗口操作之间保持 `running`。若此时进程退出且尚未保存较晚子窗，续跑从水位 `M` 继续并回读一分钟。若较晚子窗已保存，续跑从其首页开始。取消遵循水位推进事务的提交边界。
+- 在一个语料事务内处理一页已校验的条目及对应 FTS 文档。每条原始条目在正常处理的页中对应一次新增、更新或跳过。范围外条目以及因版本或更新时间比较被忽略的条目计入跳过。页面事务提交后累计计数，语料发生变化时更新特征代次。部分页面已提交的窗口从首页重读，已应用的版本通过相同比较规则跳过。
+
+### Atom 条目校验
+
+对 XML 合法且根元素为 Atom `feed` 的响应，逐条校验其直接子元素 Atom `entry`。任一条目违反以下规则时报告 `invalid_atom_entry`，当前页整页在写入前失败，范围外条目也参与校验。
+
+- `id`、`title`、`summary`、`published` 和 `updated` 各恰好出现一次。标题和摘要折叠空白后须非空。
+- `id` 是 HTTP(S) URL，主机为 `arxiv.org` 或 `export.arxiv.org`，使用默认端口，路径为 `/abs/<论文 ID>` 并可带版本后缀。用户信息、查询参数和片段均须为空。复用阶段 2 的规范 ID 校验规则，保留历史 ID 中的归档名与斜杠。显式版本后缀由 `v` 加十进制数字组成，值为可存入 SQLite 的正整数，缺省取 `1`。由解析结果生成 HTTPS 摘要页与 PDF 链接。arXiv 通过 Atom 条目返回的 `/api/errors` ID 在此校验中失败。
+- `published` 和 `updated` 须为带时区的有效 RFC3339 时间，接受 `Z` 与数字偏移。`updated` 须等于或晚于 `published`，SQLite 保存换算后的 UTC Unix 秒。
+- 作者与分类列表允许为空。出现的每个 `author` 须有一个折叠空白后非空的 `name`，保留作者顺序。`category` 和 `arxiv:primary_category` 的 `term` 须符合分类代码语法，重复分类代码合并。显式主分类最多出现一次，且须在该条目的分类中。缺省主分类时按 ASCII 升序取第一个分类，空列表保留无主分类。
+
+XML 截断、结构解析失败和根元素错误使用 `invalid_atom_xml`。OpenSearch 数值与计数错误、同次扫描重复的规范论文 ID 使用 `invalid_pagination`。通过校验的条目再按窗口与版本规则决定是否计入 `skipped`。
+
+### 抓取 CLI 报告与退出码
+
+参数和配置验证、迁移检查、获取 `Fetch` 锁及打开数据库完成后进入抓取阶段。抓取结束时 stdout 输出一个 UTF-8 JSON 对象及末尾换行，日志和诊断写 stderr。启动检查失败仅在 stderr 输出诊断，参数或配置错误退出 `2`，锁冲突退出 `4`，迁移错误退出 `5`，其他启动 I/O 或数据库故障退出 `1`。
+
+| 字段 | 值 |
+| --- | --- |
+| `report_version` | 整数 `1` |
+| `mode` | `incremental` 或 `backfill` |
+| `source` | 规范化后的分类集合键 |
+| `status` | `completed`、`failed` 或 `cancelled` |
+| `requested_range` | 本轮计划覆盖的逻辑范围，使用带 `from` 和 `to` 的对象表示左闭右开区间。两个时间字段均为整分钟 UTC RFC3339（`Z`）。增量取逻辑起点和本轮固定上界，回填取 CLI 参数。无待处理范围的空跑或失败时尚未确定有效范围取 `null` |
+| `completed_window_end` | 本轮结束时已持久化的增量水位，单个整分钟 UTC RFC3339 字符串（`Z`）。尚无水位或回填取 `null` |
+| `pending_window` | 本轮结束时已持久化的待处理实际范围，格式同 `requested_range`。无待处理窗口或回填取 `null` |
+| `inserted`、`updated`、`skipped` | 本轮已提交页面累计的非负整数。空跑均为 `0` |
+| `error` | `failed` 时为对象，含 `code`、`window`、`page_start`、`retry_after_seconds`。`window` 是出错的实际范围，格式同 `requested_range`。`page_start` 是整数查询偏移，从 `0` 起。`retry_after_seconds` 是终止于 429 时按 ADR-0003 计算的整数秒数，包含采用默认值的情况。后三项不适用时各取 `null`。`completed` 和 `cancelled` 时整个 `error` 取 `null` |
+
+| 结果 | 退出码 | `error.code` |
+| --- | --- | --- |
+| 成功完成，含空跑 | `0` | — |
+| 逻辑跨度已是一分钟且查询仍超限 | `1` | `window_too_large` |
+| XML 解析失败或根元素并非 Atom feed | `1` | `invalid_atom_xml` |
+| Atom 条目无效 | `1` | `invalid_atom_entry` |
+| 分页矛盾 | `1` | `invalid_pagination` |
+| 429 要求等待超过 300 秒 | `1` | `retry_after_too_long` |
+| HTTP 错误不可重试，或 HTTP 与传输错误耗尽重试 | `1` | `arxiv_request_failed` |
+| 待处理窗口上界晚于本轮上界 | `1` | `clock_before_pending_window` |
+| 其他运行时错误 | `1` | 现有 CLI 运行错误码 |
+| 信号取消 | `130` | — |
+
+抓取错误报告包含截至出错前已提交的统计。增量失败保留完成水位与当前待处理窗口，续跑从该窗口首页开始。回填重跑使用原来的 CLI 时间范围。429 等待和重试按 ADR-0003 执行。[ADR-0003](adr/0003-arxiv-ingest-constraints.md)
+
+`clock_before_pending_window` 报告使用 `mode=incremental`、`status=failed`、规范 `source` 及 `report_version=1`。`requested_range` 为 `null`，`completed_window_end` 取原水位或 `null`，`pending_window` 与 `error.window` 都取保存的实际边界。`inserted`、`updated`、`skipped` 均为 `0`，`error.page_start` 和 `error.retry_after_seconds` 均为 `null`。退出 `1`，stderr 记录本轮上界和待处理上界。增量状态写为 `failed`，保留两组窗口边界与 `last_success_at`。
+
+### 抓取取消与恢复
+
+- 沿用 Tokio 信号监听。Ctrl+C 和 Unix `SIGTERM` 都触发同一个取消令牌，等待限流、重试退避和请求或响应读取时通过 `select!` 响应取消。开始页面写入或水位推进事务前检查令牌。取消后，让已开始的短事务按正常结果提交或回滚，再写入取消终态并输出报告。
+- 取消时报告 `cancelled` 和已提交统计，CLI 退出 `130`。末页事务已提交时将其纳入计数。若推进水位的事务尚未开始，保留待处理边界和原水位，续跑从首页开始。若该事务已提交，保留新水位并按其恢复。被强制终止后，下一次调用也以已提交的边界恢复。
 
 ## 检索与排序设计
 
 `paper_fts` 是以 `paper_id` 为 `rowid` 的 FTS5 虚拟表，内容包含标题、按顺序拼接的作者、摘要和分类。使用 `unicode61` 去除常见重音变体，配置适合短前缀的索引。普通多词查询按 AND 匹配，支持双引号短语及词末 `*`，原始输入经限长、语法编译和绑定参数后传给 `MATCH`。BM25 初始权重依序为 `8.0`、`4.0`、`1.0`、`2.0`。SQL 对 FTS 命中组合时间过滤和 `skip_have`，再按 BM25 升序、更新时间降序和 `paper_id` 降序分页。
 
-论文、作者或分类变化时重写对应的 FTS 文档。审计比较源表与 FTS 文档的 ID 和内容指纹，并检查索引完整性。重建使用可回滚事务，在维护窗口运行。常规关键词查询由 `MATCH` 命中驱动，SQL 取出目标页论文，再批量加载展示用关联数据。
+论文、作者或分类变化时重写对应的 FTS 文档。常规关键词查询由 `MATCH` 命中驱动，SQL 取出目标页论文，再批量加载展示用关联数据。
 
 主页保留 `rank=time|random|search|tags|pid`、`q`、`tags`、`pid`、`time_filter`、`skip_have`、`page_number` 和 `svm_c`。非空 `q` 优先选择关键词检索，默认每页 25 篇。`time_filter` 基于更新时间按天筛选，`tags=all` 表示当前用户所有标签的并集。随机列表带分页种子，语料和筛选相同的情况下保持页间顺序。`/inspect?pid=...` 进入论文详情的权重检查区。上游子串检索的匹配与排序由上述词项、短语和 BM25 规则取代。[上游列表和排序参数](https://github.com/karpathy/arxiv-sanity-lite/blob/d7a303b410b0246fbd19087e37f1885f7ca8a9dc/serve.py)
+
+### 索引审计与重建
+
+| 入口 | 标准输出 | 退出码 |
+| --- | --- | --- |
+| `arxide index audit` | 一个 JSON 对象。`status` 为 `clean` 或 `inconsistent`，含 `papers`、`fts_rows`、`missing_in_fts`、`extra_in_fts`、`content_mismatch`、`integrity_check`（`ok` 或 `failed`）和 `samples`。`samples` 以三个差异计数字段命名，每个数组最多 20 个升序 `rowid` | `0` 全部通过，`7` 检出差异或 FTS5 虚拟表损坏 |
+| `arxide index rebuild` | 成功时输出一个 JSON 对象。`status` 为 `rebuilt`，`scope` 为 `all`，并报告 `rebuilt_rows` 与 `elapsed_ms` | `0` 事务提交成功 |
+| `arxide index rebuild --paper <arXiv ID>` | 同上，`scope` 为 `paper`，并报告 `arxiv_id` | `0` 事务提交成功，`2` ID 格式无效，`3` 规范 ID 查无记录 |
+
+SQLite 或 I/O 等操作错误退出 `1`，配置、锁、schema 错误沿用现有 CLI 的 `2`、`4`、`5`。成功报告及检出审计差异的报告使用 stdout，日志与执行错误使用 stderr。FTS5 `integrity-check` 报告 `SQLITE_CORRUPT_VTAB` 时计为审计差异，其余执行错误沿用操作错误约定。
+
+审计在同一个 SQLite `BEGIN IMMEDIATE` 事务内比较源表与 FTS 文档，并执行 `INSERT INTO paper_fts(paper_fts) VALUES('integrity-check')`。该检查使用 SQL 写入口，审计结束时回滚事务。全量重建从关系表重写索引并在同一事务校验后提交。单篇重建接收无版本 ID，重写并核对目标文档后提交。执行失败时回滚。两条命令使用已迁移的库，在维护窗口执行。重建仅写索引表，使用普通 SQLite 写事务。语料代次由论文内容写入事务管理。[ADR-0002](adr/0002-sqlite-fts5.md)
 
 ## 页面与移动端
 
@@ -256,10 +333,11 @@ TF-IDF 构建从同一个 SQLite 读快照读取语料与代次，生成带代�
 
 ### 阶段 3 — arXiv 抓取与 FTS5 索引
 
-- 迁移 Atom API 请求、分页、版本解析、重试退避、请求间隔和可中止任务。
+- 交付无参数增量抓取、`--from` 与 `--to` 回填、窗口持久化及 Tokio 信号取消，覆盖分页、版本解析、重试、JSON 报告和退出码。[抓取 CLI 契约](#抓取-cli-报告与退出码)
+- 根包引入异步 HTTP 客户端 reqwest 0.13 与 Atom 解析器 quick-xml 0.42。根包与 workspace 默认的 `rust-version` 按锁定依赖声明为 `1.89`。[ADR-0001](adr/0001-runtime-web-stack.md) · [ADR-0003](adr/0003-arxiv-ingest-constraints.md)
 - 新论文与版本更新以事务写入，保持标签关联不受论文更新影响。
-- 同步构建 FTS5 文档，添加单篇重索引、全量重建和一致性审计命令。
-- 接入 30,000 篇和 100,000 篇基准集，记录导入速度、索引体积和搜索延迟。
+- 交付一致性审计、单篇及全量重建，按索引 CLI 契约输出 JSON 与退出码。
+- 交付 `benches/fts.rs` 和 30,000 篇、100,000 篇基准报告。基准调用生产搜索数据访问层，记录导入、重建、索引体积和首屏查询延迟。[ADR-0010](adr/0010-benchmarks.md)
 
 退出条件是增量抓取可安全重复，索引审计无缺失，查询计划使用倒排索引，30,000 篇和 100,000 篇 FTS 基准通过。
 
@@ -321,7 +399,7 @@ TF-IDF 构建从同一个 SQLite 读快照读取语料与代次，生成带代�
 | 旧 SqliteDict 值使用 Python pickle | 用旧版依赖在可信副本上做离线导出，Rust 端只读取校验后的 JSONL |
 | SVM Rust 实现偏离 sklearn 排序 | 固定 token/特征/参考分数测试，在阶段 0 完成 crate 或自实现 Spike |
 | FTS5 编译选项因部署环境缺失 | 使用固定 SQLite 构建，启动健康检查验证 FTS5，发布包中包含集成测试 |
-| arXiv API 间歇失败或限流 | 退避重试、请求间隔、进度持久化，更新任务可中止并从游标恢复 |
+| arXiv API 间歇失败或限流 | 退避重试、请求间隔、窗口持久化，取消或失败后从待处理窗口首页恢复 |
 | SQLite 并发写入形成锁竞争 | 短事务、WAL、busy timeout、有限重试，后台任务限并发 |
 | PDF 排版或公式提取质量不足 | 保留抽取状态和来源标记，质量低时清晰退回摘要文本 |
 | LLM 成本、速率和输出漂移 | 按需触发、哈希缓存、实例级限额、Schema 校验和提示词版本管理 |

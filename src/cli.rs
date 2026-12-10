@@ -32,8 +32,8 @@ pub enum Command {
         #[command(subcommand)]
         command: DbCommand,
     },
-    /// Run one incremental arXiv fetch round.
-    Fetch,
+    /// Run one incremental arXiv fetch round or backfill an explicit UTC range.
+    Fetch(FetchArgs),
     /// Inspect and repair the FTS5 index.
     Index {
         /// Index subcommand.
@@ -52,6 +52,17 @@ pub enum Command {
         #[command(subcommand)]
         command: MailCommand,
     },
+}
+
+/// Arguments of `arxide fetch`.
+#[derive(Debug, Args)]
+pub struct FetchArgs {
+    /// Inclusive start of the backfill range, a whole RFC3339 UTC minute.
+    #[arg(long, requires = "to", value_name = "UTC")]
+    pub from: Option<String>,
+    /// Exclusive end of the backfill range, a whole RFC3339 UTC minute.
+    #[arg(long, requires = "from", value_name = "UTC")]
+    pub to: Option<String>,
 }
 
 /// Arguments of `arxide serve`.

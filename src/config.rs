@@ -5,7 +5,8 @@
 //! `KEY=VALUE` file; its path comes from `ARXIDE_CONFIG_FILE`, otherwise
 //! `./.env` is used when it exists. No variable expansion and no escape
 //! processing is applied to values. An empty value in the environment or in the
-//! config file is treated as unset.
+//! config file is treated as unset except for `ARXIV_CATEGORIES`, where an
+//! explicitly empty list is invalid for fetch.
 //!
 //! `EnablePreviewMode` is resolved once at process start and never changes
 //! afterwards; the web layer and the in-process worker share the same
@@ -449,7 +450,9 @@ impl Config {
             llm_provider_timeout_ms,
             llm_request_timeout_ms,
             arxiv_categories: split_list(
-                &source.string("ARXIV_CATEGORIES", DEFAULT_ARXIV_CATEGORIES),
+                &source
+                    .defined("ARXIV_CATEGORIES")
+                    .unwrap_or_else(|| DEFAULT_ARXIV_CATEGORIES.to_string()),
             ),
             arxiv_min_interval_ms: source
                 .number("ARXIV_MIN_INTERVAL_MS", DEFAULT_ARXIV_MIN_INTERVAL_MS)?,
@@ -544,6 +547,10 @@ struct Source<'a> {
 }
 
 impl Source<'_> {
+    fn defined(&self, key: &str) -> Option<String> {
+        self.env.get(key).or_else(|| self.file.get(key).cloned())
+    }
+
     fn optional(&self, key: &str) -> Option<String> {
         if let Some(value) = self.env.get(key) {
             let trimmed = value.trim();
@@ -672,12 +679,13 @@ fn base64_value(byte: u8) -> Option<u8> {
 /// Decode standard padded Base64. Returns `None` for any invalid input.
 fn decode_standard_base64(input: &str) -> Option<Vec<u8>> {
     let bytes = input.as_bytes();
-    if bytes.is_empty() || bytes.len() % 4 != 0 {
+    let (groups, remainder) = bytes.as_chunks::<4>();
+    if groups.is_empty() || !remainder.is_empty() {
         return None;
     }
-    let group_count = bytes.len() / 4;
+    let group_count = groups.len();
     let mut out = Vec::with_capacity(group_count * 3);
-    for (index, group) in bytes.chunks_exact(4).enumerate() {
+    for (index, group) in groups.iter().enumerate() {
         let padding = group.iter().rev().take_while(|&&byte| byte == b'=').count();
         if padding > 2 || (padding > 0 && index + 1 != group_count) {
             return None;

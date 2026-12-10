@@ -390,17 +390,17 @@ fn select_features(
             n_kept += 1;
         }
     }
-    if let Some(limit) = limit {
-        if n_kept > limit {
-            let mut kept: Vec<usize> = (0..n_candidates).filter(|f| mask[*f]).collect();
-            kept.sort_by(|a, b| tfs[*b].cmp(&tfs[*a]).then(a.cmp(b)));
-            kept.truncate(limit);
-            mask.iter_mut().for_each(|m| *m = false);
-            for feature in kept {
-                mask[feature] = true;
-            }
-            n_kept = limit;
+    if let Some(limit) = limit
+        && n_kept > limit
+    {
+        let mut kept: Vec<usize> = (0..n_candidates).filter(|f| mask[*f]).collect();
+        kept.sort_by(|a, b| tfs[*b].cmp(&tfs[*a]).then(a.cmp(b)));
+        kept.truncate(limit);
+        mask.iter_mut().for_each(|m| *m = false);
+        for feature in kept {
+            mask[feature] = true;
         }
+        n_kept = limit;
     }
     if n_kept == 0 {
         bail!("after pruning, no terms remain");
