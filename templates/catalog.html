@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Papers · Arxide{% endblock %}
+{% block account_label %}{% if viewer.signed_in %}Account{% else %}Sign in{% endif %}{% endblock %}
+{% block content %}
+<header class="page-title">
+  <h1>Papers</h1>
+</header>
+
+<form class="catalog-form" method="get" action="/" aria-label="Find papers">
+  <div class="search-line">
+    <label class="visually-hidden" for="q">Search papers</label>
+    <input id="q" name="q" type="search" value="{{ query.q }}" maxlength="{{ max_query_chars }}" placeholder="Search titles, authors, or abstracts">
+    <button class="primary" type="submit">Search</button>
+  </div>
+  {% if !query.seed.is_empty() %}<input type="hidden" name="seed" value="{{ query.seed }}">{% endif %}
+  <details id="filters" class="filters">
+    <summary>Filters and sorting</summary>
+    <div class="filter-fields">
+      <label for="rank">Sort by
+        <select id="rank" name="rank">
+          <option value="time" {% if query.rank == "time" %}selected{% endif %}>Most recent</option>
+          <option value="random" {% if query.rank == "random" %}selected{% endif %}>Random</option>
+          <option value="search" {% if query.rank == "search" %}selected{% endif %}>Search relevance</option>
+          <option value="tags" {% if query.rank == "tags" %}selected{% endif %}>Saved tags</option>
+          <option value="pid" {% if query.rank == "pid" %}selected{% endif %}>Similar papers</option>
+        </select>
+      </label>
+      <label for="time_filter">Updated in the last (days)
+        <input id="time_filter" name="time_filter" type="number" step="1" value="{{ query.time_filter }}" placeholder="Any time">
+      </label>
+      <label for="tags">Tags for recommendations
+        <input id="tags" name="tags" type="text" list="saved-tags" value="{{ query.tags }}" placeholder="all or comma-separated tags">
+      </label>
+      <datalist id="saved-tags">
+        {% if !tag_counts.is_empty() %}<option value="all" label="All saved tags"></option>{% endif %}
+        {% for tag in tag_counts %}<option value="{{ tag.name }}" label="{{ tag.count }} papers"></option>{% endfor %}
+      </datalist>
+      <label for="pid">arXiv ID for similar papers
+        <input id="pid" name="pid" type="text" maxlength="128" value="{{ query.pid }}" placeholder="2401.00001">
+      </label>
+      <label for="svm_c">SVM C
+        <input id="svm_c" name="svm_c" type="number" step="any" value="{{ query.svm_c }}">
+      </label>
+      <label class="check-option" for="skip_have">
+        <input id="skip_have" name="skip_have" type="checkbox" value="yes" {% if query.skip_have == "yes" %}checked{% endif %}>
+        Hide papers I’ve tagged
+      </label>
+    </div>
+    <div class="filter-actions">
+      <button class="primary" type="submit">Apply filters</button>
+      <a class="action" href="/">Reset filters</a>
+    </div>
+  </details>
+</form>
+
+{% match recommendation %}
+{% when Some with (message) %}
+  <p class="notice" role="status">{{ message }}</p>
+{% when None %}
+  {% if cards.is_empty() %}
+    <p class="notice" role="status">{% if query.q.is_empty() %}No papers on this page.{% else %}No papers match this search.{% endif %}</p>
+  {% else %}
+    <section class="papers" aria-label="Paper results">
+      {% for paper in cards %}
+      <article class="paper-card" data-paper-id="{{ paper.arxiv_id }}">
+        <div class="paper-meta">
+          {% match paper.updated %}{% when Some with (updated) %}<time datetime="{{ updated.datetime }}">{{ updated.date }}</time>{% when None %}{% endmatch %}
+          <span class="arxiv-id">{{ paper.arxiv_id }}</span>
+          {% include "paper-categories.html" %}
+        </div>
+        <h2><a href="{{ paper.detail }}">{{ paper.title }}</a></h2>
+        {% if !paper.authors.is_empty() %}<p class="authors">{{ paper.authors }}</p>{% endif %}
+        <p class="paper-abstract">{{ paper.abstract_text }}</p>
+        <div class="paper-links">
+          {% match paper.arxiv_page %}{% when Some with (url) %}<a href="{{ url }}">arXiv</a>{% when None %}{% endmatch %}
+          <a href="{{ paper.detail }}">Details</a>
+          <a href="{{ paper.similar }}">Similar papers</a>
+          <a href="{{ paper.summary }}">AI reading</a>
+        </div>
+        {% include "tag-editor.html" %}
+      </article>
+      {% endfor %}
+    </section>
+  {% endif %}
+{% endmatch %}
+
+{% if previous.is_some() || next.is_some() %}
+<nav class="pagination" aria-label="Pagination">
+  {% match previous %}{% when Some with (url) %}<a class="action" href="{{ url }}" rel="prev">Previous page</a>{% when None %}{% endmatch %}
+  <span aria-current="page">Page {{ page_number }}</span>
+  {% match next %}{% when Some with (url) %}<a class="action" href="{{ url }}" rel="next">Next page</a>{% when None %}{% endmatch %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Arxide{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="frame site-header-inner">
+      <a class="wordmark" href="/">Arxide</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/">Papers</a>
+        <a href="/stats">Stats</a>
+        <a href="/about">About</a>
+        <a class="account-link" href="/profile">{% block account_label %}Account{% endblock %}</a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame" id="main">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

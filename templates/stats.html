@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Stats · Arxide{% endblock %}
+{% block account_label %}{% if signed_in %}Account{% else %}Sign in{% endif %}{% endblock %}
+{% block content %}
+<header class="page-title"><h1>Catalog statistics</h1></header>
+<dl class="stat-overview">
+  <div><dt>Papers</dt><dd>{{ total }}</dd></div>
+  <div><dt>Earliest update</dt><dd>{% match oldest %}{% when Some with (date) %}<time datetime="{{ date.datetime }}">{{ date.date }}</time>{% when None %}—{% endmatch %}</dd></div>
+  <div><dt>Latest update</dt><dd>{% match newest %}{% when Some with (date) %}<time datetime="{{ date.datetime }}">{{ date.date }}</time>{% when None %}—{% endmatch %}</dd></div>
+</dl>
+<section class="detail-section" aria-labelledby="recent-heading">
+  <h2 id="recent-heading">Recent updates</h2>
+  <table class="stats-table">
+    <thead><tr><th scope="col">Time window</th><th scope="col">Papers</th></tr></thead>
+    <tbody>
+      {% for (hours, count) in recent %}
+        <tr><th scope="row">Last {{ hours }} {% if *hours == 1 %}hour{% else %}hours{% endif %}</th><td>{{ count }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

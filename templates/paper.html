@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ paper.title }} · Arxide{% endblock %}
+{% block account_label %}{% if viewer.signed_in %}Account{% else %}Sign in{% endif %}{% endblock %}
+{% block content %}
+<a class="action back-link" href="/">Back to papers</a>
+<article class="paper-detail" data-paper-id="{{ paper.arxiv_id }}">
+  <header class="page-title">
+    <p class="arxiv-id">{{ paper.arxiv_id }} · Version {{ paper.version }}</p>
+    <h1>{{ paper.title }}</h1>
+    {% if !paper.authors.is_empty() %}<p class="authors">{{ paper.authors }}</p>{% endif %}
+  </header>
+  <div class="detail-meta">
+    <dl class="paper-dates">
+      {% match paper.submitted %}{% when Some with (submitted) %}
+      <div><dt>Submitted</dt><dd><time datetime="{{ submitted.datetime }}">{{ submitted.date }}</time></dd></div>
+      {% when None %}{% endmatch %}
+      {% match paper.updated %}{% when Some with (updated) %}
+      <div><dt>Updated</dt><dd><time datetime="{{ updated.datetime }}">{{ updated.date }}</time></dd></div>
+      {% when None %}{% endmatch %}
+    </dl>
+    {% include "paper-categories.html" %}
+  </div>
+  <nav class="paper-links" aria-label="Paper actions">
+    {% match paper.arxiv_page %}{% when Some with (url) %}<a href="{{ url }}">View on arXiv</a>{% when None %}{% endmatch %}
+    {% match paper.pdf %}{% when Some with (url) %}<a href="{{ url }}">Read PDF</a>{% when None %}{% endmatch %}
+    <a href="{{ paper.similar }}">Similar papers</a>
+  </nav>
+  {% if !viewer.signed_in %}<p class="sign-in-hint"><a href="/profile">Sign in</a> to save this paper to a tag.</p>{% endif %}
+  {% include "tag-editor.html" %}
+  <section class="detail-section" aria-labelledby="abstract-heading">
+    <h2 id="abstract-heading">Abstract</h2>
+    <p class="paper-abstract">{{ paper.abstract_text }}</p>
+  </section>
+  <section id="weights" class="detail-section" aria-labelledby="weights-heading">
+    <h2 id="weights-heading">Keyword weights</h2>
+    <p role="status">TF-IDF weights are being prepared.</p>
+  </section>
+  <section id="ai-summary" class="detail-section" aria-labelledby="summary-heading">
+    <h2 id="summary-heading">AI reading</h2>
+    <p role="status">{{ ai_state }}</p>
+  </section>
+</article>
+{% endblock %}

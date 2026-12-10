@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}About · Arxide{% endblock %}
+{% block account_label %}{% if signed_in %}Account{% else %}Sign in{% endif %}{% endblock %}
+{% block content %}
+<header class="page-title"><h1>About Arxide</h1></header>
+<div class="about prose">
+  <p>Arxide is a catalog for finding arXiv papers and organizing them with personal tags.</p>
+  <section class="detail-section" aria-labelledby="about-search">
+    <h2 id="about-search">Search</h2>
+    <p>Search matches terms across titles, authors, abstracts and arXiv categories. Put phrases in double quotes or add a trailing <code>*</code> to search for a prefix.</p>
+  </section>
+  <section class="detail-section" aria-labelledby="about-recommendations">
+    <h2 id="about-recommendations">Recommendations</h2>
+    <p>Recommendations use TF-IDF and a linear SVM trained from a saved tag, a group of tags or a single paper. The recommendation entry points show their availability.</p>
+  </section>
+  <section class="detail-section" aria-labelledby="about-ai">
+    <h2 id="about-ai">AI reading</h2>
+    <p>When configured by the deployment, AI reading uses the public arXiv PDF or its abstract. The paper page shows the reading status.</p>
+  </section>
+</div>
+{% endblock %}

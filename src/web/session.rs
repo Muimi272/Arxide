@@ -19,13 +19,13 @@ use axum::http::{HeaderMap, header};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hmac::{Hmac, Mac};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 
 use crate::config::Config;
 use crate::db::{Db, unix_now};
-use crate::domain::identity::{IdentityOutcome, Role};
+use crate::domain::identity::{DEV_LOGIN_ISSUER, Identity, IdentityOutcome, Role};
 use crate::error::{AppError, Result};
 
 /// Name of the session cookie.
@@ -286,6 +286,28 @@ impl SessionKeyRing {
         }
         Some(session_id)
     }
+
+    pub(crate) fn csrf_token(&self, session_id: &SessionId) -> String {
+        let key = &self.keys[0];
+        let signature = csrf_mac(key, session_id);
+        format!("{}.{}", key.id, URL_SAFE_NO_PAD.encode(signature))
+    }
+
+    pub(crate) fn verify_csrf(&self, session_id: &SessionId, token: &str) -> bool {
+        let Some((key_id, signature)) = token.split_once('.') else {
+            return false;
+        };
+        let Some(key) = self.keys.iter().find(|key| key.id == key_id) else {
+            return false;
+        };
+        if signature.len() != 43 {
+            return false;
+        }
+        let Ok(provided) = URL_SAFE_NO_PAD.decode(signature) else {
+            return false;
+        };
+        bool::from(provided.ct_eq(&csrf_mac(key, session_id)))
+    }
 }
 
 impl fmt::Debug for SessionKeyRing {
@@ -371,6 +393,67 @@ impl SessionStore {
         })
     }
 
+    /// Atomically authenticate an external identity and rotate a live session.
+    /// Existing identity records keep the fields imported or edited locally.
+    pub(crate) fn rotate_for_login(
+        &self,
+        previous: &SessionId,
+        identity: &Identity,
+        ttl: Duration,
+    ) -> Result<Option<SessionId>> {
+        let id = SessionId::generate()?;
+        self.db.write_tx(|connection| {
+            let now = unix_now();
+            let revoked = connection.execute(
+                "UPDATE sessions SET revoked_at = ?2
+                 WHERE session_id = ?1 AND revoked_at IS NULL AND expires_at > ?2",
+                params![previous.as_str(), now],
+            )?;
+            if revoked != 1 {
+                return Ok(None);
+            }
+            let user_id = connection.query_row(
+                "INSERT INTO users (issuer, subject, username, email, created_at, last_active_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+                 ON CONFLICT (issuer, subject) DO UPDATE SET last_active_at = excluded.last_active_at
+                 RETURNING user_id",
+                params![identity.issuer, identity.subject, identity.username, identity.email, now],
+                |row| row.get(0),
+            )?;
+            insert_session(connection, &id, Some(user_id), false, ttl, now)?;
+            Ok(Some(id))
+        })
+    }
+
+    /// Authorize and apply a write in the same transaction. Revocation and
+    /// expiry are checked again after acquiring the SQLite writer.
+    pub(crate) fn write_authenticated<T>(
+        &self,
+        session_id: &SessionId,
+        dev_login_allowed: bool,
+        operation: impl FnOnce(&Connection, i64) -> Result<T>,
+    ) -> Result<Option<T>> {
+        self.db.write_tx(|connection| {
+            let user_id = connection
+                .query_row(
+                    "SELECT s.user_id FROM sessions s JOIN users u ON u.user_id = s.user_id
+                 WHERE s.session_id = ?1 AND s.is_anonymous = 0 AND s.revoked_at IS NULL
+                   AND s.expires_at > ?2 AND (?3 OR u.issuer != ?4)",
+                    params![
+                        session_id.as_str(),
+                        unix_now(),
+                        dev_login_allowed,
+                        DEV_LOGIN_ISSUER
+                    ],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            user_id
+                .map(|user_id| operation(connection, user_id))
+                .transpose()
+        })
+    }
+
     /// Record that `session_id` was seen now.
     pub fn touch(&self, session_id: &SessionId) -> Result<()> {
         self.db.write_tx(|connection| {
@@ -416,27 +499,45 @@ impl SessionStore {
         value
     }
 
+    pub(crate) fn clear_cookie_value(secure: bool) -> &'static str {
+        if secure {
+            "arxide_session=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax; Secure"
+        } else {
+            "arxide_session=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax"
+        }
+    }
+
     fn insert(&self, user_id: Option<i64>, is_anonymous: bool, ttl: Duration) -> Result<SessionId> {
         let session_id = SessionId::generate()?;
-        let now = unix_now();
-        let expires_at = now.saturating_add(i64::try_from(ttl.as_secs()).unwrap_or(i64::MAX));
         self.db.write_tx(|connection| {
-            connection.execute(
-                "INSERT INTO sessions
-                    (session_id, user_id, is_anonymous, created_at, expires_at, last_seen_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?4)",
-                params![
-                    session_id.as_str(),
-                    user_id,
-                    i64::from(is_anonymous),
-                    now,
-                    expires_at
-                ],
-            )?;
-            Ok(())
+            insert_session(
+                connection,
+                &session_id,
+                user_id,
+                is_anonymous,
+                ttl,
+                unix_now(),
+            )
         })?;
         Ok(session_id)
     }
+}
+
+fn insert_session(
+    connection: &Connection,
+    session_id: &SessionId,
+    user_id: Option<i64>,
+    is_anonymous: bool,
+    ttl: Duration,
+    now: i64,
+) -> Result<()> {
+    let expires_at = now.saturating_add(i64::try_from(ttl.as_secs()).unwrap_or(i64::MAX));
+    connection.execute(
+        "INSERT INTO sessions (session_id, user_id, is_anonymous, created_at, expires_at, last_seen_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?4)",
+        params![session_id.as_str(), user_id, i64::from(is_anonymous), now, expires_at],
+    )?;
+    Ok(())
 }
 
 impl fmt::Debug for SessionStore {
@@ -449,6 +550,7 @@ impl fmt::Debug for SessionStore {
 
 /// Raw value of the session cookie in `headers`, if present.
 pub fn cookie_value(headers: &HeaderMap) -> Option<String> {
+    let mut found = None;
     for value in headers.get_all(header::COOKIE) {
         let Ok(text) = value.to_str() else {
             continue;
@@ -458,11 +560,21 @@ pub fn cookie_value(headers: &HeaderMap) -> Option<String> {
                 continue;
             };
             if name.trim() == SESSION_COOKIE_NAME {
-                return Some(value.trim().to_string());
+                if found.is_some() {
+                    return None;
+                }
+                found = Some(value.trim().to_string());
             }
         }
     }
-    None
+    found
+}
+
+fn csrf_mac(key: &SessionKey, session_id: &SessionId) -> Vec<u8> {
+    mac(
+        &key.key,
+        format!("arxide-csrf\0{}", session_id.as_str()).as_bytes(),
+    )
 }
 
 fn mac(key: &[u8], payload: &[u8]) -> Vec<u8> {

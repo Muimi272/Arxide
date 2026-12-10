@@ -22,6 +22,10 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+use axum::http::HeaderName;
+use ipnet::IpNet;
+
+use crate::domain::identity::DEV_LOGIN_ISSUER;
 use crate::error::{AppError, Result};
 
 /// Environment variable that points at the config file.
@@ -276,6 +280,17 @@ pub struct ConfigOverrides {
     pub bind_addr: Option<String>,
 }
 
+/// Identity headers that the designated reverse proxies set after authentication.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrustedProxyConfig {
+    pub cidrs: Vec<IpNet>,
+    pub issuer: String,
+    pub subject_header: HeaderName,
+    pub username_header: HeaderName,
+    pub email_header: HeaderName,
+    pub admin_subjects: Vec<String>,
+}
+
 /// Immutable configuration shared by the web layer and the in-process worker.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -291,6 +306,10 @@ pub struct Config {
     pub session_secret: Option<SecretString>,
     /// Lifetime of a new session and of its cookie `Max-Age`, in seconds.
     pub session_ttl_seconds: u64,
+    /// Trusted reverse proxy identity settings, absent for anonymous-only deployments.
+    pub trusted_proxy: Option<TrustedProxyConfig>,
+    /// Allow explicitly configured username login in development.
+    pub enable_dev_login: bool,
     /// `EnablePreviewMode`, fixed at process start.
     pub enable_preview_mode: bool,
     /// Exact HTTPS hosts the preview mode may call.
@@ -403,6 +422,13 @@ impl Config {
         if session_ttl_seconds == 0 {
             return Err(AppError::config("SESSION_TTL_SECONDS must be at least 1"));
         }
+        let enable_dev_login = source.bool("ENABLE_DEV_LOGIN", false)?;
+        if enable_dev_login && environment.is_production() {
+            return Err(AppError::config(
+                "ENABLE_DEV_LOGIN requires ARXIDE_ENV=development",
+            ));
+        }
+        let trusted_proxy = parse_trusted_proxy(&source)?;
 
         let llm_enabled = source.bool("LLM_ENABLED", true)?;
         let llm_master_key = match source.optional("LLM_MASTER_KEY") {
@@ -439,6 +465,8 @@ impl Config {
             database_path,
             session_secret,
             session_ttl_seconds,
+            trusted_proxy,
+            enable_dev_login,
             enable_preview_mode,
             preview_allowed_hosts: split_hosts(
                 &source.optional("PREVIEW_ALLOWED_HOSTS").unwrap_or_default(),
@@ -494,6 +522,88 @@ impl Config {
             SecretPresenceEntry::new("MAIL_SMTP_PASSWORD", self.mail_smtp_password.as_ref()),
         ]
     }
+}
+
+fn parse_trusted_proxy(source: &Source<'_>) -> Result<Option<TrustedProxyConfig>> {
+    let (networks, issuer) = match (
+        source.optional("TRUSTED_PROXY_CIDRS"),
+        source.optional("TRUSTED_PROXY_ISSUER"),
+    ) {
+        (None, None) => return Ok(None),
+        (Some(networks), Some(issuer)) => (networks, issuer),
+        _ => {
+            return Err(AppError::config(
+                "TRUSTED_PROXY_CIDRS and TRUSTED_PROXY_ISSUER must be configured together",
+            ));
+        }
+    };
+    if issuer.len() > 256 || issuer.chars().any(char::is_control) || issuer == DEV_LOGIN_ISSUER {
+        return Err(AppError::config("invalid TRUSTED_PROXY_ISSUER"));
+    }
+    let cidrs: Vec<IpNet> = split_list(&networks)
+        .iter()
+        .map(|network| {
+            network.parse().map_err(|_| {
+                AppError::config("TRUSTED_PROXY_CIDRS must contain IPv4 or IPv6 CIDR networks")
+            })
+        })
+        .collect::<Result<_>>()?;
+    if cidrs.is_empty() {
+        return Err(AppError::config(
+            "TRUSTED_PROXY_CIDRS must contain at least one CIDR network",
+        ));
+    }
+    let parse_header = |key, default| -> Result<HeaderName> {
+        let raw = source.string(key, default);
+        let name = HeaderName::try_from(raw)
+            .map_err(|_| AppError::config(format!("{key} must be a valid HTTP header name")))?;
+        if matches!(
+            name.as_str(),
+            "cookie"
+                | "set-cookie"
+                | "authorization"
+                | "host"
+                | "forwarded"
+                | "x-forwarded-for"
+                | "x-real-ip"
+                | "proxy-authorization"
+        ) {
+            return Err(AppError::config(format!(
+                "{key} must identify a dedicated proxy header"
+            )));
+        }
+        Ok(name)
+    };
+    let subject_header = parse_header("TRUSTED_PROXY_SUBJECT_HEADER", "x-arxide-subject")?;
+    let username_header = parse_header("TRUSTED_PROXY_USERNAME_HEADER", "x-arxide-username")?;
+    let email_header = parse_header("TRUSTED_PROXY_EMAIL_HEADER", "x-arxide-email")?;
+    if subject_header == username_header
+        || subject_header == email_header
+        || username_header == email_header
+    {
+        return Err(AppError::config(
+            "trusted proxy identity headers must have distinct names",
+        ));
+    }
+    let admin_subjects = split_list(
+        &source
+            .optional("TRUSTED_PROXY_ADMIN_SUBJECTS")
+            .unwrap_or_default(),
+    );
+    if admin_subjects
+        .iter()
+        .any(|subject| subject.len() > 256 || subject.chars().any(char::is_control))
+    {
+        return Err(AppError::config("invalid TRUSTED_PROXY_ADMIN_SUBJECTS"));
+    }
+    Ok(Some(TrustedProxyConfig {
+        cidrs,
+        issuer,
+        subject_header,
+        username_header,
+        email_header,
+        admin_subjects,
+    }))
 }
 
 /// Parsed key/value pairs of a dotenv style file.

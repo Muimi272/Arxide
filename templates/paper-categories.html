@@ -1,0 +1,7 @@
+{% if !paper.categories.is_empty() %}
+<ul class="categories" aria-label="arXiv categories">
+  {% for category in paper.categories %}
+    <li {% if category.is_primary %}class="primary-category"{% endif %}>{{ category.code }}</li>
+  {% endfor %}
+</ul>
+{% endif %}

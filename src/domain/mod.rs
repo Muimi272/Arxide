@@ -9,6 +9,7 @@
 
 pub mod identity;
 pub mod paper;
+pub mod user;
 
 use serde::{Deserialize, Serialize};
 

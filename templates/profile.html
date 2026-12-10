@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Account · Arxide{% endblock %}
+{% block content %}
+<header class="page-title">
+  <h1>Account</h1>
+</header>
+{% match user %}
+{% when Some with (profile) %}
+  <div class="account-layout">
+    <section class="account-section" aria-labelledby="profile-heading">
+      <h2 id="profile-heading">Profile</h2>
+      <p>Signed in as <strong>{{ profile.username }}</strong>{% if is_admin %} · Administrator{% endif %}</p>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Sign out</button>
+      </form>
+    </section>
+    <section class="account-section" aria-labelledby="email-heading">
+      <h2 id="email-heading">Email</h2>
+      {% if email_saved %}<p role="status">Email settings saved.</p>{% endif %}
+      <form class="inline-form" method="post" action="/register_email">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Email address
+          <input name="email" type="email" maxlength="{{ max_email_len }}" autocomplete="email" value="{{ profile.email.as_deref().unwrap_or_default() }}">
+        </label>
+        <button class="primary" type="submit">Save email</button>
+      </form>
+      <p class="muted">Leave blank to remove your email address.</p>
+    </section>
+    <section class="account-section account-tags" aria-labelledby="tags-heading">
+      <h2 id="tags-heading">Your tags</h2>
+      {% if profile.tags.is_empty() %}
+        <p>Save papers from the catalog to create tags.</p>
+      {% else %}
+        <ul class="tag-actions">
+          {% for tag in profile.tags %}
+          <li>
+            <div><strong>{{ tag.name }}</strong><span class="tag-count">{{ tag.count }} {% if tag.count == 1 %}paper{% else %}papers{% endif %}</span></div>
+            <form method="post" action="/del">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="tag" value="{{ tag.name }}">
+              <input type="hidden" name="return_to" value="/profile">
+              <button type="submit" aria-label="Delete tag {{ tag.name }}">Delete</button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+  </div>
+{% when None %}
+  <section class="account-section sign-in" aria-labelledby="sign-in-heading">
+    <h2 id="sign-in-heading">Sign in</h2>
+    {% if proxy_login %}
+    <form method="post" action="/login">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="primary" type="submit">Continue with connected account</button>
+    </form>
+    {% endif %}
+    {% if dev_login %}
+    <form class="inline-form" method="post" action="/login">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Development username
+        <input name="username" type="text" maxlength="{{ max_username_chars }}" autocomplete="username" required>
+      </label>
+      <button type="submit" class="primary">Sign in</button>
+    </form>
+    {% endif %}
+    {% if !proxy_login && !dev_login %}<p>Sign-in is unavailable on this instance.</p>{% endif %}
+    <a class="action" href="/">Browse papers</a>
+  </section>
+{% endmatch %}
+{% endblock %}

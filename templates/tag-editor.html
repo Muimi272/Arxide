@@ -1,0 +1,35 @@
+{% if viewer.signed_in %}
+  {% if !paper.tags.is_empty() %}
+  <ul class="tag-list" aria-label="Your tags">
+    {% for tag in paper.tags %}<li>{{ tag }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <details class="tag-editor">
+    <summary>Edit tags</summary>
+    <div class="tag-editor-body">
+      <form class="inline-form" method="post" action="/add">
+        <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+        <input type="hidden" name="pid" value="{{ paper.arxiv_id }}">
+        <input type="hidden" name="return_to" value="{{ return_to }}">
+        <label>Tag name<input name="tag" type="text" maxlength="{{ max_tag_chars }}" required></label>
+        <button class="primary" type="submit">Add tag</button>
+      </form>
+      {% if !paper.tags.is_empty() %}
+      <ul class="tag-actions">
+        {% for tag in paper.tags %}
+        <li>
+          <span>{{ tag }}</span>
+          <form method="post" action="/sub">
+            <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+            <input type="hidden" name="pid" value="{{ paper.arxiv_id }}">
+            <input type="hidden" name="tag" value="{{ tag }}">
+            <input type="hidden" name="return_to" value="{{ return_to }}">
+            <button type="submit" aria-label="Remove tag {{ tag }}">Remove</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </details>
+{% endif %}

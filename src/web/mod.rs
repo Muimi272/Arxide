@@ -1,30 +1,34 @@
-//! HTTP layer: router, health endpoints, start page and error responses.
+//! HTTP layer: server-rendered pages, scoped user actions and health endpoints.
 //!
 //! Every response carries `Cache-Control: no-store`. Health endpoints never
 //! create sessions and never expose secrets, the database path or the instance
-//! id. The paper interface arrives in phase 4; phase 1 only serves the start
-//! page and the two health endpoints.
+//! id.
 
+mod account;
+mod catalog;
 pub mod server;
 pub mod session;
+mod views;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use axum::extract::{Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
+use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 
 use crate::config::Config;
 use crate::db::{BlockingGate, Db, InstanceLock};
-use crate::domain::identity::IdentityAdapter;
+use crate::domain::identity::{DEV_LOGIN_ISSUER, IdentityAdapter, Role};
 use crate::error::{AppError, Result};
 
-use session::{EnsuredSession, SessionContext, SessionStore, cookie_value};
+use session::{EnsuredSession, SessionContext, SessionId, SessionStore, cookie_value};
+use views::{WebError, WebResult};
 
 /// State shared by every handler.
 #[derive(Clone)]
@@ -37,7 +41,7 @@ pub struct AppState {
     pub gate: BlockingGate,
     /// Revocable sessions and cookie signing keys.
     pub sessions: SessionStore,
-    /// Identity adapter; [`crate::domain::identity::AnonymousAdapter`] in phase 1.
+    /// Identity adapter consulted only by the login endpoint.
     pub identity: Arc<dyn IdentityAdapter>,
     /// Instance lock held by this process, `None` when no lock is held.
     pub instance_lock: Option<Arc<InstanceLock>>,
@@ -59,11 +63,35 @@ impl AppState {
         let Some(record) = self.sessions.load(&session_id)? else {
             return Ok(SessionContext::anonymous());
         };
+        let mut roles = Vec::new();
+        if let Some(user_id) = record.user_id {
+            let identity = self.db.read(|connection| {
+                Ok(connection
+                    .query_row(
+                        "SELECT issuer, subject FROM users WHERE user_id = ?1",
+                        [user_id],
+                        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+                    )
+                    .optional()?)
+            })?;
+            let Some((issuer, subject)) = identity else {
+                return Ok(SessionContext::anonymous());
+            };
+            if issuer == DEV_LOGIN_ISSUER && !self.dev_login_allowed() {
+                return Ok(SessionContext::anonymous());
+            }
+            roles = self
+                .config
+                .trusted_proxy
+                .as_ref()
+                .filter(|proxy| proxy.issuer == issuer)
+                .map_or_else(|| vec![Role::User], |proxy| proxy.roles_for(&subject));
+        }
         Ok(SessionContext {
             session_id: Some(record.session_id),
             is_anonymous: record.is_anonymous,
             user_id: record.user_id,
-            roles: Vec::new(),
+            roles,
         })
     }
 
@@ -93,16 +121,45 @@ impl AppState {
             set_cookie: Some(set_cookie),
         })
     }
+
+    fn dev_login_allowed(&self) -> bool {
+        self.config.enable_dev_login && !self.config.is_production()
+    }
+
+    async fn write_as_user<T: Send + 'static>(
+        &self,
+        id: SessionId,
+        operation: impl FnOnce(&Connection, i64) -> Result<T> + Send + 'static,
+    ) -> WebResult<T> {
+        let sessions = self.sessions.clone();
+        let dev_login_allowed = self.dev_login_allowed();
+        self.gate
+            .run(move || sessions.write_authenticated(&id, dev_login_allowed, operation))
+            .await?
+            .ok_or(WebError::SignIn)
+    }
 }
 
-/// Build the phase 1 router.
+/// Build the health, catalog and account routes.
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/health/live", get(health_live))
         .route("/health/ready", get(health_ready))
-        .route("/", get(start_page))
+        .route("/", get(catalog::index))
+        .route("/inspect", get(catalog::inspect))
+        .route("/profile", get(account::profile))
+        .route("/stats", get(catalog::stats))
+        .route("/about", get(catalog::about))
+        .route("/login", post(account::login))
+        .route("/logout", post(account::logout))
+        .route("/register_email", post(account::update_email))
+        .route("/add", post(account::add_tag))
+        .route("/sub", post(account::remove_tagged_paper))
+        .route("/del", post(account::delete_tag))
+        .route("/static/{*path}", get(static_asset))
         .fallback(not_found)
-        .layer(middleware::from_fn(no_store))
+        .layer(DefaultBodyLimit::max(32 * 1024))
+        .layer(middleware::from_fn(response_headers))
         .with_state(state)
 }
 
@@ -173,48 +230,54 @@ async fn health_ready(State(state): State<AppState>) -> Response {
     (status, Json(body)).into_response()
 }
 
-async fn start_page(State(state): State<AppState>) -> Response {
-    let db = Arc::clone(&state.db);
-    let schema_version = match state.gate.run(move || db.schema_version()).await {
-        Ok(version) => version,
-        Err(err) => return err.into_response(),
+async fn static_asset(Path(path): Path<String>) -> Response {
+    let (content_type, content): (&str, &[u8]) = match path.as_str() {
+        "style.css" => (
+            "text/css; charset=utf-8",
+            include_bytes!("../../static/style.css"),
+        ),
+        "fonts/instrument-sans-latin.woff2" => (
+            "font/woff2",
+            include_bytes!("../../static/fonts/instrument-sans-latin.woff2"),
+        ),
+        "fonts/instrument-sans-latin-ext.woff2" => (
+            "font/woff2",
+            include_bytes!("../../static/fonts/instrument-sans-latin-ext.woff2"),
+        ),
+        "fonts/instrument-serif-latin.woff2" => (
+            "font/woff2",
+            include_bytes!("../../static/fonts/instrument-serif-latin.woff2"),
+        ),
+        "fonts/instrument-serif-latin-ext.woff2" => (
+            "font/woff2",
+            include_bytes!("../../static/fonts/instrument-serif-latin-ext.woff2"),
+        ),
+        _ => return not_found().await.into_response(),
     };
-    let mode = run_mode(&state.config);
-    let html = format!(
-        "<!DOCTYPE html>\n\
-         <html lang=\"en\">\n\
-         <head>\n\
-         <meta charset=\"utf-8\">\n\
-         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Arxide</title>\n\
-         </head>\n\
-         <body>\n\
-         <h1>Arxide</h1>\n\
-         <p>Run mode: <strong>{mode}</strong></p>\n\
-         <p>Schema version: <strong>{schema_version}</strong></p>\n\
-         <p>The paper interface arrives in a later phase.</p>\n\
-         </body>\n\
-         </html>\n",
-        mode = escape_html(mode),
-        schema_version = escape_html(&schema_version.to_string())
-    );
-    (
-        StatusCode::OK,
-        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-        html,
-    )
-        .into_response()
+    ([(header::CONTENT_TYPE, content_type)], content).into_response()
 }
 
 async fn not_found() -> AppError {
     AppError::not_found("the requested resource does not exist")
 }
 
-async fn no_store(request: Request, next: Next) -> Response {
+async fn response_headers(request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
     response
         .headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    response.headers_mut().insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    response.headers_mut().insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
+    );
     response
 }
 
@@ -260,19 +323,4 @@ fn run_mode(config: &Config) -> &'static str {
     } else {
         "backend"
     }
-}
-
-fn escape_html(value: &str) -> String {
-    let mut escaped = String::with_capacity(value.len());
-    for character in value.chars() {
-        match character {
-            '&' => escaped.push_str("&amp;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            '"' => escaped.push_str("&quot;"),
-            '\'' => escaped.push_str("&#39;"),
-            other => escaped.push(other),
-        }
-    }
-    escaped
 }

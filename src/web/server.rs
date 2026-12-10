@@ -13,7 +13,7 @@ use tokio::net::TcpListener;
 
 use crate::config::{Config, SecretPresenceEntry};
 use crate::db::{self, BlockingGate, Db, InstanceLock};
-use crate::domain::identity::AnonymousAdapter;
+use crate::domain::identity::{AnonymousAdapter, IdentityAdapter, TrustedProxyAdapter};
 use crate::error::{AppError, Result};
 
 use super::session::{SessionKeyRing, SessionStore};
@@ -42,10 +42,13 @@ impl Server {
     /// Dropping the returned future and this server releases the instance lock.
     pub async fn run(self, shutdown: impl Future<Output = ()> + Send + 'static) -> Result<()> {
         let app = router(self.state.clone());
-        axum::serve(self.listener, app)
-            .with_graceful_shutdown(shutdown)
-            .await
-            .map_err(|err| AppError::internal(format!("http server failed: {err}")))?;
+        axum::serve(
+            self.listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(shutdown)
+        .await
+        .map_err(|err| AppError::internal(format!("http server failed: {err}")))?;
         Ok(())
     }
 }
@@ -75,12 +78,16 @@ pub async fn prepare(config: Arc<Config>) -> Result<Server> {
     report.ensure_healthy()?;
 
     let sessions = SessionStore::new(Arc::clone(&db), SessionKeyRing::from_config(&config)?);
+    let identity: Arc<dyn IdentityAdapter> = match &config.trusted_proxy {
+        Some(proxy) => Arc::new(TrustedProxyAdapter(proxy.clone())),
+        None => Arc::new(AnonymousAdapter),
+    };
     let state = AppState {
         config: Arc::clone(&config),
         db,
         gate: BlockingGate::new(config.db_pool_size),
         sessions,
-        identity: Arc::new(AnonymousAdapter),
+        identity,
         instance_lock: Some(Arc::new(lock)),
     };
 

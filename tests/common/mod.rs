@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -220,6 +220,40 @@ pub fn migrate_database(config: &Config) {
     db.migrate().expect("migrate the database");
 }
 
+/// Real TCP server backed by the caller's temporary database.
+pub struct RunningServer {
+    pub addr: SocketAddr,
+    pub db: Arc<Db>,
+    shutdown: tokio::sync::oneshot::Sender<()>,
+    task: tokio::task::JoinHandle<arxide::Result<()>>,
+}
+
+impl RunningServer {
+    pub async fn start(config: Config) -> Self {
+        migrate_database(&config);
+        let server = arxide::web::server::prepare(Arc::new(config))
+            .await
+            .expect("prepare server");
+        let addr = server.local_addr();
+        let db = Arc::clone(&server.state().db);
+        let (shutdown, stop) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(server.run(async move {
+            let _ = stop.await;
+        }));
+        Self {
+            addr,
+            db,
+            shutdown,
+            task,
+        }
+    }
+
+    pub async fn stop(self) {
+        self.shutdown.send(()).expect("stop test server");
+        self.task.await.expect("server task").expect("run server");
+    }
+}
+
 /// A migrated database and an [`AppState`] without an instance lock.
 pub fn web_state(config: Config, keys: SessionKeyRing) -> (AppState, Arc<Db>) {
     let config = Arc::new(config);
@@ -273,6 +307,54 @@ pub async fn http_get(addr: SocketAddr, path: &str) -> HttpResponse {
     tokio::task::spawn_blocking(move || blocking_get(addr, &path))
         .await
         .expect("http client task")
+}
+
+/// Send a test request over TCP, optionally from a specified loopback source.
+pub async fn http_request(
+    addr: SocketAddr,
+    source: Option<IpAddr>,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &str,
+) -> HttpResponse {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpSocket;
+
+    let socket = if addr.is_ipv4() {
+        TcpSocket::new_v4()
+    } else {
+        TcpSocket::new_v6()
+    }
+    .expect("client socket");
+    if let Some(source) = source {
+        socket
+            .bind(SocketAddr::new(source, 0))
+            .expect("bind client source");
+    }
+    let mut stream = tokio::time::timeout(Duration::from_secs(5), socket.connect(addr))
+        .await
+        .expect("client connect timeout")
+        .expect("connect client socket");
+    let mut request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Length: {}\r\n",
+        body.len()
+    );
+    for (name, value) in headers {
+        request.push_str(&format!("{name}: {value}\r\n"));
+    }
+    request.push_str("\r\n");
+    request.push_str(body);
+    stream
+        .write_all(request.as_bytes())
+        .await
+        .expect("write HTTP request");
+    let mut raw = Vec::new();
+    tokio::time::timeout(Duration::from_secs(10), stream.read_to_end(&mut raw))
+        .await
+        .expect("client response timeout")
+        .expect("read HTTP response");
+    parse_response(&raw)
 }
 
 fn blocking_get(addr: SocketAddr, path: &str) -> HttpResponse {

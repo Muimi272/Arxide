@@ -14,8 +14,10 @@
 //! Every other write (sessions, tags, settings) goes through [`Db::write_tx`],
 //! which uses one transaction and leaves the corpus generation untouched.
 
+pub(crate) mod accounts;
 pub mod fts;
 pub mod migrations;
+pub mod papers;
 
 use std::collections::HashMap;
 use std::fmt;

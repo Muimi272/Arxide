@@ -69,12 +69,9 @@ async fn the_server_answers_health_and_start_page_then_stops_cleanly() {
         "text/html; charset=utf-8"
     );
     assert_eq!(page.header("cache-control"), Some("no-store"));
-    assert!(page.body.contains("Run mode: <strong>backend</strong>"));
-    assert!(page.body.contains("Schema version: <strong>"));
-    assert!(
-        page.body
-            .contains("The paper interface arrives in a later phase.")
-    );
+    assert!(page.body.contains("<h1>Papers</h1>"));
+    assert!(page.body.contains("No papers on this page."));
+    assert!(page.body.contains("/static/style.css"));
     assert!(!page.body.contains("<script"));
     assert!(!page.body.contains("http://") && !page.body.contains("https://"));
 
