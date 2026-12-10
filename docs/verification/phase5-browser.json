@@ -1,0 +1,218 @@
+{
+  "candidate": "a3a5118815a99ed1cb91723aa4ebd5e2339063d0",
+  "playwright": "1.65.2",
+  "recommendations": {
+    "modes": [
+      "backend",
+      "preview"
+    ],
+    "cases": [
+      "features lock coordination",
+      "startup builds missing artifact",
+      "core browsing works during build",
+      "concurrent cold recommendations return the same result alongside search and readiness",
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "viewports": [
+          [
+            360,
+            800
+          ],
+          [
+            390,
+            844
+          ],
+          [
+            768,
+            1024
+          ],
+          [
+            1280,
+            800
+          ]
+        ],
+        "recommendations": "pass",
+        "account_scoped_tags": "pass",
+        "filters": "pass",
+        "pagination": "pass",
+        "term_weights": "pass",
+        "horizontal_overflow": false
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "viewports": [
+          [
+            360,
+            800
+          ],
+          [
+            390,
+            844
+          ],
+          [
+            768,
+            1024
+          ],
+          [
+            1280,
+            800
+          ]
+        ],
+        "recommendations": "pass",
+        "account_scoped_tags": "pass",
+        "filters": "pass",
+        "pagination": "pass",
+        "term_weights": "pass",
+        "horizontal_overflow": false
+      },
+      "in-process corpus advancement invalidates old model and rebuilds",
+      "corrupt artifact rejected and rebuilt after restart",
+      "running service repairs loss of a loaded artifact",
+      "verified rebuild command is idempotent",
+      "missing file recovered after restart",
+      "deterministic feature checksum"
+    ],
+    "passed": true,
+    "measured_at_utc": "2026-12-10T18:06:40.196Z"
+  },
+  "stage4_regression": {
+    "measured_at_utc": "2026-12-10T18:06:53.074Z",
+    "cases": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "viewport": {
+          "width": 360,
+          "height": 800
+        },
+        "public_routes": 7,
+        "search": "pass",
+        "pagination": "pass",
+        "keyboard": "pass",
+        "horizontal_overflow": false
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "public_routes": 7,
+        "search": "pass",
+        "pagination": "pass",
+        "keyboard": null,
+        "horizontal_overflow": false
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "viewport": {
+          "width": 768,
+          "height": 1024
+        },
+        "public_routes": 7,
+        "search": "pass",
+        "pagination": "pass",
+        "keyboard": null,
+        "horizontal_overflow": false
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "public_routes": 7,
+        "search": "pass",
+        "pagination": "pass",
+        "keyboard": null,
+        "horizontal_overflow": false
+      },
+      {
+        "engine": "chromium",
+        "actual_tcp_proxy": "pass",
+        "client_identity_headers_replaced": "pass",
+        "imported_account_ownership": "pass",
+        "csrf": "pass",
+        "email": "pass",
+        "create_remove_delete_tags": "pass",
+        "logout_revokes_prior_cookie": "pass"
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "viewport": {
+          "width": 360,
+          "height": 800
+        },
+        "public_routes": 7,
+        "search": "pass",
+        "pagination": "pass",
+        "keyboard": "pass",
+        "horizontal_overflow": false
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "public_routes": 7,
+        "search": "pass",
+        "pagination": "pass",
+        "keyboard": null,
+        "horizontal_overflow": false
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "viewport": {
+          "width": 768,
+          "height": 1024
+        },
+        "public_routes": 7,
+        "search": "pass",
+        "pagination": "pass",
+        "keyboard": null,
+        "horizontal_overflow": false
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "public_routes": 7,
+        "search": "pass",
+        "pagination": "pass",
+        "keyboard": null,
+        "horizontal_overflow": false
+      },
+      {
+        "engine": "webkit",
+        "actual_tcp_proxy": "pass",
+        "client_identity_headers_replaced": "pass",
+        "imported_account_ownership": "pass",
+        "csrf": "pass",
+        "email": "pass",
+        "create_remove_delete_tags": "pass",
+        "logout_revokes_prior_cookie": "pass"
+      },
+      {
+        "engine": "chromium",
+        "desktop_zoom": 200,
+        "viewport_width_before": 1280,
+        "viewport_width_after": 640,
+        "public_routes": 7,
+        "horizontal_overflow": false
+      }
+    ],
+    "passed": true
+  }
+}

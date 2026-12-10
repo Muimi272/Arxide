@@ -1,0 +1,45 @@
+{
+  "report_version": 1,
+  "command": [
+    "/opt/arxide-bench/cargo-target/release/build/arxide/505c866c1adc8679/out/recommend-505c866c1adc8679",
+    "--operation",
+    "build",
+    "--db",
+    "/opt/arxide-bench/results/phase5-a3a5118815a99ed1cb91723aa4ebd5e2339063d0.l6rYwS/100k/arxide.db",
+    "--data-dir",
+    "/opt/arxide-bench/results/phase5-a3a5118815a99ed1cb91723aa4ebd5e2339063d0.l6rYwS/100k",
+    "--corpus-sha256",
+    "0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b",
+    "--environment",
+    "Ubuntu Base 24.04.5 WSL2, 2 vCPU, 4 GiB RAM, ext4 VHDX on NVMe SSD",
+    "--report",
+    "/opt/arxide-bench/results/phase5-a3a5118815a99ed1cb91723aa4ebd5e2339063d0.l6rYwS/100k/build.json",
+    "--bench"
+  ],
+  "commit": "a3a5118815a99ed1cb91723aa4ebd5e2339063d0",
+  "worktree_dirty": false,
+  "measured_at_utc_unix_seconds": 1796925968,
+  "environment": {
+    "description": "Ubuntu Base 24.04.5 WSL2, 2 vCPU, 4 GiB RAM, ext4 VHDX on NVMe SSD",
+    "os": "linux",
+    "arch": "x86_64",
+    "logical_cpus": 2,
+    "memory_total_kib": 4011112
+  },
+  "sqlite_version": "3.54.1",
+  "schema_version": 5,
+  "corpus_sha256": "0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b",
+  "operation_seconds": 11.896984506999999,
+  "peak_rss_kib": 797856,
+  "completed": true,
+  "operation": "build",
+  "result": {
+    "status": "built",
+    "generation": 200,
+    "format_version": 1,
+    "papers": 100000,
+    "terms": 20000,
+    "nonzero": 10070472,
+    "bytes": 82222484
+  }
+}

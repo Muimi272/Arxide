@@ -1,0 +1,91 @@
+{
+  "report_version": 1,
+  "pinned_reference_sha256": "315c6f6ef1d4e56b53c168f823ca2795b00e1490a1219e99b86210e2944838ea",
+  "production_export_sha256": "a477225b68c549aff72cd260ccbeda7783e1352c27c6cafc4c6d9a484f6e9743",
+  "paper_count": 30000,
+  "spearman_min": 0.999264827844072,
+  "spearman_mean": 0.999892521549248,
+  "queries_with_spearman_ge_090": 13,
+  "top20_jaccard_mean": 0.964035964035964,
+  "queries": [
+    {
+      "name": "tag_llm",
+      "positive_samples": 1500,
+      "spearman": 0.9999798802941998,
+      "top20_jaccard": 1.0
+    },
+    {
+      "name": "tag_agent",
+      "positive_samples": 1500,
+      "spearman": 0.9999813190853126,
+      "top20_jaccard": 0.9047619047619048
+    },
+    {
+      "name": "tag_language_model",
+      "positive_samples": 1500,
+      "spearman": 0.9999799883088667,
+      "top20_jaccard": 1.0
+    },
+    {
+      "name": "tag_video",
+      "positive_samples": 1304,
+      "spearman": 0.9999635674461818,
+      "top20_jaccard": 0.9047619047619048
+    },
+    {
+      "name": "tag_robot",
+      "positive_samples": 1271,
+      "spearman": 0.9999470292070523,
+      "top20_jaccard": 1.0
+    },
+    {
+      "name": "tag_graph",
+      "positive_samples": 1008,
+      "spearman": 0.9998672637820747,
+      "top20_jaccard": 1.0
+    },
+    {
+      "name": "tag_transformer",
+      "positive_samples": 536,
+      "spearman": 0.9999533536132815,
+      "top20_jaccard": 1.0
+    },
+    {
+      "name": "tag_diffusion",
+      "positive_samples": 904,
+      "spearman": 0.9999452595066058,
+      "top20_jaccard": 0.8181818181818182
+    },
+    {
+      "name": "tag_segmentation",
+      "positive_samples": 469,
+      "spearman": 0.9998887472269875,
+      "top20_jaccard": 0.9047619047619048
+    },
+    {
+      "name": "pid_2612.11353",
+      "positive_samples": 1,
+      "spearman": 0.9999505556386117,
+      "top20_jaccard": 1.0
+    },
+    {
+      "name": "pid_2611.36353",
+      "positive_samples": 1,
+      "spearman": 0.999264827844072,
+      "top20_jaccard": 1.0
+    },
+    {
+      "name": "pid_2611.15463",
+      "positive_samples": 1,
+      "spearman": 0.9999099798412333,
+      "top20_jaccard": 1.0
+    },
+    {
+      "name": "pid_2610.34481",
+      "positive_samples": 1,
+      "spearman": 0.9999710083457456,
+      "top20_jaccard": 1.0
+    }
+  ],
+  "passed": true
+}

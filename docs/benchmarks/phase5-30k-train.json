@@ -1,0 +1,52 @@
+{
+  "report_version": 1,
+  "command": [
+    "/opt/arxide-bench/cargo-target/release/build/arxide/505c866c1adc8679/out/recommend-505c866c1adc8679",
+    "--operation",
+    "train",
+    "--db",
+    "/opt/arxide-bench/results/phase5-a3a5118815a99ed1cb91723aa4ebd5e2339063d0.l6rYwS/30k/arxide.db",
+    "--data-dir",
+    "/opt/arxide-bench/results/phase5-a3a5118815a99ed1cb91723aa4ebd5e2339063d0.l6rYwS/30k",
+    "--corpus-sha256",
+    "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+    "--environment",
+    "Ubuntu Base 24.04.5 WSL2, 2 vCPU, 4 GiB RAM, ext4 VHDX on NVMe SSD",
+    "--user-id",
+    "2",
+    "--tag",
+    "tag_llm",
+    "--report",
+    "/opt/arxide-bench/results/phase5-a3a5118815a99ed1cb91723aa4ebd5e2339063d0.l6rYwS/30k/train.json",
+    "--bench"
+  ],
+  "commit": "a3a5118815a99ed1cb91723aa4ebd5e2339063d0",
+  "worktree_dirty": false,
+  "measured_at_utc_unix_seconds": 1796925945,
+  "environment": {
+    "description": "Ubuntu Base 24.04.5 WSL2, 2 vCPU, 4 GiB RAM, ext4 VHDX on NVMe SSD",
+    "os": "linux",
+    "arch": "x86_64",
+    "logical_cpus": 2,
+    "memory_total_kib": 4011112
+  },
+  "sqlite_version": "3.54.1",
+  "schema_version": 5,
+  "corpus_sha256": "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+  "operation_seconds": 0.15726332,
+  "peak_rss_kib": 32956,
+  "completed": true,
+  "operation": "train",
+  "result": {
+    "generation": 60,
+    "format_version": 1,
+    "papers": 30000,
+    "positive_samples": 1500,
+    "c": 0.01,
+    "load_seconds": 0.040681999,
+    "fit_seconds": 0.113480271,
+    "iterations": 15,
+    "converged": true,
+    "status": "converged"
+  }
+}

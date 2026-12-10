@@ -82,3 +82,16 @@ cargo bench --locked --bench recommend -- --operation train --db <副本.db> --d
 - 训练使用空模型缓存。`load_seconds` 是工件的读取和验证时间，`fit_seconds` 从 SQLite 标签及正样本集合解析后开始，包含 SVM 拟合、全语料打分、排序及权重抽取。`operation_seconds` 包含这些阶段、SQLite 标签解析，以及显式请求分数导出时的结果整理。报告记录收敛状态、迭代次数、语料代次和正样本数。
 - 验收 30,000 篇构建 ≤ 60 秒，单标签训练 ≤ 10 秒，两进程各 ≤ 1.5 GiB。100,000 篇记录扩展数据。对照分数时可加 `--scores <文件.json>`，输出按 arXiv ID 排列的 `[arxiv_id, decision_score]` 原始分数对。单篇对照可用只包含该论文的标签，复用同一训练入口。
 - 固定 300 篇对照运行 `cargo test --locked --lib production_features_and_svm_match_pinned_python -- --nocapture`，检查完整词表、IDF、非零分量和行范数，报告 13 组 Spearman 与 Top 20 Jaccard。[AC-004](../ACCEPTANCE_CRITERIA.md#ac-004-tf-idf-与-svm-推荐)
+
+### 阶段 5 验收结果
+
+2026-12-10 UTC 在干净检出的 `a3a5118815a99ed1cb91723aa4ebd5e2339063d0` 上复测。验收机为 Ubuntu 24.04.5 WSL2，分配 2 vCPU、4 GiB RAM 与 NVMe SSD 上的 ext4 虚拟磁盘。使用 Rust 1.100.1、bundled SQLite 3.54.1、schema v5 和 TF-IDF 工件格式 v1。两组语料的 SHA-256 与本 ADR 相符，均通过 v4 到 v5 升级和 FTS 索引审计。
+
+| 论文数 | 语料代次 | 完整构建与发布 | 构建峰值 RSS | 单标签训练 | 训练峰值 RSS | 从工件加载到排序 | 原始报告 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 30,000 | 60 | 3.092 s | 332.8 MiB | 0.113 s，15 轮收敛 | 32.2 MiB | 0.157 s | [构建](../benchmarks/phase5-30k-build.json) · [训练](../benchmarks/phase5-30k-train.json) |
+| 100,000 | 200 | 11.897 s | 779.2 MiB | 0.646 s，20 轮收敛 | 89.1 MiB | 0.783 s | [构建](../benchmarks/phase5-100k-build.json) · [训练](../benchmarks/phase5-100k-train.json) |
+
+两组单标签训练均使用 `C=0.01` 和同一组 1,500 篇正样本。复现时，在固定 Python 环境用 `tools/reference/make_fixture.py --corpus corpus-30k.jsonl --out-dir <临时目录> --extra-corpus corpus-30k.jsonl --extra-tags tags-30k.json` 生成正样本集合，再按 `positives` 中的 arXiv ID 在两份测试库为合成账号建立 `tag_llm`。`tags-30k.json` 的 SHA-256 为 `21eca1aea0bf85076598c438bb749641e070fef7dafe232e13926ee66d78df74`。
+
+用 `tools/reference/gen_reference.py` 和相同 30,000 篇语料、标签、固定参数生成 Python 参考。将生产决策分数按 arXiv ID 对齐，对相同分数取平均秩计算 Spearman，并取各查询的前 20 篇计算 Jaccard。13 组中最低 Spearman 为 `0.999265`，平均 Top 20 Jaccard 为 `0.964036`。单篇基准使用仅包含该篇的合成测试标签，网页单篇路径另通过 HTTP 和浏览器验证。[30,000 篇排序对照](../benchmarks/phase5-reference-30k.json)
