@@ -1086,8 +1086,8 @@ fn compare_matrix(
                 }
             }
         }
-        for k in lo..hi {
-            let index = features.indices[k] as usize;
+        for &index in &features.indices[lo..hi] {
+            let index = index as usize;
             if state[index] == 1 {
                 structural_mismatches += 1;
             }
