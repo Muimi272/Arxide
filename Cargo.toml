@@ -1,0 +1,30 @@
+[package]
+name = "arxide"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Arxide: a Rust rewrite of arXiv Sanity Lite"
+license = "MIT"
+publish = false
+
+[lib]
+name = "arxide"
+path = "src/lib.rs"
+
+[[bin]]
+name = "arxide"
+path = "src/main.rs"
+
+[workspace]
+members = ["spikes"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

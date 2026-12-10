@@ -1,0 +1,53 @@
+[package]
+name = "arxide-spikes"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Phase 0 technical spikes for Arxide. Not part of the production binary."
+publish = false
+
+[dependencies]
+anyhow = "1.0"
+quick-xml = "0.42"
+regex = "1.13"
+reqwest = { version = "0.13", default-features = false, features = [
+    "blocking",
+    "json",
+    "rustls",
+    "http2",
+] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+unicode-normalization = "0.1"
+
+[dependencies.pdf-extract]
+version = "0.12"
+optional = true
+
+[features]
+default = []
+pdf = ["dep:pdf-extract"]
+
+[[bin]]
+name = "dataset_build"
+path = "src/bin/dataset_build.rs"
+
+[[bin]]
+name = "fts5_spike"
+path = "src/bin/fts5_spike.rs"
+
+[[bin]]
+name = "tfidf_svm_spike"
+path = "src/bin/tfidf_svm_spike.rs"
+
+[[bin]]
+name = "llm_schema_spike"
+path = "src/bin/llm_schema_spike.rs"
+
+[[bin]]
+name = "pdf_spike"
+path = "src/bin/pdf_spike.rs"
+required-features = ["pdf"]

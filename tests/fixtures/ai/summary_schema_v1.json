@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "schema_id": "paper_summary",
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "tl_dr",
+      "research_question",
+      "method",
+      "key_findings",
+      "limitations",
+      "keywords",
+      "labels"
+    ],
+    "properties": {
+      "tl_dr": {
+        "type": "string",
+        "description": "One or two sentences saying what the paper does and why it matters, at most 400 characters, written only from the paper text. When the source text does not mention something, the value must be the literal marker 原文未提及."
+      },
+      "research_question": {
+        "type": "string",
+        "description": "The research question or problem the paper addresses, at most 1200 characters, in the paper's own terms. When the source text does not mention something, the value must be the literal marker 原文未提及."
+      },
+      "method": {
+        "type": "string",
+        "description": "The proposed method, model or algorithm with its key components and training or inference procedure, at most 1200 characters. When the source text does not mention something, the value must be the literal marker 原文未提及."
+      },
+      "key_findings": {
+        "type": "string",
+        "description": "The main results the paper reports, including numbers, datasets and comparisons when stated, at most 1200 characters. When the source text does not mention something, the value must be the literal marker 原文未提及."
+      },
+      "limitations": {
+        "type": "string",
+        "description": "The limitations, failure cases and threats to validity that the paper itself states, at most 1200 characters. When the source text does not mention something, the value must be the literal marker 原文未提及."
+      },
+      "keywords": {
+        "type": "array",
+        "description": "Between 1 and 12 short keywords taken from the paper text, each at most 40 characters, no duplicates. When the source text does not mention something, the value must be the literal marker 原文未提及, which for this array field means the single element 原文未提及.",
+        "items": {
+          "type": "string",
+          "description": "One keyword, at most 40 characters."
+        }
+      },
+      "labels": {
+        "type": "array",
+        "description": "Between 1 and 8 topic ids from the versioned topic table, most specific first, no duplicates. When the source text does not mention something, the value must be the literal marker 原文未提及, which for this array field is expressed as the single reserved id unclassified; never emit the marker text itself as a label.",
+        "items": {
+          "type": "string",
+          "description": "One topic id from the versioned topic table.",
+          "enum": [
+            "cv_object_detection",
+            "cv_semantic_segmentation",
+            "cv_image_generation",
+            "cv_video_understanding",
+            "cv_3d_vision",
+            "cv_medical_imaging",
+            "lg_self_supervised",
+            "lg_reinforcement_learning",
+            "lg_graph_learning",
+            "lg_optimization_generalization",
+            "lg_model_compression",
+            "lg_federated_privacy",
+            "cl_large_language_models",
+            "cl_machine_translation",
+            "cl_information_extraction_qa",
+            "cl_speech_audio",
+            "ai_planning_reasoning",
+            "ai_knowledge_representation",
+            "ai_multiagent_systems",
+            "ne_computational_neuroscience",
+            "ne_spiking_neuromorphic",
+            "ro_manipulation",
+            "ro_navigation_slam",
+            "ro_embodied_ai",
+            "unclassified"
+          ]
+        }
+      }
+    }
+  }
+}

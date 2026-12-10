@@ -1,0 +1,157 @@
+{
+  "topic_table_version": 1,
+  "reserved_ids": ["unclassified"],
+  "topics": [
+    {
+      "id": "cv_object_detection",
+      "display_name": "目标检测与实例分割",
+      "categories": ["cs.CV"],
+      "description": "在图像或视频帧中定位并分类物体，包括检测器、锚框、查询式检测与实例掩码。"
+    },
+    {
+      "id": "cv_semantic_segmentation",
+      "display_name": "语义分割与全景分割",
+      "categories": ["cs.CV"],
+      "description": "像素级或区域级场景解析，包括语义、全景、抠图与弱监督分割。"
+    },
+    {
+      "id": "cv_image_generation",
+      "display_name": "图像生成与扩散模型",
+      "categories": ["cs.CV"],
+      "description": "生成式图像模型，包括扩散、GAN、流匹配、文本到图像与图像编辑。"
+    },
+    {
+      "id": "cv_video_understanding",
+      "display_name": "视频理解与时序定位",
+      "categories": ["cs.CV"],
+      "description": "视频分类、动作识别、时序动作定位与视频问答。"
+    },
+    {
+      "id": "cv_3d_vision",
+      "display_name": "三维视觉与点云处理",
+      "categories": ["cs.CV", "cs.RO"],
+      "description": "点云处理、三维重建、神经辐射场、网格与多视图几何。"
+    },
+    {
+      "id": "cv_medical_imaging",
+      "display_name": "医学影像分析",
+      "categories": ["cs.CV"],
+      "description": "放射、病理与显微图像的分割、配准、诊断与定量分析。"
+    },
+    {
+      "id": "lg_self_supervised",
+      "display_name": "自监督与对比学习",
+      "categories": ["cs.LG", "cs.CV"],
+      "description": "无标签表示学习，包括对比学习、掩码建模与多模态对齐预训练。"
+    },
+    {
+      "id": "lg_reinforcement_learning",
+      "display_name": "强化学习",
+      "categories": ["cs.LG", "cs.AI"],
+      "description": "策略梯度、价值估计、离线强化学习、探索与多任务强化学习。"
+    },
+    {
+      "id": "lg_graph_learning",
+      "display_name": "图学习与图神经网络",
+      "categories": ["cs.LG"],
+      "description": "图神经网络、消息传递、图表示学习与分子图建模。"
+    },
+    {
+      "id": "lg_optimization_generalization",
+      "display_name": "优化理论与泛化分析",
+      "categories": ["cs.LG"],
+      "description": "训练动力学、收敛与泛化界、损失曲面、缩放规律与理论分析。"
+    },
+    {
+      "id": "lg_model_compression",
+      "display_name": "模型压缩与推理加速",
+      "categories": ["cs.LG", "cs.CV"],
+      "description": "剪枝、量化、蒸馏、低秩适配与高效推理。"
+    },
+    {
+      "id": "lg_federated_privacy",
+      "display_name": "联邦学习与隐私保护",
+      "categories": ["cs.LG"],
+      "description": "分布式训练、联邦聚合、差分隐私与成员推断防护。"
+    },
+    {
+      "id": "cl_large_language_models",
+      "display_name": "大语言模型与预训练",
+      "categories": ["cs.CL"],
+      "description": "语言模型预训练、指令微调、对齐、提示工程与长上下文建模。"
+    },
+    {
+      "id": "cl_machine_translation",
+      "display_name": "机器翻译与跨语言处理",
+      "categories": ["cs.CL"],
+      "description": "机器翻译、跨语言迁移、多语言建模与语料对齐。"
+    },
+    {
+      "id": "cl_information_extraction_qa",
+      "display_name": "信息抽取与问答系统",
+      "categories": ["cs.CL"],
+      "description": "命名实体识别、关系抽取、检索增强问答与知识密集型任务。"
+    },
+    {
+      "id": "cl_speech_audio",
+      "display_name": "语音识别与音频处理",
+      "categories": ["cs.CL"],
+      "description": "语音识别、语音合成、说话人建模与音频表示学习。"
+    },
+    {
+      "id": "ai_planning_reasoning",
+      "display_name": "规划、搜索与推理",
+      "categories": ["cs.AI"],
+      "description": "符号与神经规划、启发式搜索、约束求解与自动推理。"
+    },
+    {
+      "id": "ai_knowledge_representation",
+      "display_name": "知识表示与本体推理",
+      "categories": ["cs.AI"],
+      "description": "知识图谱、本体、描述逻辑与可解释知识推理。"
+    },
+    {
+      "id": "ai_multiagent_systems",
+      "display_name": "多智能体与博弈",
+      "categories": ["cs.AI", "cs.RO"],
+      "description": "多智能体协作与竞争、博弈论、通信协议与群体行为。"
+    },
+    {
+      "id": "ne_computational_neuroscience",
+      "display_name": "计算神经科学与脑建模",
+      "categories": ["cs.NE"],
+      "description": "神经元与回路建模、神经数据解码、脑成像与认知建模。"
+    },
+    {
+      "id": "ne_spiking_neuromorphic",
+      "display_name": "脉冲神经网络与神经形态计算",
+      "categories": ["cs.NE"],
+      "description": "脉冲神经网络、事件相机、神经形态硬件与生物可塑性规则。"
+    },
+    {
+      "id": "ro_manipulation",
+      "display_name": "机器人操作与抓取",
+      "categories": ["cs.RO"],
+      "description": "机械臂操作、抓取规划、触觉反馈与灵巧手控制。"
+    },
+    {
+      "id": "ro_navigation_slam",
+      "display_name": "机器人导航、定位与建图",
+      "categories": ["cs.RO"],
+      "description": "同时定位与建图、路径规划、运动控制与多机器人协同导航。"
+    },
+    {
+      "id": "ro_embodied_ai",
+      "display_name": "具身智能与视觉语言动作",
+      "categories": ["cs.RO", "cs.AI", "cs.CV"],
+      "description": "视觉语言动作模型、仿真到真实迁移、任务与运动规划。"
+    },
+    {
+      "id": "unclassified",
+      "display_name": "未分类",
+      "categories": [],
+      "reserved": true,
+      "description": "保留标签。论文内容无法匹配主题表中的任何主题时使用。"
+    }
+  ]
+}

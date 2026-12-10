@@ -1,0 +1,32 @@
+{
+  "input": "content",
+  "encoding": "utf-8",
+  "decode_error": "replace",
+  "strip_accents": "unicode",
+  "lowercase": true,
+  "analyzer": "word",
+  "stop_words": "english",
+  "token_pattern": "(?u)\\b[a-zA-Z_][a-zA-Z0-9_]+\\b",
+  "ngram_range": [
+    1,
+    2
+  ],
+  "max_features": 20000,
+  "norm": "l2",
+  "use_idf": true,
+  "smooth_idf": true,
+  "sublinear_tf": true,
+  "max_df": 0.1,
+  "min_df": 5,
+  "svm_c": 0.01,
+  "class_weight": "balanced",
+  "fit_intercept": true,
+  "intercept_scaling": 1,
+  "penalty": "l2",
+  "loss": "squared_hinge",
+  "dual": true,
+  "max_iter": 10000,
+  "tol": 1e-06,
+  "random_state": 0,
+  "score_display_factor": 100
+}

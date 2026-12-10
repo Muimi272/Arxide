@@ -1,0 +1,50 @@
+# ADR-0010：基准数据、基准命令与性能阈值
+
+- 状态：已决定（阶段 0）
+- 日期：2026-12-10
+
+## 上下文
+
+开发计划要求建立 30,000 篇基准数据构造方式、100,000 篇增长集和可重复的基准命令，并为各基准记录输入、硬件与阈值。验收标准给出性能门槛表，并要求阶段 0 根据原型与目标部署规格校正数值，变更记录在 ADR。部署方确认按 2 vCPU / 4 GiB RAM / SSD 校准，本机原生结果只作开发对照。
+
+## 决定
+
+- **阈值**：阶段 0 沿用验收标准中的现有阈值，不做调整。
+- **数据集构造**：真实 arXiv 论文，通过时间窗口抓取（见 [ADR-0003](0003-arxiv-ingest-constraints.md)），数据集与 manifest 放在仓库之外，仓库只记录构造命令、参数与 SHA-256。
+  - 30,000 篇：`corpus-30k.jsonl`，sha256 `dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced`，9 个窗口、18 次请求。
+  - 100,000 篇：`corpus-100k.jsonl`，sha256 `0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b`，31 个窗口、65 次请求。
+- **正确性夹具**：`tests/fixtures/tfidf/`（300 篇 + 13 组查询 + 参考输出）随仓库提交，用于词表与数值对齐，不用于性能结论。
+- **基准命令**（release 构建，热缓存，进程内直连 SQLite，不含 HTTP）：
+  - 构造语料：`cargo run --release -p arxide-spikes --bin dataset_build -- --out <path> --count 30000 --page-size 2000 --window-days 7`
+  - FTS：`cargo run --release -p arxide-spikes --bin fts5_spike -- --input <corpus> --db <db> --report <json>`
+  - TF-IDF/SVM：`cargo run --release -p arxide-spikes --bin tfidf_svm_spike -- --input <corpus> --tags <tags> --params <params> --stop-words <words> --reference <ref> --report <json>`
+  - PDF：`cargo run --release -p arxide-spikes --bin pdf_spike --features pdf`
+- **硬件记录**：开发机为 Intel i9-14900HX（24 核 32 线程）、31.7 GiB 内存、NVMe SSD、Windows 11、rustc 1.99.1；目标参考机为 2 vCPU / 4 GiB RAM / SSD 的 Linux 环境。
+- **校准计划**：在分配 2 vCPU、4 GiB 内存的 Linux 虚拟机上复测，数据库与工件放在 SSD。阶段 3 复测 FTS，阶段 5 复测 TF-IDF 构建与 SVM 训练，阶段 8 与发布候选复测完整矩阵。有实测依据需要调整阈值时，在本 ADR 记录原值、新值与原因。
+
+## 替代方案
+
+- **合成语料**：构造快，但词项分布与真实摘要差异大，FTS 与 TF-IDF 结论不可靠，放弃。
+- **一次性下载并提交数据集**：体积过大且含大量外部内容，改为只提交构造方式与校验值。
+
+## 后果
+
+- 基准语料不可提交，第三方复现需要重新抓取；抓取结果随时间变化，因此必须以 SHA-256 标识具体数据集版本。
+- 开发机与目标规格差距大，本机数字只能作为上限参考，不能作为发布结论。
+
+## 验证
+
+开发机实测（release，热缓存，进程内，每条查询重复 20 次，报告 p95）：
+
+| 指标 | 数据规模 | 实测 | 门槛 |
+| --- | --- | --- | --- |
+| 首屏关键词查询（10 条） | 30,000 | 0.24–11.0 ms | ≤ 300 ms |
+| 首屏关键词查询（10 条） | 100,000 | 1.59–94.0 ms | ≤ 300 ms |
+| 时间排序与翻页 | 100,000 | 0.01 ms | ≤ 150 ms |
+| 论文详情加载 | 100,000 | 0.02 ms | ≤ 100 ms |
+| 全量 TF-IDF 构建 | 30,000 | 3.07–3.50 s，峰值 451.5 MiB | ≤ 60 s，≤ 1.5 GiB |
+| 单标签 SVM 训练 | 30,000 | 0.21–0.31 s | ≤ 10 s，≤ 1.5 GiB |
+
+补充数据：30,000 篇导入论文、作者、分类与 FTS 文档共 5.46 秒，数据库约 222 MB；100,000 篇导入 40.25 秒，数据库约 857 MB，Rust 侧全量重建 FTS 61.78 秒。两种规模的执行计划均为 `SCAN paper_fts VIRTUAL TABLE INDEX 0:M4`。
+
+尚未验证：2 vCPU / 4 GiB 环境下的数值、并发可靠性（20 读 + 2 写）、HTTP 层延迟。
