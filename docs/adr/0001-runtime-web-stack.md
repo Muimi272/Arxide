@@ -14,7 +14,8 @@
 - Web：Axum 0.8、Tokio、Askama 0.16，模板放 `templates/`，静态资源放 `static/`。
 - SQLite：rusqlite 0.43，启用 `bundled`（见 [ADR-0002](0002-sqlite-fts5.md)）。
 - HTTP 客户端：reqwest 0.13，`default-features = false`，启用 `rustls`、`http2`、`json`（需要时启用 `blocking`）。TLS 由 rustls + aws-lc-rs 提供，根证书校验走 `rustls-platform-verifier`，不依赖 OpenSSL。
-- 序列化与工具：`serde`、`serde_json`、`anyhow`、`regex`、`sha2`、`quick-xml`。
+- 序列化与工具（根包）：`serde`、`serde_json`、`clap 4.6`（CLI）、`tracing 0.1` + `tracing-subscriber 0.3`（结构化日志）、`thiserror 2`（错误类型）、`sha2 0.10`（迁移校验和）、`fs2 0.4`（实例锁）；dev 依赖 `tempfile 3`。`anyhow`、`regex`、`quick-xml`、`reqwest` 只在 `spikes` 原型中使用。
+- 会话签名（根包，阶段 1 引入）：`getrandom 0.4`（会话标识与临时密钥的 CSPRNG）、`base64 0.23`（会话标识、签名与密钥的 base64url 编解码）、`hmac 0.12` + `subtle 2`（Cookie 的 HMAC-SHA256 签名与常量时间比较），见 [ADR-0009](0009-identity.md)。
 
 ## 替代方案
 
@@ -26,7 +27,7 @@
 
 - 预览模式的出站连接可以用 reqwest 的地址绑定能力固定到已校验的公网地址，同时保留原始主机名用于 SNI 与证书校验。
 - aws-lc-rs 需要 C 工具链；本机 Windows MSVC 构建通过，Linux 发布镜像需包含标准构建依赖。
-- Axum、Tokio、Askama 在阶段 0 只做了版本与 MSRV 核对，尚未在原型中验证，阶段 1 落地时补验证。
+- Axum、Tokio 在阶段 0 只做了版本与 MSRV 核对，已在阶段 1 的服务骨架中验证（Axum 0.8.9、Tokio 1.54.1）。Askama 随阶段 4 的第一个页面引入。
 
 ## 验证
 

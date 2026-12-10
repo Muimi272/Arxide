@@ -33,3 +33,12 @@ Arxide 需要保留旧用户的标签归属，生产账号通过稳定的外部�
 ## 验证
 
 阶段 0 记录方案。阶段 1 建立会话与适配器骨架，阶段 4 完成登录、登出、代理信任边界、CSRF 与跨用户隔离的 HTTP 集成测试，阶段 8 复验部署配置与身份流程。
+
+阶段 1 已交付并验证：
+
+- `IdentityAdapter` 抽象与唯一的 `AnonymousAdapter` 实现；阶段 1 不信任任何身份头，携带身份头的请求仍为匿名。
+- `sessions` 表中的可撤销会话（创建、读取、撤销、`last_seen_at`、过期清理）与签名 Cookie：值为 `<session_id>.<key_id>.<signature>`，HMAC-SHA256 常量时间比较。
+- `SESSION_SECRET` 密钥环 `kid=<base64url 密钥>[,<kid>=<base64url 密钥>…]`：首项签发新 Cookie，全部项验签，密钥至少 32 字节，格式非法或重复 ID 时启动失败；生产环境缺少密钥时启动失败，开发环境使用进程内临时密钥并告警。
+- Cookie 属性 `HttpOnly`、`SameSite=Lax`、`Path=/`、`Max-Age`，生产环境追加 `Secure`。
+- 阶段 1 的请求只从 Cookie 解析会话，角色由阶段 4 的登录入口按身份适配器结果写入。
+- 测试覆盖：匿名会话往返、篡改与畸形 Cookie、过期与已撤销会话、密钥轮换、Cookie 属性、用户会话的创建/更新/清理、畸形密钥环、生产缺密钥。

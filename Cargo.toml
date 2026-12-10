@@ -15,6 +15,34 @@ path = "src/lib.rs"
 name = "arxide"
 path = "src/main.rs"
 
+[dependencies]
+axum = "0.8"
+base64 = { version = "0.23", default-features = false, features = ["std"] }
+clap = { version = "4", features = ["derive"] }
+fs2 = "0.4"
+getrandom = "0.4"
+hmac = { version = "0.12", features = ["std"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+thiserror = "2"
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "macros",
+    "net",
+    "signal",
+    "sync",
+    "time",
+    "fs",
+] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+[dev-dependencies]
+tempfile = "3"
+
 [workspace]
 members = ["spikes"]
 resolver = "3"

@@ -10,7 +10,7 @@
 ## 决定
 
 - 使用 rusqlite 0.43 的 `bundled` 特性，由 libsqlite3-sys 编译固定版本 SQLite，不使用系统 SQLite。
-- `paper_fts` 为独立 FTS5 虚拟表（非 contentless、非 external content），`rowid` 等于 `papers.paper_id`，列为 `title`、`authors`、`summary`、`categories`；作者按 `paper_authors.position` 顺序拼接，分类按代码排序拼接。
+- `paper_fts` 为独立 FTS5 虚拟表（非 contentless、非 external content），`rowid` 等于 `papers.paper_id`，列为 `title`、`authors`、`abstract`、`categories`（列名与 `papers.abstract` 一致）；作者按 `paper_authors.position` 顺序拼接，分类按代码排序拼接。
 - 分词器 `unicode61 remove_diacritics 2`，前缀索引 `prefix = '2 3'`。
 - BM25 权重依次为 `8.0`、`4.0`、`1.0`、`2.0`，按 `bm25()` 升序、`updated_at` 降序、`paper_id` 降序分页。
 - 用户输入不直接作为 MATCH 表达式：先限长（256 字符，超长返回 400），再由自有编译器把每个词项或短语包成双引号字面量（内部引号加倍），词末 `*` 转为前缀查询，词项之间用 `AND` 连接，最后以绑定参数传入。FTS 运算符（`OR`、`NEAR`、`^`、`title:`）因此按字面量匹配，不会注入。

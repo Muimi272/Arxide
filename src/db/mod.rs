@@ -1,0 +1,883 @@
+//! SQLite connection handling, the bounded reader pool, the atomic corpus
+//! write interface, health checks and process locks.
+//!
+//! One writer connection sits behind a mutex and readers come from a small
+//! hand-rolled pool. Every connection enables `journal_mode=WAL`,
+//! `foreign_keys=ON`, `busy_timeout=5000` and `synchronous=NORMAL`.
+//!
+//! Corpus writes go through [`Db::write`], which opens one immediate
+//! transaction, hands out a [`CorpusTx`] and increments
+//! `instance_settings.corpus_generation` inside the same transaction. Papers,
+//! author and category relations, the FTS document and the generation therefore
+//! commit or roll back together.
+//!
+//! Every other write (sessions, tags, settings) goes through [`Db::write_tx`],
+//! which uses one transaction and leaves the corpus generation untouched.
+
+pub mod migrations;
+
+use std::collections::HashMap;
+use std::fmt;
+use std::fs::{File, OpenOptions};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use fs2::FileExt;
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use tokio::sync::Semaphore;
+
+use crate::config::Config;
+use crate::domain::{CategoryInput, PaperInput};
+use crate::error::{AppError, Result};
+
+use migrations::{ApplyReport, MigrationSet, MigrationStatus};
+
+/// Busy timeout applied to every connection, in milliseconds.
+pub const BUSY_TIMEOUT_MS: u64 = 5_000;
+/// File name of the process wide instance lock inside the data directory.
+pub const INSTANCE_LOCK_FILE: &str = "arxide.lock";
+
+const CONNECTION_PRAGMAS: &str = "PRAGMA journal_mode = WAL;
+     PRAGMA foreign_keys = ON;
+     PRAGMA busy_timeout = 5000;
+     PRAGMA synchronous = NORMAL;";
+
+/// A SQLite database with one writer connection and a bounded reader pool.
+pub struct Db {
+    path: PathBuf,
+    writer: Mutex<Connection>,
+    readers: ReaderPool,
+}
+
+impl Db {
+    /// Open the database configured in `config`.
+    pub fn open(config: &Config) -> Result<Self> {
+        Self::open_path(&config.database_path, config.db_pool_size)
+    }
+
+    /// Open the database at `path` with `pool_size` reader connections.
+    ///
+    /// The parent directory must exist; a missing directory is an explicit
+    /// error instead of a silently created database.
+    pub fn open_path(path: &Path, pool_size: usize) -> Result<Self> {
+        if pool_size == 0 {
+            return Err(AppError::validation("reader pool size must be at least 1"));
+        }
+        if let Some(directory) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+            if !directory.is_dir() {
+                return Err(AppError::io(
+                    format!("database directory does not exist: {}", directory.display()),
+                    std::io::Error::from(std::io::ErrorKind::NotFound),
+                ));
+            }
+        }
+        let writer = Connection::open(path)?;
+        configure(&writer)?;
+        let readers = ReaderPool::new(path, pool_size)?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            writer: Mutex::new(writer),
+            readers,
+        })
+    }
+
+    /// Path of the database file.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Run `f` on a pooled reader connection.
+    pub fn read<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        let connection = self.readers.checkout()?;
+        f(connection.connection())
+    }
+
+    /// Run `f` inside one immediate corpus transaction.
+    ///
+    /// A successful commit increments `instance_settings.corpus_generation`
+    /// exactly once. Any error rolls back papers, relations, FTS documents and
+    /// the generation together. Never call `write` from inside `write`.
+    ///
+    /// `write` is reserved for corpus changes. Session, tag and settings writes
+    /// must use [`Db::write_tx`], which leaves the corpus generation alone.
+    pub fn write<T>(&self, f: impl FnOnce(&mut CorpusTx<'_>) -> Result<T>) -> Result<T> {
+        let mut writer = self.lock_writer()?;
+        let connection: &mut Connection = &mut writer;
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let generation = read_corpus_generation(&transaction)?;
+        let mut corpus = CorpusTx {
+            transaction,
+            generation,
+            authors: HashMap::new(),
+            categories: HashMap::new(),
+        };
+        let value = f(&mut corpus)?;
+        corpus.transaction.execute(
+            "UPDATE instance_settings
+             SET corpus_generation = corpus_generation + 1, updated_at = ?1
+             WHERE singleton = 1",
+            [unix_now()],
+        )?;
+        corpus.transaction.commit()?;
+        Ok(value)
+    }
+
+    /// Run `f` inside one immediate transaction that is not a corpus write.
+    ///
+    /// Session, tag and settings writes must use `write_tx`: it commits or rolls
+    /// back as one unit and never touches `instance_settings.corpus_generation`.
+    /// [`Db::write`] is reserved for corpus changes. Any error rolls the whole
+    /// transaction back.
+    pub fn write_tx<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        let mut writer = self.lock_writer()?;
+        let connection: &mut Connection = &mut writer;
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let value = f(&transaction)?;
+        transaction.commit()?;
+        Ok(value)
+    }
+
+    /// Schema version recorded in `instance_settings`, `0` when the schema is
+    /// not installed yet.
+    pub fn schema_version(&self) -> Result<i64> {
+        self.read(|connection| {
+            if !migrations::table_exists(connection, "instance_settings")? {
+                return Ok(0);
+            }
+            let version = connection
+                .query_row(
+                    "SELECT schema_version FROM instance_settings WHERE singleton = 1",
+                    [],
+                    |row| row.get::<_, i64>(0),
+                )
+                .optional()?;
+            Ok(version.unwrap_or(0))
+        })
+    }
+
+    /// Unique instance identifier of this database, generated by the initial
+    /// migration. The AEAD associated data of ADR-0008 is bound to it.
+    pub fn instance_id(&self) -> Result<String> {
+        self.read(|connection| {
+            if !migrations::table_exists(connection, "instance_settings")? {
+                return Err(AppError::migration(
+                    "instance id requires the current schema; run `arxide db migrate`",
+                ));
+            }
+            connection
+                .query_row(
+                    "SELECT instance_id FROM instance_settings WHERE singleton = 1",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .map_err(|err| match err {
+                    rusqlite::Error::QueryReturnedNoRows => {
+                        AppError::migration("instance_settings row is missing")
+                    }
+                    other => AppError::database("read instance id", other),
+                })
+        })
+    }
+
+    /// Current corpus generation recorded in `instance_settings`.
+    pub fn corpus_generation(&self) -> Result<i64> {
+        self.read(read_corpus_generation)
+    }
+
+    /// Apply every pending migration of the default migration set.
+    pub fn migrate(&self) -> Result<ApplyReport> {
+        self.migrate_with(&migrations::default_set()?)
+    }
+
+    /// Apply every pending migration of `set`.
+    pub fn migrate_with(&self, set: &MigrationSet) -> Result<ApplyReport> {
+        self.with_writer(|connection| migrations::apply(connection, set))
+    }
+
+    /// Compare the recorded schema state with the default migration set.
+    pub fn check_migrations(&self) -> Result<MigrationStatus> {
+        self.check_migrations_with(&migrations::default_set()?)
+    }
+
+    /// Compare the recorded schema state with `set`. Read-only.
+    pub fn check_migrations_with(&self, set: &MigrationSet) -> Result<MigrationStatus> {
+        self.read(|connection| migrations::check(connection, set))
+    }
+
+    /// Run the startup and readiness checks.
+    pub fn health(&self) -> Result<HealthReport> {
+        let mut details = Vec::new();
+
+        let status = self.check_migrations()?;
+        let schema_current = status.is_clean();
+        details.push(format!(
+            "schema_version={} latest={}",
+            status.current_version, status.latest_version
+        ));
+
+        let fts5_compiled = self.read(|connection| {
+            let count: i64 = connection.query_row(
+                "SELECT count(*) FROM pragma_compile_options
+                 WHERE compile_options = 'ENABLE_FTS5'",
+                [],
+                |row| row.get(0),
+            )?;
+            Ok(count > 0)
+        })?;
+        let paper_fts_present =
+            self.read(|connection| migrations::table_exists(connection, "paper_fts"))?;
+        let paper_fts_queryable = self
+            .read(|connection| {
+                let count: i64 =
+                    connection.query_row("SELECT count(*) FROM paper_fts", [], |row| row.get(0))?;
+                Ok(count)
+            })
+            .is_ok();
+        let fts5_available = fts5_compiled && paper_fts_present && paper_fts_queryable;
+        details.push(format!(
+            "fts5_compiled={fts5_compiled} paper_fts_present={paper_fts_present} paper_fts_queryable={paper_fts_queryable}"
+        ));
+
+        let writer_foreign_keys =
+            self.with_writer(|connection| pragma_flag(connection, "foreign_keys"))?;
+        let reader_foreign_keys =
+            self.read(|connection| pragma_flag(connection, "foreign_keys"))?;
+        let foreign_keys_on = writer_foreign_keys && reader_foreign_keys;
+        details.push(format!(
+            "foreign_keys writer={writer_foreign_keys} reader={reader_foreign_keys}"
+        ));
+
+        let journal_mode = self.read(|connection| {
+            let mode: String =
+                connection.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
+            Ok(mode)
+        })?;
+        details.push(format!("journal_mode={journal_mode}"));
+
+        let (writable, write_detail) = self.probe_writable();
+        details.push(write_detail);
+
+        if let Ok(generation) = self.read(read_corpus_generation) {
+            details.push(format!("corpus_generation={generation}"));
+        }
+
+        Ok(HealthReport {
+            schema_current,
+            fts5_available,
+            foreign_keys_on,
+            writable,
+            details,
+        })
+    }
+
+    fn probe_writable(&self) -> (bool, String) {
+        let probe = self.with_writer(|connection| {
+            let user_version: i64 =
+                connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+            let transaction =
+                connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            transaction.pragma_update(None, "user_version", user_version)?;
+            transaction.rollback()?;
+            Ok(())
+        });
+        match probe {
+            Ok(()) => (true, "write_probe=ok".to_string()),
+            Err(err) => (false, format!("write_probe=failed ({})", err.detail())),
+        }
+    }
+
+    fn lock_writer(&self) -> Result<MutexGuard<'_, Connection>> {
+        self.writer
+            .lock()
+            .map_err(|_| AppError::internal("writer connection mutex is poisoned"))
+    }
+
+    fn with_writer<T>(&self, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+        let mut guard = self.lock_writer()?;
+        f(&mut guard)
+    }
+}
+
+impl fmt::Debug for Db {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Db")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Result of [`Db::health`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HealthReport {
+    /// Recorded schema matches the migration set.
+    pub schema_current: bool,
+    /// FTS5 is compiled in and `paper_fts` is queryable.
+    pub fts5_available: bool,
+    /// Foreign key enforcement is on for the writer and the readers.
+    pub foreign_keys_on: bool,
+    /// A write transaction on the database succeeds.
+    pub writable: bool,
+    /// Human readable diagnostic lines, safe to log.
+    pub details: Vec<String>,
+}
+
+impl HealthReport {
+    /// Whether every check passed.
+    pub fn is_healthy(&self) -> bool {
+        self.schema_current && self.fts5_available && self.foreign_keys_on && self.writable
+    }
+
+    /// Turn every failed check into one explicit error.
+    pub fn ensure_healthy(&self) -> Result<()> {
+        let mut problems = Vec::new();
+        if !self.schema_current {
+            problems.push("schema version is not current; run `arxide db migrate`");
+        }
+        if !self.fts5_available {
+            problems.push("SQLite FTS5 or the paper_fts index is unavailable");
+        }
+        if !self.foreign_keys_on {
+            problems.push("foreign key enforcement is off");
+        }
+        if !self.writable {
+            problems.push("database is not writable");
+        }
+        if problems.is_empty() {
+            return Ok(());
+        }
+        Err(AppError::health(format!(
+            "{} ({})",
+            problems.join("; "),
+            self.details.join(" | ")
+        )))
+    }
+}
+
+/// Check that the directories required at startup exist.
+pub fn ensure_required_directories(config: &Config) -> Result<()> {
+    let database_directory = config
+        .database_path
+        .parent()
+        .map(Path::to_path_buf)
+        .filter(|dir| !dir.as_os_str().is_empty());
+    for directory in [Some(config.data_dir.clone()), database_directory]
+        .into_iter()
+        .flatten()
+    {
+        if !directory.is_dir() {
+            return Err(AppError::health(format!(
+                "required directory is missing: {}",
+                directory.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// One corpus write transaction.
+///
+/// The generation is read when the transaction starts; a successful commit
+/// publishes `corpus_generation() + 1`.
+pub struct CorpusTx<'a> {
+    transaction: Transaction<'a>,
+    generation: i64,
+    authors: HashMap<(String, String), i64>,
+    categories: HashMap<String, i64>,
+}
+
+impl CorpusTx<'_> {
+    /// Corpus generation this transaction is based on.
+    pub fn corpus_generation(&self) -> i64 {
+        self.generation
+    }
+
+    /// The transaction as a connection, for statements the corpus helpers do
+    /// not cover.
+    pub fn connection(&self) -> &Connection {
+        &self.transaction
+    }
+
+    /// Insert or update one paper together with its authors, categories and
+    /// FTS document. Existing tag relations are preserved.
+    pub fn upsert_paper(&mut self, paper: &PaperInput) -> Result<i64> {
+        validate_paper(paper)?;
+
+        let existing: Option<i64> = self
+            .transaction
+            .query_row(
+                "SELECT paper_id FROM papers WHERE arxiv_id = ?1",
+                [&paper.arxiv_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        let paper_id = match existing {
+            Some(paper_id) => {
+                self.transaction.execute(
+                    "UPDATE papers
+                     SET version = ?2, title = ?3, abstract = ?4, submitted_at = ?5,
+                         updated_at = ?6, abs_url = ?7, pdf_url = ?8
+                     WHERE paper_id = ?1",
+                    params![
+                        paper_id,
+                        paper.version,
+                        paper.title,
+                        paper.abstract_text,
+                        paper.submitted_at,
+                        paper.updated_at,
+                        paper.abs_url,
+                        paper.pdf_url
+                    ],
+                )?;
+                paper_id
+            }
+            None => {
+                self.transaction.execute(
+                    "INSERT INTO papers
+                        (arxiv_id, version, title, abstract, submitted_at, updated_at, abs_url, pdf_url)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        paper.arxiv_id,
+                        paper.version,
+                        paper.title,
+                        paper.abstract_text,
+                        paper.submitted_at,
+                        paper.updated_at,
+                        paper.abs_url,
+                        paper.pdf_url
+                    ],
+                )?;
+                self.transaction.last_insert_rowid()
+            }
+        };
+
+        self.transaction
+            .execute("DELETE FROM paper_authors WHERE paper_id = ?1", [paper_id])?;
+        self.transaction.execute(
+            "DELETE FROM paper_categories WHERE paper_id = ?1",
+            [paper_id],
+        )?;
+
+        for (position, display_name) in paper.authors.iter().enumerate() {
+            let author_id = self.author_id(display_name)?;
+            self.transaction.execute(
+                "INSERT INTO paper_authors (paper_id, position, author_id)
+                 VALUES (?1, ?2, ?3)",
+                params![paper_id, position as i64, author_id],
+            )?;
+        }
+
+        for category in &paper.categories {
+            let category_id = self.category_id(category)?;
+            self.transaction.execute(
+                "INSERT INTO paper_categories (paper_id, category_id, is_primary)
+                 VALUES (?1, ?2, ?3)",
+                params![paper_id, category_id, i64::from(category.is_primary)],
+            )?;
+        }
+
+        self.rewrite_fts_doc(paper_id)?;
+        Ok(paper_id)
+    }
+
+    /// Delete one paper. Relations cascade and the FTS document is removed.
+    /// Deleting an unknown paper is a no-op.
+    pub fn delete_paper(&mut self, paper_id: i64) -> Result<()> {
+        self.transaction
+            .execute("DELETE FROM paper_fts WHERE rowid = ?1", [paper_id])?;
+        self.transaction
+            .execute("DELETE FROM papers WHERE paper_id = ?1", [paper_id])?;
+        Ok(())
+    }
+
+    /// Rewrite the FTS document of `paper_id` from the source tables.
+    pub fn rewrite_fts_doc(&mut self, paper_id: i64) -> Result<()> {
+        let row = self
+            .transaction
+            .query_row(
+                "SELECT title, abstract FROM papers WHERE paper_id = ?1",
+                [paper_id],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+            )
+            .optional()?;
+
+        let Some((title, abstract_text)) = row else {
+            self.transaction
+                .execute("DELETE FROM paper_fts WHERE rowid = ?1", [paper_id])?;
+            return Err(AppError::not_found(format!(
+                "paper {paper_id} does not exist"
+            )));
+        };
+
+        let authors = self.joined_names(
+            "SELECT a.display_name FROM paper_authors pa
+             JOIN authors a ON a.author_id = pa.author_id
+             WHERE pa.paper_id = ?1 ORDER BY pa.position",
+            paper_id,
+        )?;
+        let categories = self.joined_names(
+            "SELECT c.code FROM paper_categories pc
+             JOIN categories c ON c.category_id = pc.category_id
+             WHERE pc.paper_id = ?1 ORDER BY c.code",
+            paper_id,
+        )?;
+
+        self.transaction
+            .execute("DELETE FROM paper_fts WHERE rowid = ?1", [paper_id])?;
+        self.transaction.execute(
+            "INSERT INTO paper_fts (rowid, title, authors, abstract, categories)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![paper_id, title, authors, abstract_text, categories],
+        )?;
+        Ok(())
+    }
+
+    fn joined_names(&self, sql: &str, paper_id: i64) -> Result<String> {
+        let mut statement = self.transaction.prepare(sql)?;
+        let mut rows = statement.query([paper_id])?;
+        let mut joined = String::new();
+        while let Some(row) = rows.next()? {
+            if !joined.is_empty() {
+                joined.push(' ');
+            }
+            joined.push_str(&row.get::<_, String>(0)?);
+        }
+        Ok(joined)
+    }
+
+    fn author_id(&mut self, display_name: &str) -> Result<i64> {
+        let search_name = normalize_author_name(display_name);
+        let key = (display_name.to_string(), search_name.clone());
+        if let Some(author_id) = self.authors.get(&key) {
+            return Ok(*author_id);
+        }
+        let existing: Option<i64> = self
+            .transaction
+            .query_row(
+                "SELECT author_id FROM authors
+                 WHERE display_name = ?1 AND search_name = ?2
+                 ORDER BY author_id LIMIT 1",
+                params![display_name, search_name],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let author_id = match existing {
+            Some(author_id) => author_id,
+            None => {
+                self.transaction.execute(
+                    "INSERT INTO authors (display_name, search_name) VALUES (?1, ?2)",
+                    params![display_name, search_name],
+                )?;
+                self.transaction.last_insert_rowid()
+            }
+        };
+        self.authors.insert(key, author_id);
+        Ok(author_id)
+    }
+
+    fn category_id(&mut self, category: &CategoryInput) -> Result<i64> {
+        if let Some(category_id) = self.categories.get(&category.code) {
+            return Ok(*category_id);
+        }
+        let name = category
+            .name
+            .clone()
+            .unwrap_or_else(|| category.code.clone());
+        self.transaction.execute(
+            "INSERT INTO categories (code, name) VALUES (?1, ?2)
+             ON CONFLICT (code) DO NOTHING",
+            params![category.code, name],
+        )?;
+        let category_id: i64 = self.transaction.query_row(
+            "SELECT category_id FROM categories WHERE code = ?1",
+            [&category.code],
+            |row| row.get(0),
+        )?;
+        self.categories.insert(category.code.clone(), category_id);
+        Ok(category_id)
+    }
+}
+
+/// Bound how many blocking database or model jobs run at the same time.
+#[derive(Clone)]
+pub struct BlockingGate {
+    semaphore: Arc<Semaphore>,
+}
+
+impl BlockingGate {
+    /// Create a gate that allows `permits` concurrent blocking jobs. A value
+    /// below one is treated as one.
+    pub fn new(permits: usize) -> Self {
+        Self {
+            semaphore: Arc::new(Semaphore::new(permits.max(1))),
+        }
+    }
+
+    /// Run `f` on the blocking pool while holding a permit.
+    pub async fn run<T: Send + 'static>(
+        &self,
+        f: impl FnOnce() -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        let permit = self
+            .semaphore
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| AppError::internal("blocking gate semaphore is closed"))?;
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            f()
+        })
+        .await
+        .map_err(|err| AppError::internal(format!("blocking task failed: {err}")))?
+    }
+}
+
+/// Exclusive advisory lock on `<data_dir>/arxide.lock`.
+pub struct InstanceLock {
+    inner: FileLock,
+}
+
+impl InstanceLock {
+    /// Take the instance lock. A second acquire while the lock is held fails
+    /// with [`AppError::Lock`].
+    pub fn acquire(data_dir: &Path) -> Result<Self> {
+        Ok(Self {
+            inner: FileLock::acquire(data_dir, INSTANCE_LOCK_FILE)?,
+        })
+    }
+
+    /// Path of the lock file.
+    pub fn path(&self) -> &Path {
+        &self.inner.path
+    }
+}
+
+impl fmt::Debug for InstanceLock {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("InstanceLock")
+            .field("path", &self.inner.path)
+            .finish()
+    }
+}
+
+/// Long running CLI tasks that must not run twice at the same time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskLockKind {
+    /// `arxide fetch`.
+    Fetch,
+    /// `arxide features build`.
+    Features,
+}
+
+impl TaskLockKind {
+    /// Lock file name inside the data directory.
+    pub fn file_name(self) -> &'static str {
+        match self {
+            Self::Fetch => "fetch.lock",
+            Self::Features => "features.lock",
+        }
+    }
+}
+
+/// Exclusive advisory task lock, for example `<data_dir>/fetch.lock`.
+pub struct TaskLock {
+    inner: FileLock,
+}
+
+impl TaskLock {
+    /// Take the task lock for `kind`.
+    pub fn acquire(data_dir: &Path, kind: TaskLockKind) -> Result<Self> {
+        Ok(Self {
+            inner: FileLock::acquire(data_dir, kind.file_name())?,
+        })
+    }
+
+    /// Path of the lock file.
+    pub fn path(&self) -> &Path {
+        &self.inner.path
+    }
+}
+
+impl fmt::Debug for TaskLock {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TaskLock")
+            .field("path", &self.inner.path)
+            .finish()
+    }
+}
+
+struct FileLock {
+    file: File,
+    path: PathBuf,
+}
+
+impl FileLock {
+    fn acquire(data_dir: &Path, file_name: &str) -> Result<Self> {
+        if !data_dir.is_dir() {
+            return Err(AppError::lock(format!(
+                "data directory does not exist: {}",
+                data_dir.display()
+            )));
+        }
+        let path = data_dir.join(file_name);
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .map_err(|err| AppError::io(format!("open lock file {}", path.display()), err))?;
+        file.try_lock_exclusive().map_err(|err| {
+            AppError::lock(format!("{} is already locked: {err}", path.display()))
+        })?;
+        Ok(Self { file, path })
+    }
+}
+
+impl Drop for FileLock {
+    fn drop(&mut self) {
+        let _ = FileExt::unlock(&self.file);
+    }
+}
+
+struct ReaderPool {
+    idle: Mutex<Vec<Connection>>,
+    available: Condvar,
+}
+
+impl ReaderPool {
+    fn new(path: &Path, size: usize) -> Result<Self> {
+        let mut idle = Vec::with_capacity(size);
+        for _ in 0..size {
+            let connection = Connection::open(path)?;
+            configure(&connection)?;
+            idle.push(connection);
+        }
+        Ok(Self {
+            idle: Mutex::new(idle),
+            available: Condvar::new(),
+        })
+    }
+
+    fn checkout(&self) -> Result<PooledConnection<'_>> {
+        let mut idle = self
+            .idle
+            .lock()
+            .map_err(|_| AppError::internal("reader pool mutex is poisoned"))?;
+        loop {
+            if let Some(connection) = idle.pop() {
+                return Ok(PooledConnection {
+                    pool: self,
+                    connection: Some(connection),
+                });
+            }
+            idle = self
+                .available
+                .wait(idle)
+                .map_err(|_| AppError::internal("reader pool mutex is poisoned"))?;
+        }
+    }
+}
+
+struct PooledConnection<'a> {
+    pool: &'a ReaderPool,
+    connection: Option<Connection>,
+}
+
+impl PooledConnection<'_> {
+    fn connection(&self) -> &Connection {
+        match self.connection {
+            Some(ref connection) => connection,
+            None => unreachable!("a pooled connection is only taken on drop"),
+        }
+    }
+}
+
+impl Drop for PooledConnection<'_> {
+    fn drop(&mut self) {
+        if let Some(connection) = self.connection.take() {
+            if let Ok(mut idle) = self.pool.idle.lock() {
+                idle.push(connection);
+                self.pool.available.notify_one();
+            }
+        }
+    }
+}
+
+fn configure(connection: &Connection) -> Result<()> {
+    connection.execute_batch(CONNECTION_PRAGMAS)?;
+    let journal_mode: String =
+        connection.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
+    if !journal_mode.eq_ignore_ascii_case("wal") {
+        return Err(AppError::health(format!(
+            "SQLite journal_mode is `{journal_mode}`, expected `wal`"
+        )));
+    }
+    if !pragma_flag(connection, "foreign_keys")? {
+        return Err(AppError::health(
+            "SQLite foreign key enforcement could not be enabled",
+        ));
+    }
+    Ok(())
+}
+
+fn pragma_flag(connection: &Connection, name: &str) -> Result<bool> {
+    let value: i64 = connection.pragma_query_value(None, name, |row| row.get(0))?;
+    Ok(value != 0)
+}
+
+fn read_corpus_generation(connection: &Connection) -> Result<i64> {
+    if !migrations::table_exists(connection, "instance_settings")? {
+        return Err(AppError::migration(
+            "corpus writes require the current schema; run `arxide db migrate`",
+        ));
+    }
+    connection
+        .query_row(
+            "SELECT corpus_generation FROM instance_settings WHERE singleton = 1",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|err| match err {
+            rusqlite::Error::QueryReturnedNoRows => {
+                AppError::migration("instance_settings row is missing")
+            }
+            other => AppError::database("read corpus generation", other),
+        })
+}
+
+fn validate_paper(paper: &PaperInput) -> Result<()> {
+    if paper.arxiv_id.trim().is_empty() {
+        return Err(AppError::validation("paper arxiv_id must not be empty"));
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    for category in &paper.categories {
+        if category.code.trim().is_empty() {
+            return Err(AppError::validation(format!(
+                "paper {} has an empty category code",
+                paper.arxiv_id
+            )));
+        }
+        if seen.contains(&category.code.as_str()) {
+            return Err(AppError::validation(format!(
+                "paper {} repeats category {}",
+                paper.arxiv_id, category.code
+            )));
+        }
+        seen.push(category.code.as_str());
+    }
+    Ok(())
+}
+
+fn normalize_author_name(display_name: &str) -> String {
+    display_name.trim().to_lowercase()
+}
+
+pub(crate) fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or(0)
+}

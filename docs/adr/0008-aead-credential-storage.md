@@ -12,7 +12,7 @@
 - 库：RustCrypto `aes-gcm` 0.11（AES-256-GCM）。
 - 主密钥由部署密钥系统通过 `LLM_MASTER_KEY` 注入。接受 64 个十六进制字符或解码后恰为 32 字节的标准 Base64。输入格式无效时停用后端 AI 配置，核心服务继续运行。主密钥仅由部署密钥系统保存。
 - Base URL 与 API key 独立加密。每个字段每次加密都从操作系统 CSPRNG 生成新的 96 位 nonce。
-- 关联数据（AAD）：`arxide|{instance_id}|{field_name}|{key_version}`，UTF-8 编码。`field_name` 取 `base_url` 或 `api_key`。
+- 关联数据（AAD）：`arxide|{instance_id}|{field_name}|{key_version}`，UTF-8 编码。`field_name` 取 `base_url` 或 `api_key`。`instance_id` 取 `instance_settings.instance_id`，即迁移时生成的 32 位十六进制随机值。
 - 密文布局：`key_version`（u16 大端）‖ `nonce`（12 字节）‖ `密文 ‖ GCM 标签`。表中另存 `key_version` 列用于审计与轮换。
 - 轮换：写入使用当前主密钥版本；读取按行内记录的版本取密钥。缺失对应版本或解密失败时报告 `llm_config_error`，不创建任务，核心功能继续可用。
 - 审计事件仅记录配置版本、密钥版本、变更时间与操作者。
