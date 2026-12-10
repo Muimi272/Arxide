@@ -1,0 +1,4 @@
+{"legacy_username":"legacy-alice","email":"alice@example.org","last_active_at":1700000000,"tags":[{"name":"empty","papers":[]},{"name":"reading","papers":["2401.09999"]},{"name":"todo","papers":["2401.00001","hep-th/9901001"]}]}
+{"legacy_username":"legacy-bob","email":null,"last_active_at":1700000100,"tags":[]}
+{"legacy_username":"legacy-carol","email":"carol@example.org","last_active_at":1700000200,"tags":[{"name":"misc","papers":[]},{"name":"to-read","papers":["2401.00002","math.GT/0309136"]}]}
+{"legacy_username":"legacy-dave","email":"dave@example.org","last_active_at":1700000300,"tags":[{"name":"keep","papers":["cs.AI/0101001"]}]}

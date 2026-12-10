@@ -24,7 +24,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use fs2::FileExt;
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{
+    Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
+};
 use tokio::sync::Semaphore;
 
 use crate::config::Config;
@@ -43,11 +45,18 @@ const CONNECTION_PRAGMAS: &str = "PRAGMA journal_mode = WAL;
      PRAGMA busy_timeout = 5000;
      PRAGMA synchronous = NORMAL;";
 
+/// Pragmas of a read-only connection. `journal_mode` is verified instead of set
+/// and `synchronous` is left at its default because a read-only connection must
+/// not touch the database file.
+const READ_ONLY_PRAGMAS: &str = "PRAGMA foreign_keys = ON;
+     PRAGMA busy_timeout = 5000;";
+
 /// A SQLite database with one writer connection and a bounded reader pool.
 pub struct Db {
     path: PathBuf,
     writer: Mutex<Connection>,
     readers: ReaderPool,
+    read_only: bool,
 }
 
 impl Db {
@@ -74,12 +83,43 @@ impl Db {
         }
         let writer = Connection::open(path)?;
         configure(&writer)?;
-        let readers = ReaderPool::new(path, pool_size)?;
+        let readers = ReaderPool::new(path, pool_size, open_connection)?;
         Ok(Self {
             path: path.to_path_buf(),
             writer: Mutex::new(writer),
             readers,
+            read_only: false,
         })
+    }
+
+    /// Open the database at `path` for reading only.
+    ///
+    /// Used by `arxide db import --dry-run`. Every write entry point of the
+    /// handle fails, so a dry run cannot change data, FTS documents, the corpus
+    /// generation or the schema. The database file must already exist.
+    pub fn open_read_only(path: &Path, pool_size: usize) -> Result<Self> {
+        if pool_size == 0 {
+            return Err(AppError::validation("reader pool size must be at least 1"));
+        }
+        if !path.is_file() {
+            return Err(AppError::migration(format!(
+                "database file does not exist: {}; run `arxide db migrate`",
+                path.display()
+            )));
+        }
+        let writer = open_read_only_connection(path)?;
+        let readers = ReaderPool::new(path, pool_size, open_read_only_connection)?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            writer: Mutex::new(writer),
+            readers,
+            read_only: true,
+        })
+    }
+
+    /// Whether this handle refuses every write.
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
     }
 
     /// Path of the database file.
@@ -119,6 +159,40 @@ impl Db {
              WHERE singleton = 1",
             [unix_now()],
         )?;
+        corpus.transaction.commit()?;
+        Ok(value)
+    }
+
+    /// Run `f` inside one immediate corpus transaction and commit only when the
+    /// corpus actually changed.
+    ///
+    /// `f` returns `(value, changed)`. When `changed` is `false` nothing is
+    /// written and `instance_settings.corpus_generation` stays untouched, so a
+    /// caller that re-checks its work inside the transaction never publishes a
+    /// new generation for a batch that turned out to need no writes.
+    pub fn write_if_changed<T>(
+        &self,
+        f: impl FnOnce(&mut CorpusTx<'_>) -> Result<(T, bool)>,
+    ) -> Result<T> {
+        let mut writer = self.lock_writer()?;
+        let connection: &mut Connection = &mut writer;
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let generation = read_corpus_generation(&transaction)?;
+        let mut corpus = CorpusTx {
+            transaction,
+            generation,
+            authors: HashMap::new(),
+            categories: HashMap::new(),
+        };
+        let (value, changed) = f(&mut corpus)?;
+        if changed {
+            corpus.transaction.execute(
+                "UPDATE instance_settings
+                 SET corpus_generation = corpus_generation + 1, updated_at = ?1
+                 WHERE singleton = 1",
+                [unix_now()],
+            )?;
+        }
         corpus.transaction.commit()?;
         Ok(value)
     }
@@ -288,6 +362,11 @@ impl Db {
     }
 
     fn lock_writer(&self) -> Result<MutexGuard<'_, Connection>> {
+        if self.read_only {
+            return Err(AppError::validation(
+                "database handle is read-only; writes are refused",
+            ));
+        }
         self.writer
             .lock()
             .map_err(|_| AppError::internal("writer connection mutex is poisoned"))
@@ -669,6 +748,8 @@ pub enum TaskLockKind {
     Fetch,
     /// `arxide features build`.
     Features,
+    /// `arxide db import`.
+    Import,
 }
 
 impl TaskLockKind {
@@ -677,6 +758,7 @@ impl TaskLockKind {
         match self {
             Self::Fetch => "fetch.lock",
             Self::Features => "features.lock",
+            Self::Import => "import.lock",
         }
     }
 }
@@ -748,12 +830,10 @@ struct ReaderPool {
 }
 
 impl ReaderPool {
-    fn new(path: &Path, size: usize) -> Result<Self> {
+    fn new(path: &Path, size: usize, open: fn(&Path) -> Result<Connection>) -> Result<Self> {
         let mut idle = Vec::with_capacity(size);
         for _ in 0..size {
-            let connection = Connection::open(path)?;
-            configure(&connection)?;
-            idle.push(connection);
+            idle.push(open(path)?);
         }
         Ok(Self {
             idle: Mutex::new(idle),
@@ -821,6 +901,33 @@ fn configure(connection: &Connection) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+fn open_connection(path: &Path) -> Result<Connection> {
+    let connection = Connection::open(path)?;
+    configure(&connection)?;
+    Ok(connection)
+}
+
+fn open_read_only_connection(path: &Path) -> Result<Connection> {
+    let connection = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    connection.execute_batch(READ_ONLY_PRAGMAS)?;
+    let journal_mode: String =
+        connection.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
+    if !journal_mode.eq_ignore_ascii_case("wal") {
+        return Err(AppError::health(format!(
+            "SQLite journal_mode is `{journal_mode}`, expected `wal`"
+        )));
+    }
+    if !pragma_flag(&connection, "foreign_keys")? {
+        return Err(AppError::health(
+            "SQLite foreign key enforcement could not be enabled",
+        ));
+    }
+    Ok(connection)
 }
 
 fn pragma_flag(connection: &Connection, name: &str) -> Result<bool> {

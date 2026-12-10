@@ -1,0 +1,613 @@
+{
+  "dry_run": {
+    "format_version": 1,
+    "mode": "dry_run",
+    "package": {
+      "format_version": 1,
+      "papers": 10,
+      "users": 4,
+      "export_issues": 19
+    },
+    "papers": {
+      "legacy_records": 10,
+      "inserted": 10,
+      "updated": 0,
+      "skipped_same": 0,
+      "skipped_newer": 0,
+      "id_differences": 2,
+      "version_differences": 0,
+      "time_differences": 0,
+      "author_differences": 0,
+      "category_differences": 0,
+      "committed_batches": 0,
+      "batches": [
+        {
+          "index": 1,
+          "line_start": 1,
+          "line_end": 10,
+          "written": 10,
+          "committed": false
+        }
+      ]
+    },
+    "users": {
+      "legacy_records": 4,
+      "mapped": 2,
+      "unmapped": 2,
+      "claimed_new_users": 2,
+      "claimed_existing_users": 0,
+      "already_claimed": 0,
+      "transactions_committed": 0,
+      "claims": [
+        {
+          "legacy_username": "legacy-alice",
+          "issuer": "arxide-test-proxy",
+          "subject": "alice-stable-id",
+          "user_id": null,
+          "action": "created",
+          "email_applied": true,
+          "last_active_applied": true,
+          "tags_created": 3,
+          "favorites_created": 2
+        },
+        {
+          "legacy_username": "legacy-bob",
+          "issuer": "arxide-test-proxy",
+          "subject": "bob-stable-id",
+          "user_id": null,
+          "action": "created",
+          "email_applied": false,
+          "last_active_applied": true,
+          "tags_created": 0,
+          "favorites_created": 0
+        }
+      ],
+      "skipped_unmapped": [
+        {
+          "legacy_username": "legacy-carol",
+          "status": "skipped_unmapped",
+          "tags": 2,
+          "favorites": 2,
+          "has_email": true,
+          "has_last_active": true
+        },
+        {
+          "legacy_username": "legacy-dave",
+          "status": "skipped_unmapped",
+          "tags": 1,
+          "favorites": 1,
+          "has_email": true,
+          "has_last_active": true
+        }
+      ]
+    },
+    "tags": {
+      "created": 3,
+      "existing": 0
+    },
+    "favorites": {
+      "created": 2,
+      "existing": 0,
+      "orphan": 1,
+      "orphan_entries": [
+        {
+          "legacy_username": "legacy-alice",
+          "tag": "reading",
+          "paper": "2401.09999"
+        }
+      ]
+    },
+    "emails": {
+      "legacy_with_email": 3,
+      "applied": 1,
+      "preserved": 0
+    },
+    "source_issues": {
+      "total": 19,
+      "by_kind": {
+        "corrupt_record": 5,
+        "duplicate_canonical_id": 1,
+        "duplicate_category": 1,
+        "invalid_record": 3,
+        "key_mismatch": 3,
+        "missing_meta": 1,
+        "orphan_favorite": 1,
+        "orphan_meta": 1,
+        "time_mismatch": 2,
+        "version_mismatch": 1
+      }
+    },
+    "corpus_generation": {
+      "before": 0,
+      "after": 0,
+      "batches_committed": 0
+    },
+    "failure": null
+  },
+  "import": {
+    "format_version": 1,
+    "mode": "import",
+    "package": {
+      "format_version": 1,
+      "papers": 10,
+      "users": 4,
+      "export_issues": 19
+    },
+    "papers": {
+      "legacy_records": 10,
+      "inserted": 10,
+      "updated": 0,
+      "skipped_same": 0,
+      "skipped_newer": 0,
+      "id_differences": 2,
+      "version_differences": 0,
+      "time_differences": 0,
+      "author_differences": 0,
+      "category_differences": 0,
+      "committed_batches": 1,
+      "batches": [
+        {
+          "index": 1,
+          "line_start": 1,
+          "line_end": 10,
+          "written": 10,
+          "committed": true
+        }
+      ]
+    },
+    "users": {
+      "legacy_records": 4,
+      "mapped": 2,
+      "unmapped": 2,
+      "claimed_new_users": 2,
+      "claimed_existing_users": 0,
+      "already_claimed": 0,
+      "transactions_committed": 2,
+      "claims": [
+        {
+          "legacy_username": "legacy-alice",
+          "issuer": "arxide-test-proxy",
+          "subject": "alice-stable-id",
+          "user_id": 1,
+          "action": "created",
+          "email_applied": true,
+          "last_active_applied": true,
+          "tags_created": 3,
+          "favorites_created": 2
+        },
+        {
+          "legacy_username": "legacy-bob",
+          "issuer": "arxide-test-proxy",
+          "subject": "bob-stable-id",
+          "user_id": 2,
+          "action": "created",
+          "email_applied": false,
+          "last_active_applied": true,
+          "tags_created": 0,
+          "favorites_created": 0
+        }
+      ],
+      "skipped_unmapped": [
+        {
+          "legacy_username": "legacy-carol",
+          "status": "skipped_unmapped",
+          "tags": 2,
+          "favorites": 2,
+          "has_email": true,
+          "has_last_active": true
+        },
+        {
+          "legacy_username": "legacy-dave",
+          "status": "skipped_unmapped",
+          "tags": 1,
+          "favorites": 1,
+          "has_email": true,
+          "has_last_active": true
+        }
+      ]
+    },
+    "tags": {
+      "created": 3,
+      "existing": 0
+    },
+    "favorites": {
+      "created": 2,
+      "existing": 0,
+      "orphan": 1,
+      "orphan_entries": [
+        {
+          "legacy_username": "legacy-alice",
+          "tag": "reading",
+          "paper": "2401.09999"
+        }
+      ]
+    },
+    "emails": {
+      "legacy_with_email": 3,
+      "applied": 1,
+      "preserved": 0
+    },
+    "source_issues": {
+      "total": 19,
+      "by_kind": {
+        "corrupt_record": 5,
+        "duplicate_canonical_id": 1,
+        "duplicate_category": 1,
+        "invalid_record": 3,
+        "key_mismatch": 3,
+        "missing_meta": 1,
+        "orphan_favorite": 1,
+        "orphan_meta": 1,
+        "time_mismatch": 2,
+        "version_mismatch": 1
+      }
+    },
+    "corpus_generation": {
+      "before": 0,
+      "after": 1,
+      "batches_committed": 1
+    },
+    "failure": null
+  },
+  "reimport": {
+    "format_version": 1,
+    "mode": "import",
+    "package": {
+      "format_version": 1,
+      "papers": 10,
+      "users": 4,
+      "export_issues": 19
+    },
+    "papers": {
+      "legacy_records": 10,
+      "inserted": 0,
+      "updated": 0,
+      "skipped_same": 10,
+      "skipped_newer": 0,
+      "id_differences": 2,
+      "version_differences": 0,
+      "time_differences": 0,
+      "author_differences": 0,
+      "category_differences": 0,
+      "committed_batches": 0,
+      "batches": [
+        {
+          "index": 1,
+          "line_start": 1,
+          "line_end": 10,
+          "written": 0,
+          "committed": false
+        }
+      ]
+    },
+    "users": {
+      "legacy_records": 4,
+      "mapped": 2,
+      "unmapped": 2,
+      "claimed_new_users": 0,
+      "claimed_existing_users": 0,
+      "already_claimed": 2,
+      "transactions_committed": 0,
+      "claims": [
+        {
+          "legacy_username": "legacy-alice",
+          "issuer": "arxide-test-proxy",
+          "subject": "alice-stable-id",
+          "user_id": 1,
+          "action": "reused",
+          "email_applied": false,
+          "last_active_applied": false,
+          "tags_created": 0,
+          "favorites_created": 0
+        },
+        {
+          "legacy_username": "legacy-bob",
+          "issuer": "arxide-test-proxy",
+          "subject": "bob-stable-id",
+          "user_id": 2,
+          "action": "reused",
+          "email_applied": false,
+          "last_active_applied": false,
+          "tags_created": 0,
+          "favorites_created": 0
+        }
+      ],
+      "skipped_unmapped": [
+        {
+          "legacy_username": "legacy-carol",
+          "status": "skipped_unmapped",
+          "tags": 2,
+          "favorites": 2,
+          "has_email": true,
+          "has_last_active": true
+        },
+        {
+          "legacy_username": "legacy-dave",
+          "status": "skipped_unmapped",
+          "tags": 1,
+          "favorites": 1,
+          "has_email": true,
+          "has_last_active": true
+        }
+      ]
+    },
+    "tags": {
+      "created": 0,
+      "existing": 3
+    },
+    "favorites": {
+      "created": 0,
+      "existing": 2,
+      "orphan": 1,
+      "orphan_entries": [
+        {
+          "legacy_username": "legacy-alice",
+          "tag": "reading",
+          "paper": "2401.09999"
+        }
+      ]
+    },
+    "emails": {
+      "legacy_with_email": 3,
+      "applied": 0,
+      "preserved": 1
+    },
+    "source_issues": {
+      "total": 19,
+      "by_kind": {
+        "corrupt_record": 5,
+        "duplicate_canonical_id": 1,
+        "duplicate_category": 1,
+        "invalid_record": 3,
+        "key_mismatch": 3,
+        "missing_meta": 1,
+        "orphan_favorite": 1,
+        "orphan_meta": 1,
+        "time_mismatch": 2,
+        "version_mismatch": 1
+      }
+    },
+    "corpus_generation": {
+      "before": 1,
+      "after": 1,
+      "batches_committed": 0
+    },
+    "failure": null
+  },
+  "state_after_import": {
+    "papers": 10,
+    "paper_authors": 15,
+    "paper_categories": 15,
+    "authors": 8,
+    "categories": 7,
+    "paper_fts": 10,
+    "users": 2,
+    "legacy_account_claims": 2,
+    "tags": 3,
+    "tagged_papers": 2,
+    "corpus_generation": 1
+  },
+  "papers_after_import": [
+    {
+      "arxiv_id": "2401.00001",
+      "version": 2,
+      "title": "Sparse Attention for Dense Retrieval",
+      "submitted_at": 1704132000,
+      "updated_at": 1704218400,
+      "authors": [
+        "Ada Lovelace",
+        "Alan Turing"
+      ],
+      "categories": [
+        {
+          "code": "cs.CV",
+          "is_primary": true
+        },
+        {
+          "code": "cs.LG",
+          "is_primary": false
+        }
+      ]
+    },
+    {
+      "arxiv_id": "2401.00002",
+      "version": 3,
+      "title": "A Compiler for Reversible Pipelines",
+      "submitted_at": 1704272400,
+      "updated_at": 1704358800,
+      "authors": [
+        "Grace Hopper",
+        "Ada Lovelace"
+      ],
+      "categories": [
+        {
+          "code": "cs.LG",
+          "is_primary": true
+        }
+      ]
+    },
+    {
+      "arxiv_id": "2401.00003",
+      "version": 2,
+      "title": "Invariant Conservation Laws in Discrete Flows",
+      "submitted_at": 1704448800,
+      "updated_at": 1704535200,
+      "authors": [
+        "Emmy Noether"
+      ],
+      "categories": [
+        {
+          "code": "cs.AI",
+          "is_primary": true
+        }
+      ]
+    },
+    {
+      "arxiv_id": "2401.00004",
+      "version": 1,
+      "title": "Kernel Bounds for Streaming Graph Cuts",
+      "submitted_at": 1704625200,
+      "updated_at": 1704711600,
+      "authors": [
+        "Kurt Godel"
+      ],
+      "categories": [
+        {
+          "code": "cs.CV",
+          "is_primary": true
+        }
+      ]
+    },
+    {
+      "arxiv_id": "2401.00005",
+      "version": 1,
+      "title": "Latent Priors for Image Synthesis",
+      "submitted_at": 1704801600,
+      "updated_at": 1704801600,
+      "authors": [
+        "Sofia Kovalevskaya"
+      ],
+      "categories": [
+        {
+          "code": "cs.LG",
+          "is_primary": true
+        },
+        {
+          "code": "stat.ML",
+          "is_primary": false
+        }
+      ]
+    },
+    {
+      "arxiv_id": "2401.00006",
+      "version": 2,
+      "title": "Sublinear Algorithms for Dynamic Matchings",
+      "submitted_at": 1704891600,
+      "updated_at": 1704978000,
+      "authors": [
+        "Ada Lovelace",
+        "Grace Hopper"
+      ],
+      "categories": [
+        {
+          "code": "cs.CV",
+          "is_primary": true
+        },
+        {
+          "code": "cs.LG",
+          "is_primary": false
+        }
+      ]
+    },
+    {
+      "arxiv_id": "2401.00007",
+      "version": 2,
+      "title": "Type Inference for Effect Systems",
+      "submitted_at": 1705068000,
+      "updated_at": 1705154400,
+      "authors": [
+        "Emmy Noether",
+        "Kurt Godel"
+      ],
+      "categories": [
+        {
+          "code": "cs.CV",
+          "is_primary": true
+        },
+        {
+          "code": "cs.LG",
+          "is_primary": false
+        }
+      ]
+    },
+    {
+      "arxiv_id": "cs.AI/0101001",
+      "version": 1,
+      "title": "A Bounded Search for Timed Planning",
+      "submitted_at": 978393600,
+      "updated_at": 978393600,
+      "authors": [
+        "Grace Hopper"
+      ],
+      "categories": [
+        {
+          "code": "cs.AI",
+          "is_primary": true
+        }
+      ]
+    },
+    {
+      "arxiv_id": "hep-th/9901001",
+      "version": 1,
+      "title": "Duality and Compactification in String Backgrounds",
+      "submitted_at": 915408000,
+      "updated_at": 915408000,
+      "authors": [
+        "Paul Dirac"
+      ],
+      "categories": [
+        {
+          "code": "hep-th",
+          "is_primary": true
+        }
+      ]
+    },
+    {
+      "arxiv_id": "math.GT/0309136",
+      "version": 2,
+      "title": "Heegaard Splittings of Branched Covers",
+      "submitted_at": 1062979200,
+      "updated_at": 1063584000,
+      "authors": [
+        "Emmy Noether",
+        "Henri Poincaré"
+      ],
+      "categories": [
+        {
+          "code": "math.AG",
+          "is_primary": false
+        },
+        {
+          "code": "math.GT",
+          "is_primary": true
+        }
+      ]
+    }
+  ],
+  "user_data_after_import": [
+    {
+      "user_id": 1,
+      "issuer": "arxide-test-proxy",
+      "subject": "alice-stable-id",
+      "username": "legacy-alice",
+      "email": "alice@example.org",
+      "last_active_at": 1700000000,
+      "tags": [
+        {
+          "name": "empty",
+          "papers": []
+        },
+        {
+          "name": "reading",
+          "papers": []
+        },
+        {
+          "name": "todo",
+          "papers": [
+            "2401.00001",
+            "hep-th/9901001"
+          ]
+        }
+      ]
+    },
+    {
+      "user_id": 2,
+      "issuer": "arxide-test-proxy",
+      "subject": "bob-stable-id",
+      "username": "legacy-bob",
+      "email": null,
+      "last_active_at": 1700000100,
+      "tags": []
+    }
+  ]
+}

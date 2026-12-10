@@ -80,11 +80,13 @@ HTTP handler 验证请求后调用领域服务。SQLite 查询使用参数绑定
 | --- | --- |
 | `arxide serve` | 启动 Web 与进程内 worker，提供 `/health/live` 和 `/health/ready` |
 | `arxide db migrate` | 按序应用 schema migration，`--check` 只读检查版本与 migration 校验值，有待执行或不兼容时返回非零状态 |
-| `arxide db import --input <目录>` | 从 JSONL 导入到目标库，`--dry-run` 只生成对账报告 |
+| `arxide db import --input <目录>` | 从 JSONL 导入到目标库。`--identity-map <文件>` 提供旧账号归属，省略时只导入论文与公共元数据。`--dry-run` 验证同一输入并生成对账报告，目标库保持原状 |
 | `arxide fetch` | 执行一轮增量抓取并报告新增、更新和跳过数量。历史回填用显式时间范围 |
 | `arxide index audit`、`arxide index rebuild` | 校验和修复 FTS 索引。重建命令可用 `--paper <arXiv ID>` 指定单篇 |
 | `arxide features build` | 为当前语料代次构建并发布 TF-IDF 工件 |
 | `arxide mail digest --dry-run` | 预览可选的邮件推荐 |
+
+备份与恢复使用 SQLite Backup API，由运维流程独立执行。[快照与恢复步骤](WORKFLOW.md#7-sqlite-migration-与数据导入)
 
 ## SQLite 数据模型
 
@@ -96,6 +98,7 @@ HTTP handler 验证请求后调用领域服务。SQLite 查询使用参数绑定
 | `categories` | arXiv 原始分类代码及名称 |
 | `paper_categories` | 论文分类关系和主分类标记 |
 | `users` | 稳定用户 ID、唯一的外部身份 `(issuer, subject)`、用户名、邮箱、创建和最近活动时间 |
+| `legacy_user_claims` | 阶段 2 通过新 migration 添加。旧用户名为主键，唯一 `user_id` 外键指向已确认的目标账号 |
 | `sessions` | 可撤销的会话标识、关联用户或匿名会话、到期时间 |
 | `tags` | 用户私有标签，`(user_id, name)` 唯一 |
 | `tagged_papers` | 标签与论文关系、加入时间，复合主键避免重复收藏 |
@@ -228,13 +231,28 @@ TF-IDF 构建从同一个 SQLite 读快照读取语料与代次，生成带代�
 
 ### 阶段 2 — 数据导入与兼容迁移
 
-- 写旧版只读导出器，解析 `papers.db`、`dict.db` 中的论文、标签、邮箱和最近活动。
-- 导出中间 JSONL 与校验清单。仅从本机可信的旧版数据副本运行导出器。
-- Rust importer 支持 dry-run、批量导入、映射报告、重复数据幂等、错误行报告和事务回滚。使用与抓取共用的事务更新论文及 FTS 文档。
-- 将旧用户、标签、论文、邮箱和作者顺序迁移到关系表。旧存储键与规范 arXiv ID 的映射按原记录链接校验，历史 ID、孤立标签和时间转换差异写入对账报告。通过部署管理员提供的受信任 `(issuer, subject)` 映射认领旧账号。TF-IDF 特征从新库重建，旧 `features.p` 排除在导出范围之外。
-- 提供数据行数、ID、版本、时间和标签关联对账报告。
+#### 旧版夹具与导出
 
-退出条件是历史夹具的 dry-run 和导入对账一致，迁移可从备份恢复。接管已有部署时，还需对目标实例的数据副本复验。
+- 全新部署用本地生成的合成旧库验收。阶段 2 交付离线生成器，使用 CPython 3.9.13 与 `sqlitedict==1.7.0`，按固定上游提交的 `aslite/db.py` 生成 `papers.db` 和 `dict.db`。`papers` 与 `tags` 使用 zlib 压缩 pickle，`metas`、`email` 与 `last_active` 使用普通 pickle。生成的数据库放入临时目录。[上游旧库布局](reference/UPSTREAM_BASELINE.md#6-旧版-sqlite-与工件布局)
+- 夹具覆盖现代 ID、含斜杠的历史 ID、论文版本、作者顺序、时区转换、映射与未映射账号、空标签、孤立收藏及损坏记录。使用虚构账号与邮箱，至少保留一份可正常导入的基准场景和一份含异常记录的场景。
+- Python 导出器以 SQLite 只读模式处理本地夹具或管理员确认来源的旧库快照，输出 JSONL 和校验清单。旧账号名取 `tags`、`email`、`last_active` 的键并集。按原记录的 `/abs/` 链接校验旧键到规范 arXiv ID 的映射，时间、ID、孤立关系及坏记录的差异进入对账。旧 `features.p` 排除在导出范围之外，TF-IDF 特征从新库重建。
+- 导出包包含 `papers.jsonl`、`users.jsonl`、`export_issues.jsonl` 和 `manifest.json`。每条论文记录含作者和分类，每条旧用户记录含邮箱、最近活动、标签及收藏。导出器将不可用的源记录写入 `export_issues.jsonl`，后者可为空。`manifest.json` 的 `format_version` 为 `1`，`files` 数组每项记录一个 JSONL 文件的 `name`、`records` 和 `sha256`。SHA-256 按文件原始字节计算。导出使用 UTF-8 和 LF，JSONL 每行一个对象。
+- 仓库提交合成生成器、固定输入、导出包、测试映射与预期对账结果。导出包放在 `tests/fixtures/legacy/` 下，设置该目录的文本换行规则以保持 LF 和原始校验值。Rust importer 集成测试直接读取这些夹具，并用临时 SQLite 库运行，`cargo test --workspace --locked` 无需 Python。真实导出包、真实映射及数据库快照存放在受控目录。更新合成数据或导出器时，用 Python 重新生成夹具并核对导出和对账结果。
+
+#### 旧账号归属
+
+- 部署管理员通过 `--identity-map <文件>` 提供 UTF-8 JSONL。每行包含 `legacy_username`、`issuer` 和 `subject`。旧用户名按原库键精确匹配，管理员核对 `issuer` 与部署身份配置一致，`subject` 与受信任代理的稳定主体标识一致。映射文件单独保管，阶段 4 用实际登录验证归属。
+- dry-run 和正式导入均先检查空字段、重复旧用户名、重复目标 `(issuer, subject)`、不存在的旧账号和已入库的绑定冲突。发现这些错误时返回非零状态并保持目标数据原状。成功的映射和该用户个人数据一起提交到 SQLite。首次导入可复用目标 `(issuer, subject)` 对应的 `user_id`，保留已有账号资料，并按唯一键合并标签及收藏。相同绑定重跑时复用认领记录，跳过已迁个人数据。账号登录和角色仍由身份适配器及部署配置决定。
+- 未映射旧用户记为 `skipped_unmapped`。其标签、收藏、邮箱和活动数据留在受控的源快照及导出包，目标库只写公共论文和明确映射用户的数据。私有对账报告记录未映射账号及其跳过数据量。管理员可追加映射并用原导出包补迁。省略映射文件等同于空映射。
+
+#### 导入批次、错误语义与恢复
+
+- dry-run 与正式导入共用预检，验证整包的版本、必需文件、原始字节 SHA-256、记录数、JSONL 结构与字段值以及身份映射。dry-run 以只读方式访问目标库并输出对账。包格式、校验、记录或映射非法时返回 `validation_error`，退出码 2，零批次提交。目标库的迁移与锁错误沿用现有 CLI 错误约定。
+- 先按 `papers.jsonl` 行序每 500 条论文记录分一批，末批可不足 500 条。目标库已有相同或更新的 `(version, updated_at)` 时跳过该记录的写入，该记录仍占原批位置。每个需要写入的批次使用后续抓取共用的语料事务，原子更新论文、关联、FTS 和所需的语料代次。全批无变更时跳过写事务。论文批次全部通过后按 `users.jsonl` 行序处理用户，每个待认领用户用一个事务写入认领记录和全部个人数据。
+- `export_issues.jsonl` 中的源数据问题、未映射账号和目标库及本次导入均未找到论文的孤立收藏按条目计入对账并继续，完成时退出码为 0。运行时 SQLite 或文件 I/O 故障立即退出，退出码 1。尚未提交的当前事务回滚，保留前批已提交数据。报告记录失败文件、批号及行号范围（从 1 起）和已提交批数。修复后用同一包重跑，跳过已应用的论文及已认领用户。
+- 导入前为已初始化的目标库创建一致快照。Rust 测试按实际 CLI 默认批大小构造两批合法输入，用测试库中的普通 SQLite 触发器使第二批第二条写入失败。确认第一批保留、第二批整批回滚，移除触发器后幂等重跑。阶段 2 另按工作流将导入前快照恢复到新目录，核对 schema、外键、业务数据、FTS 与语料代次，再重新导入对账。[故障复现与快照步骤](WORKFLOW.md#7-sqlite-migration-与数据导入)
+
+退出条件是合成旧库完成从生成、只读导出、dry-run 到正式导入的对账，账号映射和补迁通过，目标库可从导入前快照恢复后重新导入。全新部署按此验收，接管已有部署时再用目标实例的数据副本复验。
 
 ### 阶段 3 — arXiv 抓取与 FTS5 索引
 

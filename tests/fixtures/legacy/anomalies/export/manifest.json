@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "files": [
+    {
+      "name": "papers.jsonl",
+      "records": 10,
+      "sha256": "c8801db9295e369616132ee22bf008af881ca4c005f71477b2ae0e380596a2d6"
+    },
+    {
+      "name": "users.jsonl",
+      "records": 4,
+      "sha256": "863a08270cf940e16bb5c8dd6a70ffd39d7785f15003addab17f930cb6966535"
+    },
+    {
+      "name": "export_issues.jsonl",
+      "records": 19,
+      "sha256": "30dff2c526c4bad1d767fb614462fe567cf994cf6caefa4244b34eb8394c4771"
+    }
+  ]
+}

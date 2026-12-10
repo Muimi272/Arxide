@@ -87,6 +87,9 @@ pub enum DbCommand {
         /// Only produce a reconciliation report.
         #[arg(long)]
         dry_run: bool,
+        /// JSONL file that maps legacy usernames to `(issuer, subject)`.
+        #[arg(long, value_name = "FILE")]
+        identity_map: Option<PathBuf>,
     },
 }
 

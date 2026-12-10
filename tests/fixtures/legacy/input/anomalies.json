@@ -1,0 +1,273 @@
+{
+  "scenario": "anomalies",
+  "papers": [
+    {
+      "key": "2401.00001",
+      "entry": {
+        "_id": "2401.00001",
+        "_idv": "2401.00001v2",
+        "_version": 2,
+        "_time": 1704218400,
+        "_time_str": "2024-01-02T18:00:00Z",
+        "title": "Sparse Attention for Dense Retrieval",
+        "summary": "We revisit sparse attention and show that a learned sparsity pattern keeps retrieval quality while cutting memory.",
+        "authors": [{"name": "Ada Lovelace"}, {"name": "Alan Turing"}],
+        "tags": [{"term": "cs.CV"}, {"term": "cs.LG"}],
+        "id": "http://arxiv.org/abs/2401.00001v2",
+        "link": "http://arxiv.org/pdf/2401.00001v2",
+        "updated": "2024-01-02T18:00:00Z",
+        "published": "2024-01-01T18:00:00Z"
+      },
+      "metas_time": 1704218400
+    },
+    {
+      "key": "2401.00002",
+      "entry": {
+        "_id": "2401.00002",
+        "_idv": "2401.00002v3",
+        "_version": 2,
+        "_time": 1704358800,
+        "_time_str": "2024-01-04T09:00:00Z",
+        "title": "A Compiler for Reversible Pipelines",
+        "summary": "A reversible pipeline compiler that keeps the instruction stream verifiable.",
+        "authors": [{"name": "Grace Hopper"}, {"name": "Ada Lovelace"}],
+        "tags": [{"term": "cs.LG"}],
+        "id": "http://arxiv.org/abs/2401.00002v3",
+        "link": "http://arxiv.org/pdf/2401.00002v3",
+        "updated": "2024-01-04T09:00:00Z",
+        "published": "2024-01-03T09:00:00Z"
+      },
+      "metas_time": 1704358800
+    },
+    {
+      "key": "2401.00003v2",
+      "entry": {
+        "_id": "2401.00003",
+        "_idv": "2401.00003v2",
+        "_version": 2,
+        "_time": 1704535200,
+        "_time_str": "2024-01-06T10:00:00Z",
+        "title": "Invariant Conservation Laws in Discrete Flows",
+        "summary": "Discrete flows with an invariant conservation law and a stable discretisation.",
+        "authors": [{"name": "Emmy Noether"}],
+        "tags": [{"term": "cs.AI"}],
+        "id": "http://arxiv.org/abs/2401.00003v2",
+        "link": "http://arxiv.org/pdf/2401.00003v2",
+        "updated": "2024-01-06T10:00:00Z",
+        "published": "2024-01-05T10:00:00Z"
+      },
+      "metas_time": 1704535200
+    },
+    {
+      "key": "2401.00004",
+      "entry": {
+        "_id": "2401.00004",
+        "_idv": "2401.00004v1",
+        "_version": 1,
+        "_time": 1704740400,
+        "_time_str": "2024-01-08T11:00:00Z",
+        "title": "Kernel Bounds for Streaming Graph Cuts",
+        "summary": "Streaming graph cuts with a kernel bound that holds against an adaptive adversary.",
+        "authors": [{"name": "Kurt Godel"}],
+        "tags": [{"term": "cs.CV"}],
+        "id": "http://arxiv.org/abs/2401.00004v1",
+        "link": "http://arxiv.org/pdf/2401.00004v1",
+        "updated": "2024-01-08T11:00:00Z",
+        "published": "2024-01-07T11:00:00Z"
+      },
+      "metas_time": 1704740400
+    },
+    {
+      "key": "2401.00005",
+      "entry": {
+        "_id": "2401.00005",
+        "_idv": "2401.00005v1",
+        "_version": 1,
+        "_time": 1704801600,
+        "_time_str": "2024-01-09T12:00:00Z",
+        "title": "Latent Priors for Image Synthesis",
+        "summary": "We study diffusion models for image synthesis and show that a latent diffusion prior improves sample quality.",
+        "authors": [{"name": "Sofia Kovalevskaya"}],
+        "tags": [{"term": "cs.LG"}, {"term": "stat.ML"}],
+        "id": "http://arxiv.org/abs/2401.00005v1",
+        "link": "http://arxiv.org/pdf/2401.00005v1",
+        "updated": "2024-01-09T12:00:00Z",
+        "published": "2024-01-09T12:00:00Z"
+      }
+    },
+    {
+      "key": "2401.00006",
+      "entry": {
+        "_id": "2401.00006",
+        "_idv": "2401.00006v2",
+        "_version": 2,
+        "_time": 1704978000,
+        "_time_str": "2024-01-11T13:00:00Z",
+        "title": "Sublinear Algorithms for Dynamic Matchings",
+        "summary": "Dynamic matchings with a sublinear update cost.",
+        "authors": [{"name": "Ada Lovelace"}, {"name": "Grace Hopper"}],
+        "tags": [{"term": "cs.CV"}, {"term": "cs.LG"}, {"term": "cs.CV"}],
+        "id": "http://arxiv.org/abs/2401.00006v2",
+        "link": "http://arxiv.org/pdf/2401.00006v2",
+        "updated": "2024-01-11T13:00:00Z",
+        "published": "2024-01-10T13:00:00Z"
+      },
+      "metas_time": 1704978000
+    },
+    {
+      "key": "2401.00007v1",
+      "entry": {
+        "_id": "2401.00007",
+        "_idv": "2401.00007v1",
+        "_version": 1,
+        "_time": 1705068000,
+        "_time_str": "2024-01-12T14:00:00Z",
+        "title": "Type Inference for Effect Systems",
+        "summary": "Bidirectional type inference for an effect system with row polymorphism.",
+        "authors": [{"name": "Emmy Noether"}],
+        "tags": [{"term": "cs.CV"}],
+        "id": "http://arxiv.org/abs/2401.00007v1",
+        "link": "http://arxiv.org/pdf/2401.00007v1",
+        "updated": "2024-01-12T14:00:00Z",
+        "published": "2024-01-12T14:00:00Z"
+      },
+      "metas_time": 1705068000
+    },
+    {
+      "key": "2401.00007v2",
+      "entry": {
+        "_id": "2401.00007",
+        "_idv": "2401.00007v2",
+        "_version": 2,
+        "_time": 1705154400,
+        "_time_str": "2024-01-13T14:00:00Z",
+        "title": "Type Inference for Effect Systems",
+        "summary": "Bidirectional type inference for an effect system with row polymorphism.",
+        "authors": [{"name": "Emmy Noether"}, {"name": "Kurt Godel"}],
+        "tags": [{"term": "cs.CV"}, {"term": "cs.LG"}],
+        "id": "http://arxiv.org/abs/2401.00007v2",
+        "link": "http://arxiv.org/pdf/2401.00007v2",
+        "updated": "2024-01-13T14:00:00Z",
+        "published": "2024-01-12T14:00:00Z"
+      },
+      "metas_time": 1705154400
+    },
+    {
+      "key": "hep-th/9901001",
+      "entry": {
+        "_id": "hep-th/9901001",
+        "_idv": "hep-th/9901001v1",
+        "_version": 1,
+        "_time": 915408000,
+        "_time_str": "1999-01-04T00:00:00Z",
+        "title": "Duality and Compactification in String Backgrounds",
+        "summary": "A duality argument for compactified string backgrounds with a twisted sector.",
+        "authors": [{"name": "Paul Dirac"}],
+        "tags": [{"term": "hep-th"}],
+        "id": "http://arxiv.org/abs/hep-th/9901001v1",
+        "link": "http://arxiv.org/pdf/hep-th/9901001v1",
+        "updated": "1999-01-04T00:00:00Z",
+        "published": "1999-01-04T00:00:00Z"
+      },
+      "metas_corrupt": "pickle"
+    },
+    {
+      "key": "math.GT/0309136",
+      "entry": {
+        "_id": "math.GT/0309136",
+        "_idv": "math.GT/0309136v2",
+        "_version": 2,
+        "_time": 1063584000,
+        "_time_str": "2003-09-15T00:00:00Z",
+        "title": "Heegaard Splittings of Branched Covers",
+        "summary": "Branched covers and their Heegaard splittings, with a genus bound.",
+        "authors": [{"name": "Emmy Noether"}, {"name": "Henri Poincaré"}],
+        "tags": [{"term": "math.GT"}, {"term": "math.AG"}],
+        "id": "http://arxiv.org/abs/math.GT/0309136v2",
+        "link": "http://arxiv.org/pdf/math.GT/0309136v2",
+        "updated": "2003-09-15T00:00:00Z",
+        "published": "2003-09-08T00:00:00Z"
+      },
+      "metas_time": 1063584000
+    },
+    {
+      "key": "cs.AI/0101001",
+      "entry": {
+        "_id": "cs.AI/0101001",
+        "_idv": "cs.AI/0101001v1",
+        "_version": 1,
+        "_time": 978393600,
+        "_time_str": "2001-01-02T00:00:00Z",
+        "title": "A Bounded Search for Timed Planning",
+        "summary": "Timed planning with a bounded search and a completeness argument.",
+        "authors": [{"name": "Grace Hopper"}],
+        "tags": [{"term": "cs.AI"}],
+        "id": "http://arxiv.org/abs/cs.AI/0101001v1",
+        "link": "http://arxiv.org/pdf/cs.AI/0101001v1",
+        "updated": "2001-01-02T00:00:00Z",
+        "published": "2001-01-02T00:00:00Z"
+      },
+      "metas_time": 978393600
+    },
+    {
+      "key": "2401.00008",
+      "corrupt": "zlib"
+    },
+    {
+      "key": "2401.00009",
+      "corrupt": "truncated"
+    },
+    {
+      "key": "2401.00010",
+      "entry": {
+        "_id": "2401.00010",
+        "_idv": "2401.00010v1",
+        "_version": 1,
+        "_time": 1704625200,
+        "_time_str": "2024-01-07T11:00:00Z",
+        "title": "A Record Without An Update Timestamp",
+        "summary": "The legacy snapshot lost the updated timestamp of this record.",
+        "authors": [{"name": "Ada Lovelace"}],
+        "tags": [{"term": "cs.CV"}],
+        "id": "http://arxiv.org/abs/2401.00010v1",
+        "link": "http://arxiv.org/pdf/2401.00010v1",
+        "published": "2024-01-07T11:00:00Z"
+      }
+    },
+    {
+      "key": "2401.00011",
+      "corrupt": "not_a_mapping"
+    }
+  ],
+  "metas_only": [
+    {"key": "2401.09000", "time": 1700000000}
+  ],
+  "tags": {
+    "legacy-alice": {
+      "todo": ["2401.00001", "hep-th/9901001"],
+      "reading": ["2401.09999"],
+      "empty": []
+    },
+    "legacy-bob": {"__corrupt__": "zlib"},
+    "legacy-carol": {
+      "to-read": ["2401.00002", "math.GT/0309136"],
+      "misc": []
+    },
+    "legacy-dave": {
+      "keep": ["cs.AI/0101001"],
+      "odd": "2401.00001"
+    }
+  },
+  "email": {
+    "legacy-alice": "alice@example.org",
+    "legacy-bob": {"__corrupt__": "pickle"},
+    "legacy-carol": "carol@example.org",
+    "legacy-dave": "dave@example.org"
+  },
+  "last_active": {
+    "legacy-alice": 1700000000,
+    "legacy-bob": 1700000100,
+    "legacy-carol": 1700000200,
+    "legacy-dave": 1700000300
+  }
+}

@@ -33,6 +33,10 @@ const EMBEDDED: &[(&str, &[u8])] = &[
         "0002_paper_fts.sql",
         include_bytes!("../../migrations/0002_paper_fts.sql"),
     ),
+    (
+        "0003_legacy_account_claims.sql",
+        include_bytes!("../../migrations/0003_legacy_account_claims.sql"),
+    ),
 ];
 
 /// One migration file.

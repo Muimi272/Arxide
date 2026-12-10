@@ -105,15 +105,70 @@ PR 描述记录交付范围和验证证据。
 
 ## 7. SQLite Migration 与数据导入
 
-1. 每项 schema 变化新增单调递增 migration，不修改已发布 migration 文件。
-2. migration 先在空库和上一 release 备份副本执行，再对真实脱敏规模副本执行。
-3. 导入旧版数据库前，为旧目录中的数据库和新目标库创建一致快照并记录校验值。要比较多份旧库的关联数据，先暂停旧版的全部写入，再对各库做快照。只在可信环境运行旧版 Python pickle 导出器，Rust importer 只接收 JSONL。
-4. 先运行 dry-run 并审阅论文、用户、标签关系、邮箱映射和坏记录报告。
-5. 执行真实导入后检查数量、ID、版本、时间、作者顺序、分类和标签关系差异。必须达到 AC-102 定义的对账门槛。
-6. 使用 `arxide index audit` 检查导入事务维护的 FTS 索引。审计报告发现差异时运行 `arxide index rebuild` 并复验。运行 `arxide features build`，按需要训练并缓存 SVM 模型。
-7. 在测试副本执行数据库和文件备份恢复，验证 schema 版本与派生工件可以重新构建。
+### 生成夹具与导入
 
-迁移、切换和回滚的数据库备份统一使用 SQLite Backup API 或 `sqlite3 arxide.db ".backup arxide-backup.db"`。该快照包含 WAL 中已提交的事务。以停写时点为恢复点时，先停止 Web 写入及后台写任务。对独立快照验证 `PRAGMA integrity_check` 并计算 SHA-256。恢复演练把快照还原到独立数据目录，迁移检查通过后验证外键、用户关联、索引和特征重建。后端凭据随数据库密文恢复，主密钥从对应的部署密钥版本单独恢复。
+1. 每项 schema 变化新增单调递增 migration，不修改已发布 migration 文件。
+2. 在空库和上一可用 schema 的备份副本测试升级。全新部署在临时目录离线生成合成旧库，用 `papers.db` 和 `dict.db` 测试完整链路。将合成 JSONL 与 `manifest.json` 连同测试映射和预期结果提交到 `tests/fixtures/legacy/`。日常 `cargo test --workspace --locked` 只读取提交的夹具，更新生成器、导出器或合成输入时另用 Python 重生成并核对。接管旧实例时，暂停旧服务和后台写入后，为两份源库分别创建一致快照并记录校验值。[阶段 2 开发计划](DEVELOPMENT_PLAN.md#阶段-2--数据导入与兼容迁移)
+3. 只读导出器读取可信的合成夹具或源库快照，输出 JSONL 和校验清单。部署管理员另行准备 UTF-8 的 `identity-map.jsonl`，每行填写一组旧用户名与外部身份。以下示例使用测试代理的 issuer 和稳定 subject。
+
+   ```json
+   {"legacy_username":"legacy-alice","issuer":"arxide-test-proxy","subject":"alice-stable-id"}
+   ```
+
+4. 用 `arxide db import --input ./data/legacy-export --identity-map ./data/identity-map.jsonl --dry-run` 预审论文、账号归属、未映射账号与异常记录。省略 `--identity-map` 时只导入论文与公共元数据。
+5. 停止目标库的 Web 与后台写入后，按下文为已初始化的目标库创建一致快照。去掉 `--dry-run` 执行导入，按 AC-102 核对 ID、版本、时间、作者顺序、分类和个人数据归属。计划补迁时，先用原导出包和更新后的映射重新 dry-run，再走同样的快照及导入流程。
+6. 阶段 2 用 SQL 核对 `paper_fts` 的 `rowid` 与论文 ID 双向一致，并用固定词验证 `MATCH` 和语料代次。阶段 3 交付 `arxide index audit`、`arxide index rebuild` 后使用其做完整审计和修复。阶段 5 交付 `arxide features build` 后从已导入论文重建 TF-IDF 特征。
+
+### 复现第二批写入失败
+
+1. 在 Rust 测试的临时目录中生成 502 条合法且未入库的论文 JSONL 记录，按行排列。例如第 501 条和第 502 条为 `2401.00501` 与 `2401.00502`。包含至少一个有效映射用户，并更新临时包的记录数及 SHA-256。用 dry-run 确认预检通过。
+2. 用 `rusqlite` 在临时目标库建立一个跨连接可见的 `BEFORE INSERT ON papers` 触发器，仅匹配第 502 条的 `NEW.arxiv_id`，执行 `RAISE(ABORT, 'injected import failure')`。从正常 CLI 入口正式导入。默认批大小为 500，第二批写到第二条时收到 SQLite 错误。
+3. 断言退出码 1，报告指出论文批次 2。确认前 500 条已提交，语料代次只增加 1，第 501、502 条的论文、关联与 FTS 均未写入，用户批次未开始。移除测试触发器后用原包重跑，核对前批保留、后批补齐。再重跑验证无变更，测试过程只用 Rust 与临时 SQLite。
+
+### 创建和恢复一致快照
+
+SQLite Backup API 将主库和 WAL 中已提交的数据读入同一个快照。阶段 2 使用 Python 标准库 `sqlite3.Connection.backup()`，安装了 SQLite 命令行时也可用 `.backup`。下面的 PowerShell 示例以默认目标库路径为例。实际部署将源路径替换为 `DATABASE_PATH`，每次使用新的快照文件。
+
+```powershell
+$arxideSnapshotSource = './data/arxide.db'
+$arxideSnapshotFile = './data/snapshots/pre-import.db'
+New-Item -ItemType Directory -Force -Path './data/snapshots' | Out-Null
+@'
+import hashlib
+import sqlite3
+import sys
+from contextlib import closing
+from pathlib import Path
+
+source = Path(sys.argv[1]).resolve(strict=True)
+snapshot = Path(sys.argv[2]).resolve()
+if any(Path(f"{snapshot}{suffix}").exists() for suffix in ("-wal", "-shm", "-journal")):
+    raise SystemExit("Snapshot destination has SQLite sidecar files")
+
+with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as reader:
+    snapshot.touch(exist_ok=False)
+    with closing(sqlite3.connect(snapshot)) as writer:
+        reader.backup(writer)
+        if writer.execute("PRAGMA journal_mode=DELETE").fetchone() != ("delete",):
+            raise SystemExit("Snapshot could not switch to standalone journal mode")
+        if writer.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+            raise SystemExit("Snapshot integrity check failed")
+        if writer.execute("PRAGMA foreign_key_check").fetchone() is not None:
+            raise SystemExit("Snapshot foreign key check failed")
+
+sha256 = hashlib.sha256()
+with snapshot.open("rb") as snapshot_file:
+    while chunk := snapshot_file.read(1024 * 1024):
+        sha256.update(chunk)
+print(f"SHA-256 {sha256.hexdigest()}  {snapshot}")
+'@ | python - $arxideSnapshotSource $arxideSnapshotFile
+if ($LASTEXITCODE -ne 0) { throw 'SQLite snapshot failed' }
+```
+
+1. 在安装测试触发器之前创建快照，记录 SHA-256 和 schema 版本。阶段 2 演练在含有导入前记录的临时库上执行，额外验证 WAL 中已提交的记录能被快照恢复。
+2. 在同一临时目标库按上一节完成首次故障运行与失败断言。确认当前批回滚和第一批提交。保留原故障库用于对账，在下文恢复出的独立库中重新导入。
+3. 复核快照 SHA-256 后，将快照复制为新数据目录中的 `arxide.db`。在独立终端设置 `DATA_DIR` 和 `DATABASE_PATH` 指向该目录及数据库。运行 `arxide db migrate --check` 确认 schema，并核对外键、论文、用户、标签、FTS 和语料代次均等同导入前。原库保留用于故障对账。
+4. 在恢复库重新导入并验证 AC-102。实际发布回滚按第 10 节处理已开放的用户写入，使用恢复库时一并恢复匹配版本的部署主密钥，并在派生功能交付后重建索引或特征。
 
 导入和发布操作使用互斥锁防止两个管理员并发执行。可恢复步骤记录应用级进度或使用幂等键。无法安全重试时先按已验证的快照恢复。
 
@@ -125,7 +180,7 @@ PR 描述记录交付范围和验证证据。
 2. 从干净检出构建 release artifact，核对版本、配置样例、migration 清单和软件物料依赖报告。
 3. 执行验收标准中的完整性能矩阵。按各行的数据规模运行检索、列表、详情、推荐、AI 请求和并发基准。
 4. 执行 desktop/phone 页面回归、身份与 CSRF 回归、依赖检查及敏感信息扫描。
-5. 使用导入副本进行数据迁移 dry-run、正式导入、对账、索引重建和回滚演练。全新部署使用旧版夹具验证导入能力。
+5. 使用合成旧版夹具进行数据迁移 dry-run、正式导入、对账、索引与特征重建和回滚演练。接管旧实例时，再对该实例的脱敏快照复验。
 6. 执行一次 LLM provider mock 的限流、无 key、无效 key、超时、无效 Schema 和恢复测试。
 7. 按 AI 抽样标准复核人工盲审与主题分类指标，记录模型和 prompt 版本。
 8. 把运行模式、数据库备份位置、加密主密钥恢复方式、preview host 白名单、健康检查、回滚步骤和当班责任人写入 release checklist。

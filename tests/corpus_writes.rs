@@ -187,6 +187,97 @@ fn write_tx_leaves_the_corpus_generation_untouched() {
 }
 
 #[test]
+fn write_if_changed_only_publishes_a_generation_when_the_corpus_changed() {
+    let temp = TempDb::new();
+    let db = temp.db();
+    let base = common::corpus_generation(db);
+
+    let unchanged = db
+        .write_if_changed(|_tx| Ok((7usize, false)))
+        .expect("transaction without changes");
+    assert_eq!(unchanged, 7);
+    assert_eq!(common::corpus_generation(db), base);
+
+    db.write_if_changed(|tx| {
+        tx.upsert_paper(&sample_paper("2401.00008"))?;
+        Ok(((), true))
+    })
+    .expect("transaction with changes");
+    assert_eq!(common::corpus_generation(db), base + 1);
+    assert_eq!(common::count_rows(db, "papers"), 1);
+
+    let err = db
+        .write_if_changed(|tx| {
+            tx.upsert_paper(&sample_paper("2401.00009"))?;
+            Err::<((), bool), AppError>(AppError::internal("injected fault"))
+        })
+        .expect_err("the transaction must fail");
+    assert_eq!(err.code(), "internal_error");
+    assert_eq!(common::corpus_generation(db), base + 1);
+    assert_eq!(common::count_rows(db, "papers"), 1);
+}
+
+#[test]
+fn a_read_only_handle_reads_and_refuses_every_write() {
+    let temp = TempDb::new();
+    db_write_one_paper(temp.db(), "2401.00010");
+    let generation = common::corpus_generation(temp.db());
+    let papers = common::count_rows(temp.db(), "papers");
+
+    let read_only = arxide::db::Db::open_read_only(temp.path(), 2).expect("read-only handle");
+    assert!(read_only.is_read_only());
+    assert_eq!(
+        read_only.schema_version().expect("schema version"),
+        temp.db().schema_version().expect("schema version")
+    );
+    assert_eq!(
+        read_only.corpus_generation().expect("generation"),
+        generation
+    );
+    assert_eq!(common::count_rows(&read_only, "papers"), papers);
+
+    let write = read_only
+        .write(|tx| tx.upsert_paper(&sample_paper("2401.00011")))
+        .expect_err("a read-only handle must refuse a corpus write");
+    assert_eq!(write.code(), "validation_error");
+
+    let non_corpus = read_only
+        .write_tx(|connection| {
+            connection.execute(
+                "INSERT INTO users (user_id, issuer, subject, username, created_at)
+                 VALUES (1, 'trusted-proxy', 'subject-1', 'ada', 1)",
+                [],
+            )?;
+            Ok(())
+        })
+        .expect_err("a read-only handle must refuse a non-corpus write");
+    assert_eq!(non_corpus.code(), "validation_error");
+
+    let changed = read_only
+        .write_if_changed(|_tx| Ok(((), false)))
+        .expect_err("a read-only handle must refuse a conditional write");
+    assert_eq!(changed.code(), "validation_error");
+
+    let migrate = read_only
+        .migrate()
+        .expect_err("a read-only handle must refuse migrations");
+    assert_eq!(migrate.code(), "validation_error");
+
+    assert_eq!(common::corpus_generation(temp.db()), generation);
+    assert_eq!(common::count_rows(temp.db(), "papers"), papers);
+    assert_eq!(common::count_rows(temp.db(), "users"), 0);
+
+    let missing = arxide::db::Db::open_read_only(&temp.dir().join("absent.db"), 1)
+        .expect_err("a missing database must be refused");
+    assert_eq!(missing.code(), "migration_error");
+}
+
+fn db_write_one_paper(db: &arxide::db::Db, arxiv_id: &str) {
+    db.write(|tx| tx.upsert_paper(&sample_paper(arxiv_id)))
+        .expect("seed paper");
+}
+
+#[test]
 fn deleting_a_paper_cascades_to_tagged_papers() {
     let temp = TempDb::new();
     let db = temp.db();

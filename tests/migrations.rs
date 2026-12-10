@@ -63,6 +63,7 @@ fn initial_schema_contains_every_required_table_and_index() {
         "sessions",
         "tags",
         "tagged_papers",
+        "legacy_account_claims",
         "instance_settings",
         "ingest_state",
         "paper_ai_results",
@@ -87,6 +88,7 @@ fn initial_schema_contains_every_required_table_and_index() {
         "tagged_papers_paper_idx",
         "sessions_user_idx",
         "sessions_expires_idx",
+        "legacy_account_claims_user_idx",
         "jobs_mode_next_attempt_idx",
         "paper_ai_results_paper_idx",
     ] {
@@ -147,12 +149,12 @@ fn applying_the_first_migration_then_migrating_reaches_the_latest_version() {
 
     let full = migrations::default_set().expect("default migration set");
     let second = db.migrate_with(&full).expect("apply remaining migrations");
-    assert_eq!(second.applied, vec![2]);
+    assert_eq!(second.applied, vec![2, 3]);
     assert_eq!(
         db.schema_version().expect("schema version"),
         full.latest_version()
     );
-    assert_eq!(common::count_rows(&db, "schema_migrations"), 2);
+    assert_eq!(common::count_rows(&db, "schema_migrations"), 3);
     assert_eq!(common::count_rows(&db, "paper_fts"), 0);
     assert!(db.check_migrations_with(&full).expect("check").is_clean());
 }
@@ -251,7 +253,7 @@ fn migrate_check_reports_pending_and_incompatible_states_without_writing() {
     let missing = migrations::check_path(&db_path, &set).expect("check missing database");
     assert!(missing.database_missing);
     assert!(!missing.is_clean());
-    assert_eq!(missing.pending, vec![1, 2]);
+    assert_eq!(missing.pending, vec![1, 2, 3]);
     assert!(!db_path.exists(), "the check must not create the database");
 
     let db = Db::open_path(&db_path, 1).expect("open database");
@@ -265,13 +267,13 @@ fn migrate_check_reports_pending_and_incompatible_states_without_writing() {
 
     let pending = db.check_migrations_with(&set).expect("check pending");
     assert!(!pending.is_clean());
-    assert_eq!(pending.pending, vec![2]);
+    assert_eq!(pending.pending, vec![2, 3]);
     assert!(pending.incompatible.is_empty());
     assert_eq!(pending.settings_schema_version, Some(1));
 
     let read_only = migrations::check_path(&db_path, &set).expect("read-only check");
     assert!(!read_only.database_missing);
-    assert_eq!(read_only.pending, vec![2]);
+    assert_eq!(read_only.pending, vec![2, 3]);
 
     assert_eq!(common::count_rows(&db, "schema_migrations"), applied_before);
     assert_eq!(

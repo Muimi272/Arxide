@@ -87,10 +87,41 @@ fn the_documented_subcommand_surface_parses() {
         .expect("db import");
     match cli.command {
         Command::Db {
-            command: DbCommand::Import { input, dry_run },
+            command:
+                DbCommand::Import {
+                    input,
+                    dry_run,
+                    identity_map,
+                },
         } => {
             assert_eq!(input, PathBuf::from("export"));
             assert!(dry_run);
+            assert_eq!(identity_map, None);
+        }
+        other => panic!("unexpected command {other:?}"),
+    }
+
+    let cli = Cli::try_parse_from([
+        "arxide",
+        "db",
+        "import",
+        "--input",
+        "export",
+        "--identity-map",
+        "map.jsonl",
+    ])
+    .expect("db import with an identity map");
+    match cli.command {
+        Command::Db {
+            command:
+                DbCommand::Import {
+                    dry_run,
+                    identity_map,
+                    ..
+                },
+        } => {
+            assert!(!dry_run);
+            assert_eq!(identity_map, Some(PathBuf::from("map.jsonl")));
         }
         other => panic!("unexpected command {other:?}"),
     }

@@ -151,4 +151,4 @@ README 的 Todo（Arxide 已全部纳入范围）：
 ## 11. 数据样本
 
 - 论文与标签样本：`tests/fixtures/tfidf/corpus.jsonl`（300 篇，取自 30,000 篇基准语料每第 100 篇）、`tests/fixtures/tfidf/tags.json`（13 组查询）、`tests/fixtures/tfidf/reference.json`（参考输出）。
-- 旧版 SQLite 夹具由阶段 2 的只读导出器在可信副本上生成，本阶段不提交 pickle 派生数据。
+- 阶段 2 在临时目录用本地合成数据生成旧格式 `papers.db` 与 `dict.db`，再交给只读导出器生成 JSONL。合成输入、生成器、合成导出包及预期对账结果随仓库维护。Rust 集成测试直接使用导出包和校验清单。[阶段 2 开发计划](../DEVELOPMENT_PLAN.md#阶段-2--数据导入与兼容迁移)

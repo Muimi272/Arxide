@@ -1,9 +1,10 @@
 //! Structured logging initialisation and secret-safe helpers.
 //!
 //! The subscriber filter comes from `RUST_LOG` (default `info,arxide=info`) and
-//! records are encoded as JSON when `ARXIDE_LOG_FORMAT=json`. Startup logs
-//! report secret presence only and never print secret values, cookies or full
-//! user input.
+//! records are encoded as JSON when `ARXIDE_LOG_FORMAT=json`. Records go to
+//! stderr so that stdout stays reserved for machine readable command output
+//! such as the `db import` reconciliation report. Startup logs report secret
+//! presence only and never print secret values, cookies or full user input.
 
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt;
@@ -23,8 +24,15 @@ pub fn init(config: &Config) -> Result<()> {
         ))
     })?;
     let result = match config.log_format {
-        LogFormat::Human => fmt().with_env_filter(filter).try_init(),
-        LogFormat::Json => fmt().with_env_filter(filter).json().try_init(),
+        LogFormat::Human => fmt()
+            .with_env_filter(filter)
+            .with_writer(std::io::stderr)
+            .try_init(),
+        LogFormat::Json => fmt()
+            .with_env_filter(filter)
+            .json()
+            .with_writer(std::io::stderr)
+            .try_init(),
     };
     result.map_err(|err| {
         AppError::internal(format!("logging subscriber could not be installed: {err}"))

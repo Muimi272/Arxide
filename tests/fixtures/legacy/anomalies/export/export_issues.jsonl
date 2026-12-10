@@ -1,0 +1,19 @@
+{"kind":"corrupt_record","source":"email","key":"legacy-bob","detail":"row value could not be decoded"}
+{"kind":"time_mismatch","source":"metas","key":"2401.00004","detail":"metas _time differs from the updated timestamp"}
+{"kind":"missing_meta","source":"metas","key":"2401.00005","detail":"paper has no metas row"}
+{"kind":"orphan_meta","source":"metas","key":"2401.09000","detail":"metas row has no papers row"}
+{"kind":"corrupt_record","source":"metas","key":"hep-th/9901001","detail":"row value could not be decoded"}
+{"kind":"version_mismatch","source":"papers","key":"2401.00002","detail":"abs link version differs from entry _version"}
+{"kind":"key_mismatch","source":"papers","key":"2401.00003v2","detail":"legacy key or entry _id differs from the canonical arxiv id"}
+{"kind":"time_mismatch","source":"papers","key":"2401.00004","detail":"entry _time differs from the updated timestamp"}
+{"kind":"duplicate_category","source":"papers","key":"2401.00006","detail":"paper repeats a category term"}
+{"kind":"duplicate_canonical_id","source":"papers","key":"2401.00007v1","detail":"another legacy key exports the same canonical arxiv id"}
+{"kind":"key_mismatch","source":"papers","key":"2401.00007v1","detail":"legacy key or entry _id differs from the canonical arxiv id"}
+{"kind":"key_mismatch","source":"papers","key":"2401.00007v2","detail":"legacy key or entry _id differs from the canonical arxiv id"}
+{"kind":"corrupt_record","source":"papers","key":"2401.00008","detail":"row value could not be decoded"}
+{"kind":"corrupt_record","source":"papers","key":"2401.00009","detail":"row value could not be decoded"}
+{"kind":"invalid_record","source":"papers","key":"2401.00010","detail":"paper entry has no usable updated timestamp"}
+{"kind":"invalid_record","source":"papers","key":"2401.00011","detail":"paper entry is not a mapping"}
+{"kind":"orphan_favorite","source":"tags","key":"legacy-alice","detail":"favorite paper id is not part of the export"}
+{"kind":"corrupt_record","source":"tags","key":"legacy-bob","detail":"row value could not be decoded"}
+{"kind":"invalid_record","source":"tags","key":"legacy-dave","detail":"tag value is not a set or list"}

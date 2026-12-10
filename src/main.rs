@@ -9,9 +9,10 @@ use std::sync::Arc;
 
 use arxide::cli::{Cli, Command, DbCommand, FeaturesCommand, IndexCommand, MailCommand, ServeArgs};
 use arxide::config::{Config, ConfigOverrides};
-use arxide::db::Db;
 use arxide::db::migrations::{self, MigrationStatus};
+use arxide::db::{self, Db, TaskLock, TaskLockKind};
 use arxide::error::{AppError, Result};
+use arxide::ingest::import::{self, ExportPackage, IdentityMap, ImportMode};
 use arxide::logging;
 use arxide::web::server;
 use clap::Parser;
@@ -54,10 +55,11 @@ fn dispatch(command: &Command, config: &Arc<Config>) -> Result<()> {
         Command::Serve(args) => serve(args, config),
         Command::Db { command } => match command {
             DbCommand::Migrate { check } => db_migrate(config, *check),
-            DbCommand::Import { input, dry_run } => Err(AppError::not_implemented(format!(
-                "db import --input {} (dry_run={dry_run}) is implemented in phase 2",
-                input.display()
-            ))),
+            DbCommand::Import {
+                input,
+                dry_run,
+                identity_map,
+            } => db_import(config, input, *dry_run, identity_map.as_deref()),
         },
         Command::Fetch => Err(AppError::not_implemented("fetch is implemented in phase 3")),
         Command::Index { command } => match command {
@@ -126,6 +128,60 @@ fn db_migrate(config: &Config, check: bool) -> Result<()> {
         report.current_version, report.latest_version
     );
     Ok(())
+}
+
+fn db_import(
+    config: &Config,
+    input: &Path,
+    dry_run: bool,
+    identity_map: Option<&Path>,
+) -> Result<()> {
+    let set = migrations::default_set()?;
+    let status = migrations::check_path(&config.database_path, &set)?;
+    if !status.is_clean() {
+        return Err(AppError::migration(
+            "recorded schema does not match the migration set; run `arxide db migrate`",
+        ));
+    }
+    db::ensure_required_directories(config)?;
+    let _lock = TaskLock::acquire(&config.data_dir, TaskLockKind::Import)?;
+
+    let package = ExportPackage::load(input)?;
+    let map = match identity_map {
+        Some(path) => IdentityMap::load(path)?,
+        None => IdentityMap::empty(),
+    };
+    let mode = if dry_run {
+        ImportMode::DryRun
+    } else {
+        ImportMode::Import
+    };
+    tracing::info!(
+        input = %input.display(),
+        mode = ?mode,
+        papers = package.papers.len(),
+        users = package.users.len(),
+        mapped_users = map.mappings().len(),
+        "legacy import starting"
+    );
+
+    let outcome = if dry_run {
+        let db = Db::open_read_only(&config.database_path, config.db_pool_size)?;
+        import::run(&db, &package, &map, mode)?
+    } else {
+        let db = Db::open(config)?;
+        import::run(&db, &package, &map, mode)?
+    };
+
+    let report = serde_json::to_string_pretty(&outcome.report).map_err(|err| {
+        AppError::internal(format!("import report could not be serialised: {err}"))
+    })?;
+    println!("{report}");
+
+    match outcome.runtime_error {
+        Some(err) => Err(err),
+        None => Ok(()),
+    }
 }
 
 fn print_migration_status(path: &Path, status: &MigrationStatus) {
