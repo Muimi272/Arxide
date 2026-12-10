@@ -1,0 +1,138 @@
+{
+  "measured_at_utc": "2026-12-10T17:17:07.818Z",
+  "cases": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "viewport": {
+        "width": 360,
+        "height": 800
+      },
+      "public_routes": 7,
+      "search": "pass",
+      "pagination": "pass",
+      "keyboard": "pass",
+      "horizontal_overflow": false
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "public_routes": 7,
+      "search": "pass",
+      "pagination": "pass",
+      "keyboard": null,
+      "horizontal_overflow": false
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "public_routes": 7,
+      "search": "pass",
+      "pagination": "pass",
+      "keyboard": null,
+      "horizontal_overflow": false
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "public_routes": 7,
+      "search": "pass",
+      "pagination": "pass",
+      "keyboard": null,
+      "horizontal_overflow": false
+    },
+    {
+      "engine": "chromium",
+      "actual_tcp_proxy": "pass",
+      "client_identity_headers_replaced": "pass",
+      "imported_account_ownership": "pass",
+      "csrf": "pass",
+      "email": "pass",
+      "create_remove_delete_tags": "pass",
+      "logout_revokes_prior_cookie": "pass"
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "viewport": {
+        "width": 360,
+        "height": 800
+      },
+      "public_routes": 7,
+      "search": "pass",
+      "pagination": "pass",
+      "keyboard": "pass",
+      "horizontal_overflow": false
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "public_routes": 7,
+      "search": "pass",
+      "pagination": "pass",
+      "keyboard": null,
+      "horizontal_overflow": false
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "public_routes": 7,
+      "search": "pass",
+      "pagination": "pass",
+      "keyboard": null,
+      "horizontal_overflow": false
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "public_routes": 7,
+      "search": "pass",
+      "pagination": "pass",
+      "keyboard": null,
+      "horizontal_overflow": false
+    },
+    {
+      "engine": "webkit",
+      "actual_tcp_proxy": "pass",
+      "client_identity_headers_replaced": "pass",
+      "imported_account_ownership": "pass",
+      "csrf": "pass",
+      "email": "pass",
+      "create_remove_delete_tags": "pass",
+      "logout_revokes_prior_cookie": "pass"
+    },
+    {
+      "engine": "chromium",
+      "desktop_zoom": 200,
+      "viewport_width_before": 1280,
+      "viewport_width_after": 640,
+      "public_routes": 7,
+      "horizontal_overflow": false
+    }
+  ],
+  "passed": true
+}

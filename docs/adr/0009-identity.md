@@ -44,3 +44,10 @@ Arxide 需要保留旧用户的标签归属，生产账号通过稳定的外部�
 - Cookie 属性 `HttpOnly`、`SameSite=Lax`、`Path=/`、`Max-Age`，生产环境追加 `Secure`。
 - 阶段 1 的请求从 Cookie 解析会话。阶段 4 从 Cookie 确认会话后，根据关联用户的稳定身份和当前部署映射恢复角色。
 - 测试覆盖：匿名会话往返、篡改与畸形 Cookie、过期与已撤销会话、密钥轮换、Cookie 属性、用户会话的创建/更新/清理、畸形密钥环、生产缺密钥。
+
+## 阶段 4 验收结果
+
+候选提交 `52b5dc3c6f93c241f50deae241005cce152ddb60` 通过阶段 4 退出条件。Windows Rust 1.99.1 与 Ubuntu 24.04.5 Rust 1.100.1 均在干净源码中执行 `cargo fmt --all -- --check`、`cargo build --workspace --locked`、`cargo build --locked -p arxide`、`cargo clippy --workspace --locked --all-targets -- -D warnings` 及 `cargo test --workspace --locked`，分别通过 104 和 105 项测试。两端空库迁移至 schema v4，`db migrate --check` 通过，`index audit` 为 `clean`。Linux 用 `umask 077` 验证数据目录为 `0700`、数据库为 `0600`。
+
+- AC-006 与相应的 AC-003、AC-103、AC-104 检查通过。Playwright 1.65.2 在 Chromium 159 与 WebKit 27.2 分别验证 360×800、390×844、768×1024、1280×800。检查覆盖列表、重音检索、筛选、随机分页及浏览器返回、历史 arXiv ID、详情速读状态、资料、统计与关于。人工审阅四个目标视口的截图。360px 下验证筛选器键盘焦点和开合，以及筛选、分页和标签操作的触控。Chromium 另以浏览器原生 200% 缩放检查七条公共页面路径。各检查均未发现主内容水平溢出。[浏览器结果](../verification/phase4-browser.json)
+- AC-007 阶段 4 适用检查通过。使用两个合成旧账号，经独立 TCP 来源的代理验证客户端身份头清理、可信来源校验、稳定身份认领、邮箱与标签隔离、CSRF 拒绝和登出后旧 Cookie 失效。Chromium 经本地 HTTPS 测试代理另验证生产 Cookie 的 `Secure`、`HttpOnly`、`SameSite=Lax` 及登录轮换。阶段提交的 Gitleaks 扫描无命中，RustSec 审计退出 0，报告既有的可选 PDF 原型依赖 `ttf-parser` 停止维护。[依赖通告](https://rustsec.org/advisories/RUSTSEC-2026-0192)
