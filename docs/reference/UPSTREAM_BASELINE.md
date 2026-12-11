@@ -107,7 +107,7 @@ Each page contains 25 papers (`RET_NUM`). Upstream changes tags with GET request
 | `data/papers.db` | `papers` | Unversioned arXiv ID | `zlib.compress(pickle.dumps(entry))` |
 | `data/papers.db` | `metas` | Unversioned arXiv ID | `pickle.dumps({'_time': int})` |
 | `data/dict.db` | `tags` | Username | `zlib.compress(pickle.dumps({tag: set(pid, ...)}))` |
-| `data/dict.db` | `last_active` | Username | `pickle.dumps(int(unix 秒))` |
+| `data/dict.db` | `last_active` | Username | `pickle.dumps(int(unix_seconds))` |
 | `data/dict.db` | `email` | Username | `pickle.dumps(str)` |
 | `data/features.p` | — | — | `pickle.dump({'pids', 'x', 'vocab', 'idf'})` |
 

@@ -42,7 +42,7 @@ Phase 1 delivered and verified the following.
 
 - The `IdentityAdapter` abstraction and its sole implementation, `AnonymousAdapter`. Identity headers have no effect in phase 1, so requests carrying them still resolve to anonymous users.
 - Revocable sessions in `sessions`, including creation, lookup, revocation, `last_seen_at`, and expiry cleanup. The signed cookie has the format `<session_id>.<key_id>.<signature>`, and HMAC-SHA256 signatures are compared in constant time.
-- The `SESSION_SECRET` key ring `kid=<base64url 密钥>[,<kid>=<base64url 密钥>…]` uses base64url-encoded keys. The first entry signs new cookies and all entries verify them. Keys must be at least 32 bytes. Invalid formats and duplicate IDs cause startup to fail. Production startup also fails when the key is missing. Development generates an in-process temporary key and logs a warning.
+- The `SESSION_SECRET` key ring `kid=<base64url key>[,<kid>=<base64url key>…]` uses base64url-encoded keys. The first entry signs new cookies and all entries verify them. Keys must be at least 32 bytes. Invalid formats and duplicate IDs cause startup to fail. Production startup also fails when the key is missing. Development generates an in-process temporary key and logs a warning.
 - Cookies use `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Max-Age`, with `Secure` added in production.
 - Phase 1 resolves sessions from cookies. Phase 4 verifies the session from the cookie and then restores roles based on the associated user's stable identity and current deployment mapping.
 - Tests cover anonymous session round trips, tampered and malformed cookies, expired and revoked sessions, key rotation, cookie attributes, user session creation, updates, and cleanup, malformed key rings, and missing production keys.
