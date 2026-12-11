@@ -1,0 +1,214 @@
+{
+  "candidate": "031f2f0d52638cdaaab1aa7f72513bd808bc9750",
+  "previous": "b55c367a02d46a924f58fadc26be1b9b6b61d056",
+  "frozen_at_utc": "2026-12-11T14:00:32.8815338+08:00",
+  "schema": 7,
+  "git_archive_sha256": "639c5666b02430737b600681501d435eca4732ebcbad932b915ae5ef50aedc8c",
+  "windows": {
+    "platform": "windows",
+    "candidate": "031f2f0d52638cdaaab1aa7f72513bd808bc9750",
+    "stage": 7,
+    "tests_passed": 143.0,
+    "pass": true
+  },
+  "linux": {
+    "platform": "linux",
+    "candidate": "031f2f0d52638cdaaab1aa7f72513bd808bc9750",
+    "stage": 7,
+    "tests_passed": 145,
+    "pass": true,
+    "directory_mode": "0700",
+    "db_mode": "0600"
+  },
+  "binaries_sha256": {
+    "windows": "5950b21396e91d8799f005c16b4631389ab842c22de2cef2b4bd726b6d2e30a8",
+    "linux": "5d12ec7ec7fbaa0b5404ee9b1ecc85e0217a09a22f72a086f482f40db455d327"
+  },
+  "upgrade_and_mail": {
+    "migration_from_v6_passed": true,
+    "search_features_rebuilt": 72,
+    "default_window_complete_utc_days": 3,
+    "dry_run_previews": 2,
+    "papers_per_preview": [
+      20,
+      20
+    ],
+    "all_previews_within_window": true,
+    "labelled_papers_excluded": true,
+    "invalid_email_skipped": 1,
+    "insufficient_tags_skipped": 1,
+    "dry_run_enqueued_zero": true,
+    "first_enqueue": 2,
+    "repeat_enqueue": 0,
+    "targeted_retry_and_sent_protection": true,
+    "legacy_transfer_rejection_protected": true,
+    "redacted_diagnostics": true
+  },
+  "unconfigured": {
+    "optional_config": {
+      "mail": "smtp_unconfigured",
+      "thumbnails": "renderer_unconfigured"
+    },
+    "readiness": "ready",
+    "core_routes": {
+      "/": 200,
+      "/stats": 200,
+      "/profile": 200,
+      "/inspect?pid=2611.00001": 200
+    },
+    "credentials_absent_from_logs": true
+  },
+  "thumbnails": {
+    "paper": "1706.03762",
+    "version": 1,
+    "first_page_png_size": [
+      248,
+      320
+    ],
+    "png_bytes": 30162,
+    "production_worker": true,
+    "read_only_image_serving": true,
+    "corrupt_png_returns_404_with_text_intact": true,
+    "cache_clean_and_requeue": true
+  },
+  "renderer_environment": {
+    "child_credentials_cleared": true,
+    "child_path_cleared": true,
+    "public_pdf_bytes_received": 2128686,
+    "fixed_arguments": [
+      "-f",
+      "1",
+      "-l",
+      "1",
+      "-singlefile",
+      "-scale-to",
+      "320",
+      "-png",
+      "-"
+    ]
+  },
+  "browser": {
+    "candidate": "031f2f0d52638cdaaab1aa7f72513bd808bc9750",
+    "measured_at_utc": "2026-12-11T06:02:19.8Z",
+    "browsers": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "viewports": [
+          {
+            "width": 360,
+            "height": 800
+          },
+          {
+            "width": 390,
+            "height": 844
+          },
+          {
+            "width": 768,
+            "height": 1024
+          },
+          {
+            "width": 1280,
+            "height": 800
+          },
+          {
+            "width": 640,
+            "height": 400,
+            "purpose": "200_percent_effective_width"
+          }
+        ],
+        "responsive_pages": [
+          "catalog",
+          "stats",
+          "profile",
+          "paper_detail"
+        ],
+        "visible_cached_thumbnail": true,
+        "csrf_rejection": true,
+        "email_field_accessible": true,
+        "keyboard_focus_visible": true,
+        "diagnostics_admin_only_and_redacted": true,
+        "no_horizontal_overflow": true,
+        "no_external_requests": true,
+        "page_errors": 0
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "viewports": [
+          {
+            "width": 360,
+            "height": 800
+          },
+          {
+            "width": 390,
+            "height": 844
+          },
+          {
+            "width": 768,
+            "height": 1024
+          },
+          {
+            "width": 1280,
+            "height": 800
+          },
+          {
+            "width": 640,
+            "height": 400,
+            "purpose": "200_percent_effective_width"
+          }
+        ],
+        "responsive_pages": [
+          "catalog",
+          "stats",
+          "profile",
+          "paper_detail"
+        ],
+        "visible_cached_thumbnail": true,
+        "csrf_rejection": true,
+        "email_field_accessible": true,
+        "keyboard_focus_visible": true,
+        "diagnostics_admin_only_and_redacted": true,
+        "no_horizontal_overflow": true,
+        "no_external_requests": true,
+        "page_errors": 0
+      }
+    ],
+    "screenshots_sha256": {
+      "chromium-detail-360.png": "ba44d80f067ef17bebda66cb12d4cd8d052633a060babae568950438f42180aa",
+      "chromium-detail-390.png": "b46018377c31c86d1824eb65606f86d8b4eec9673670aaac2e781cc7a5bba56f",
+      "chromium-detail-768.png": "d55233be02fdd9e3a794dc36920d26479fcd04ed3ed64aec7666b34cc75f8ea8",
+      "chromium-detail-1280.png": "de9237e07198230fd9337fc0d2c15075a7734ab5395fdfb59182e81c65455257",
+      "webkit-detail-360.png": "c13cdb7a090d913f7ecfa009742472f69429e074fcd45ec2ef3442c6ae0d89c7",
+      "webkit-detail-390.png": "93b0fbe4a870cc487f3a4e5133a44930685eac6dc3749218647f5e5abf453a9b",
+      "webkit-detail-768.png": "fb913c9abb20d15b4010a229f57bc4184972569f99c495c485d6a2cd765ccea3",
+      "webkit-detail-1280.png": "2aa7541755b76be4566a035e07961c32b6d0d7ebc4430c2447a938cfa39a80c2",
+      "chromium-detail-200-percent.png": "f858117c618100952eedfff0560002e324e5d5e3f4f17c6e1373699808521022"
+    },
+    "native_desktop_zoom": {
+      "engine": "chromium",
+      "zoom_percent": 200,
+      "initial_width": 1280,
+      "zoomed_width": 640,
+      "routes": [
+        "/inspect?pid=2611.00001",
+        "/profile",
+        "/stats"
+      ],
+      "no_horizontal_overflow": true
+    },
+    "application_log_credentials_absent": true,
+    "anonymous_and_non_admin_diagnostics_same_not_found": true,
+    "external_requests": 0
+  },
+  "security": {
+    "gitleaks_version": "8.30.1",
+    "changed_commits_findings": 0,
+    "rustsec_advisory_commit": "b6bd079d7ce4e1ea314929f0f34728f9a4bef488",
+    "vulnerabilities": 0,
+    "informational": [
+      "RUSTSEC-2026-0192"
+    ]
+  },
+  "pass": true
+}
