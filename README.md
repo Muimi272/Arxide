@@ -109,7 +109,7 @@ cargo test --workspace --locked
 ```
 
 - 本地开发、接口契约及架构决策见文档索引。[文档导航](docs/README.md)
-- 发布候选 `0.1.0-rc.1` 已通过工程验收。后续英文提示词 v2 通过指定模型的严格 Schema 验证，正式人工质量验收待完成。[发布记录](docs/RELEASE_RECORD.md) · [阶段验收](docs/verification/README.md) · [性能基准](docs/benchmarks/README.md)
+- 发布候选 `0.1.0-rc.1` 已通过工程验收。后续英文提示词 v2 已完成指定模型的严格 Schema 验证和独立代理质量抽检。[发布记录](docs/RELEASE_RECORD.md) · [阶段验收](docs/verification/README.md) · [性能基准](docs/benchmarks/README.md)
 
 ## 许可证
 

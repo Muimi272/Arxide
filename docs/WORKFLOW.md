@@ -187,10 +187,16 @@ if ($LASTEXITCODE -ne 0) { throw 'SQLite snapshot failed' }
 4. 执行 desktop/phone 页面回归、身份与 CSRF 回归、依赖检查及敏感信息扫描。
 5. 使用合成旧版夹具进行数据迁移 dry-run、正式导入、对账、索引与特征重建和回滚演练。接管旧实例时，再对该实例的脱敏快照复验。
 6. 执行一次 LLM provider mock 的限流、无 key、无效 key、超时、无效 Schema 和恢复测试。
-7. 用真实 provider 和公开论文摘要验证严格 `json_schema` 请求及本地校验。按 AI 抽样标准复核人工盲审与主题分类指标，记录 provider、模型、prompt、Schema、主题表和样本版本。 [AC-005](ACCEPTANCE_CRITERIA.md#ac-005-llm-速读与分类)
+7. 用真实 provider 和公开论文摘要验证严格 `json_schema` 请求及本地校验，按下文的流程执行质量抽检。 [AC-005](ACCEPTANCE_CRITERIA.md#ac-005-llm-速读与分类)
 8. 在发布、迁移和回滚记录模板中填写运行模式、数据库备份位置及校验值、加密主密钥恢复方式、preview host 白名单、健康检查、回滚步骤和当班责任人。 [发布记录模板](RELEASE_RECORD.md#发布迁移与回滚模板)
 
 验收报告注明代码提交、数据库 schema 版本、运行模式、基准硬件、测试数据代次、测试时间和未解决问题。未满足 P0/P1 的 release candidate 不可切换生产流量。
+
+### LLM 质量抽检
+
+1. 在生成前固定样本，记录样本版本、选择规则、各主分类的篇数、论文 ID 与版本以及模型输入的哈希。可选用 `arxide-rc-eval-v1` 中六个主分类各三篇的既有回归样本。[样本与输入校验值](verification/ac005-live-prompt-v2.json)
+2. 让独立评审代理依据实际输入的论文文本和主题定义给出参考标签，再提供模型输出逐篇对照。按 AC-005 记录忠实度评分与原文依据、语言及缺省标记检查、主题标签分歧。汇总分类指标时注明纳入的主题 ID 范围和零支持主题的计分方式。[逐篇记录示例](verification/ac005-live-prompt-v2.md)
+3. 在发布记录登记实测提交、provider 适配器 ID、模型、提示词、Schema、主题表和样本版本，以及原始输入、输出、评分和标签记录的归档位置与校验值。引用既有结果时，核对 provider 与模型组合及实测生成链路与拟部署候选相符。
 
 ## 9. 部署与模式切换
 

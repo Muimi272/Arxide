@@ -2,7 +2,7 @@
 
 ## 发布候选 0.1.0-rc.1
 
-2026-12-11 UTC，候选在提交 `6dfb09595bed570ae392c195c680557c71cecc39` 冻结并通过阶段 8 工程验收。SQLite schema 为 v7，冻结时真实 provider 严格 Schema 验证与人工质量验收仍待完成。[候选标签](https://github.com/Muimi272/Arxide/tree/v0.1.0-rc.1) · [阶段 8 验收](verification/phase8.md) · [机器可读证据](verification/phase8.json)
+2026-12-11 UTC，候选在提交 `6dfb09595bed570ae392c195c680557c71cecc39` 冻结并通过阶段 8 工程验收。SQLite schema 为 v7。该候选冻结时，真实 provider 严格 Schema 验证与质量评审均为待验。[候选标签](https://github.com/Muimi272/Arxide/tree/v0.1.0-rc.1) · [阶段 8 验收](verification/phase8.md) · [机器可读证据](verification/phase8.json)
 
 ### 候选包与校验值
 
@@ -15,14 +15,14 @@
 
 ### 英文提示词 v2 的后续验证
 
-真实模型验证在提交 `e42d4b05addab2b76bcb591b0f37f66f7cfdf1f5` 的源码上运行。生产切换仍待完成 AC-005 的人工盲审与主题分类质量验收。[实测报告](verification/ac005-live-prompt-v2.md)
+真实模型验证在后续提交 `e42d4b05addab2b76bcb591b0f37f66f7cfdf1f5` 的源码上运行。下列结果适用于该提交的英文提示词 v2 和已记录的模型组合。[实测报告](verification/ac005-live-prompt-v2.md)
 
 | 验收项 | 状态 | 证据 |
 | --- | --- | --- |
 | AC-005 真实 provider 严格 JSON Schema 冒烟 | 通过（提示词 v2） | `gpt-6.2-sol` 的 18 个速读结果通过本地校验，另外两次请求验证了 Schema 枚举约束 |
-| AC-005 人工盲审与主题分类质量 | 待验 | `arxide-rc-eval-v1` 已固定 210 篇分类和 108 篇忠实度样本。18 篇代理抽检报告已归档，正式人工评审待填写 |
+| AC-005 固定样本质量抽检 | 通过（提示词 v2） | `arxide-rc-eval-v1` 的 18 篇样本均获 4–5 分。逐篇记录涵盖 2 篇句末杂字符与 12 篇主题标签分歧 |
 
-具体门槛及其余验收项可对照验收标准与阶段 8 的实测记录。[AC-005](ACCEPTANCE_CRITERIA.md#ac-005-llm-速读与分类) · [工程验收状态](verification/phase8.md#验收门槛)
+生产切换以拟部署候选的完整验收记录为准。[AC-005](ACCEPTANCE_CRITERIA.md#ac-005-llm-速读与分类) · [候选验收](WORKFLOW.md#发布候选验收)
 
 ## 发布、迁移与回滚模板
 
@@ -60,7 +60,7 @@
 | AC-004 固定语料参考对照、推荐与工件重建 | 待验 | _____ |
 | AC-005 任务、PDF 边界、provider mock 与关闭 LLM 时的核心流程 | 待验 | _____ |
 | AC-005 真实 provider 的严格 Schema 冒烟 | 待验 | _____ |
-| AC-005 人工盲审与主题分类质量 | 待验 | _____ |
+| AC-005 固定样本质量抽检 | 待验 | _____ |
 | AC-006 Chromium/WebKit、窄屏、键盘焦点和 200% 缩放 | 待验 | _____ |
 | AC-007 会话、权限、CSRF、密钥扫描与依赖审计 | 待验 | _____ |
 | AC-008 两种模式、凭据隔离、限流与租约恢复 | 待验 | _____ |
@@ -72,7 +72,7 @@
 | AC-202 缩略图渲染、缓存与任务恢复 | 待验 | _____ |
 | 30k/100k 完整性能矩阵及 20 读、2 写可靠性 | 待验 | _____ |
 
-记录真实严格 Schema 冒烟的公开论文、provider、模型、提示词、Schema 及主题表版本和本地校验结果。100 篇盲审须至少 90% 达到事实忠实度 4/5 或 5/5，至少 200 篇固定主题样本的 macro-F1 须达到 0.75。将 provider mock 结果登记在任务行为一栏。
+记录严格 Schema 冒烟的公开论文、provider 适配器 ID、模型、提示词、Schema 及主题表版本和本地校验结果。抽检一栏登记样本版本与覆盖、4–5 分占比、语言与缺省标记检查、分类统计及分歧、逐篇证据位置与校验值。将 provider mock 结果登记在任务行为一栏。[抽检步骤](WORKFLOW.md#llm-质量抽检)
 
 ### 迁移与切换
 

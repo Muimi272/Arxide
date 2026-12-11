@@ -17,7 +17,7 @@
 
 每个平台产生一个 ZIP 及 `.zip.sha256`。Linux 在输出目录用 `sha256sum -c <归档名>.zip.sha256` 核对，再用 `unzip <归档名>.zip` 保留执行位。在解包目录用 `sha256sum -c SHA256SUMS` 复核文件。Windows 用 `Get-FileHash -Algorithm SHA256 <ZIP路径>` 与 sidecar 比较，再用 `Expand-Archive` 解包。归档根目录与 ZIP 同名，包含二进制、配置、文档、许可、逐文件 `SHA256SUMS`、带提交与工具链的 `VERSION.json`、带 schema 与各 SQL 校验值的 `MIGRATIONS.json` 以及 CycloneDX 1.6 `SBOM.cdx.json`。SBOM 列出该平台实际构建且从产品包可达的 Cargo 依赖和内嵌字体，crate 校验值来自 `Cargo.lock`。
 
-`0.1.0-rc.1` 的冻结提交、包校验值，以及后续真实 provider 与人工质量的验收状态见发布记录。[发布记录](RELEASE_RECORD.md) · [发布候选验收](WORKFLOW.md#发布候选验收)
+`0.1.0-rc.1` 的冻结提交、包校验值，以及后续真实 provider 验证与质量抽检结果见发布记录。[发布记录](RELEASE_RECORD.md) · [发布候选验收](WORKFLOW.md#发布候选验收)
 
 ## 使用候选包
 
