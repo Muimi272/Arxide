@@ -6,9 +6,11 @@ use std::time::Duration;
 
 use lettre::message::{Mailbox, Message, header::ContentType};
 use lettre::transport::smtp::{
+    Error,
     authentication::{Credentials, DEFAULT_MECHANISMS},
     client::{AsyncSmtpConnection, TlsParameters},
     extension::ClientId,
+    response::Response,
 };
 use tokio::time::timeout;
 
@@ -22,7 +24,7 @@ const TRANSFER_LIMIT: Duration = Duration::from_secs(20);
 pub(super) const DELIVERY_LIMIT_SECONDS: i64 =
     (CONNECT_LIMIT.as_secs() + TRANSFER_LIMIT.as_secs()) as i64;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Delivery {
     Sent,
     Failed(&'static str),
@@ -153,14 +155,41 @@ impl Sender for Smtp {
                 Ok(Err(code)) => return Delivery::Failed(code),
                 Err(_) => return Delivery::Failed("smtp_connection_timeout"),
             };
-            match timeout(TRANSFER_LIMIT, connection.send(envelope, &bytes)).await {
-                Ok(Ok(_)) => Delivery::Sent,
-                Ok(Err(error)) if error.is_transient() || error.is_permanent() => {
-                    Delivery::Failed("smtp_rejected")
-                }
-                Ok(Err(_)) => Delivery::Unknown("smtp_transfer_unknown"),
-                Err(_) => Delivery::Unknown("smtp_transfer_timeout"),
-            }
+            transfer(connection.send(envelope, &bytes)).await
         })
+    }
+}
+
+async fn transfer(send: impl Future<Output = Result<Response, Error>>) -> Delivery {
+    match timeout(TRANSFER_LIMIT, send).await {
+        Ok(Ok(response)) if response.has_code(250) => Delivery::Sent,
+        // `send` does not identify the stage that produced an SMTP rejection.
+        Ok(_) => Delivery::Unknown("smtp_transfer_unknown"),
+        Err(_) => Delivery::Unknown("smtp_transfer_timeout"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::future::{pending, ready};
+
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn only_the_final_250_response_confirms_delivery() {
+        assert_eq!(
+            transfer(ready("250 accepted\r\n".parse())).await,
+            Delivery::Sent
+        );
+        for response in ["251 forwarded\r\n", "invalid SMTP response"] {
+            assert_eq!(
+                transfer(ready(response.parse())).await,
+                Delivery::Unknown("smtp_transfer_unknown")
+            );
+        }
+        assert_eq!(
+            transfer(pending()).await,
+            Delivery::Unknown("smtp_transfer_timeout")
+        );
     }
 }

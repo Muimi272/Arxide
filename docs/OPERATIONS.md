@@ -15,9 +15,11 @@
 
 邮件设置缺少任一必要字段时，core 仍启动，诊断及队列命令报告 `smtp_unconfigured`。`arxide mail digest --dry-run` 可在未配置 SMTP 时读取本机推荐工件并渲染 Askama HTML。它不入队、不建立网络连接，不在报告中写入收件人地址。渲染需要已构建且与语料代次一致的 `data/features/` 工件。无效或缺失工件可运行 `arxide features build` 重建。
 
-SMTP 运维凭据由部署环境注入，`.env` 文件只存于受控主机。web worker 仅在 `MAIL_ENABLED=true` 且设置完整时领取任务。发生发送结果不明时需通过 SMTP 提供方的投递审计确定是否收到邮件，程序不会自动重试。`arxide mail digest --retry <job_id>` 只接受确定失败的任务。成功或 unknown 状态需人工查清后再按业务流程安排后续窗口。
+SMTP 运维凭据由部署环境注入，`.env` 文件只存于受控主机。Web worker 仅在 `MAIL_ENABLED=true` 且设置完整时领取任务。`arxide mail digest --retry <job_id>` 只接受构造邮件、连接、STARTTLS 或认证阶段的确定失败。收到最终 SMTP `250` 才记为 `sent`。`lettre::send` 无法区分拒绝发生在正文传输之前还是之后，因此传输拒绝、断线、非预期响应和超时均记为 `unknown`。遇到 `unknown` 时查阅 SMTP 提供方的投递审计，确认投递状态后再安排后续窗口。
 
-缩略图生成依赖本机 `pdftoppm`，但应用不会从 `PATH` 猜测程序，也不会把部署凭据转交给 renderer。绝对路径只配置到受管理员控制的 `.exe` 或可执行二进制。版本化 PNG 位于 `DATA_DIR/thumbs/<arxiv-id-sha256>/<version>.png`。论文页只显示已经验证且对应数据库当前版本的缓存。显式生成入口是登录用户在论文详情发起的 CSRF 保护操作。任务以一页、最长边 320 px、图像 1 MiB、原始 PDF 25 MiB、40 页和 10 秒 renderer 时间为边界。
+缩略图生成依赖通过绝对路径配置的本机 `pdftoppm`。Windows 使用受管理员控制的 `.exe`，Unix 文件需要设置执行位。下载边界为 25 MiB，进入 renderer 前与 AI 正文抽取共享解析并发槽，解析等待最多 5 秒。非法、零页或超 40 页的文档以固定错误码结束任务。子进程使用清理后的环境渲染第一页，上限为最长边 320 px、图像 1 MiB 和渲染 10 秒。
+
+版本化 PNG 位于 `DATA_DIR/thumbs/<arxiv-id-sha256>/<version>.png`。启用 `THUMBS_ENABLED` 后，后端和预览模式共享公开论文的缩略图任务及缓存。生成请求由已登录用户在论文详情发起并进行 CSRF 验证。任何访问者可读取已验证的当前版本缩略图，缺失或无效的缓存返回固定 404。
 
 ```text
 arxide thumbs build --paper 2401.00001
@@ -69,7 +71,8 @@ arxide mail digest --retry 42
 | 邮件报告 `smtp_unconfigured` | 核对 host、端口、认证账号、密码和 sender 地址。不能提供 STARTTLS 的服务器不可使用 |
 | 投递 `unknown` | 不重复排队，先在 SMTP 服务查收件人与时间，再决定是否发起新业务窗口 |
 | 预览提示 `features_pending` 或 `invalid_artifact` | 用当前论文库执行 `arxide features build`，确认 `DATA_DIR/features` 由服务账号读写 |
-| 缩略图 `renderer_unconfigured` | 确认开关开启并设置绝对 `THUMBS_PDFTOPPM` 路径。非标准输入 PDF 或 renderer 失败时详情可重试 |
+| 缩略图 `renderer_unconfigured` | 确认开关开启并设置可执行的绝对 `THUMBS_PDFTOPPM` 路径 |
+| 缩略图 `pdf_page_limit` / `pdf_invalid_document` / `pdf_validation_timeout` | 查看论文版本的原始 PDF 是否可解析且有 1 至 40 页。若解析超时，可从详情显式重试 |
 | 缩略图持续失败或图片 404 | 检查 `GET /health/diagnostics` 的固定状态与数据目录空间，再用 `arxide thumbs rebuild --paper <ID>` 重建 |
 | AI 队列增长、provider 错误或无效 key | 检查管理员诊断的固定模式计数、尝试错误类别与实例 heartbeat。在管理员设置页验证配置版本。用量计数按 UTC 日期滚动 |
 | SQLite busy/locked 增长 | 检查并发运维写入和队列积压。保留 WAL、busy timeout 和实例锁，避免在运行中直接操作数据库 |

@@ -1,7 +1,10 @@
 //! Read published thumbnails and accept an explicit signed-in build request.
 
 use axum::Form;
-use axum::extract::{Path, State, rejection::FormRejection};
+use axum::extract::{
+    Path, State,
+    rejection::{FormRejection, PathRejection},
+};
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use serde::Deserialize;
@@ -20,8 +23,9 @@ pub(super) fn image_url(id: i64, version: i64) -> String {
 
 pub(super) async fn image(
     State(state): State<AppState>,
-    Path((id, image)): Path<(i64, String)>,
+    path: std::result::Result<Path<(i64, String)>, PathRejection>,
 ) -> WebResult<Response> {
+    let Path((id, image)) = path.map_err(|_| missing())?;
     let version = image
         .strip_suffix(".png")
         .and_then(|version| version.parse::<i64>().ok())

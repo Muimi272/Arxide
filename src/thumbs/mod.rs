@@ -327,10 +327,14 @@ async fn execute(
     cache: Arc<Cache>,
     db: Arc<Db>,
     gate: &BlockingGate,
+    pdf: &ArxivPdf,
     renderer: &dyn Renderer,
 ) -> Result<()> {
     let image = match bytes {
-        Some(bytes) => renderer.render(&bytes).await,
+        Some(bytes) => match pdf.validate_pages(bytes).await {
+            Ok(bytes) => renderer.render(&bytes).await,
+            Err(code) => Err(code),
+        },
         None => Err("pdf_unavailable"),
     };
     let result = gate
@@ -380,7 +384,7 @@ pub(crate) async fn run(
             Ok(Some(job)) => {
                 let deadline = Instant::now() + Duration::from_secs(25);
                 let bytes = pdf.load(&job.paper.arxiv_id, job.paper.version, deadline).await;
-                if let Err(error) = execute(job, bytes, cache.clone(), db.clone(), &gate, &renderer).await {
+                if let Err(error) = execute(job, bytes, cache.clone(), db.clone(), &gate, &pdf, &renderer).await {
                     tracing::warn!(code = error.code(), "thumbnail worker failed");
                 }
             }

@@ -1,4 +1,4 @@
-//! Bounded arXiv PDF retrieval and blocking text extraction.
+//! Bounded arXiv PDF retrieval, page validation, and text extraction.
 
 use std::cell::Cell;
 use std::fmt::{self, Write};
@@ -17,7 +17,7 @@ use super::provider::NetworkFuture;
 
 const DOWNLOAD_LIMIT: Duration = Duration::from_secs(60);
 const DOWNLOAD_INTERVAL: Duration = Duration::from_secs(3);
-const EXTRACTION_LIMIT: Duration = Duration::from_secs(5);
+const PROCESSING_LIMIT: Duration = Duration::from_secs(5);
 const MAX_BYTES: usize = 25 * 1024 * 1024;
 const MAX_TEXT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_PAGES: usize = 40;
@@ -33,14 +33,14 @@ pub(crate) trait PaperText: Send + Sync {
 
 pub(crate) struct ArxivPdf {
     next_download: Mutex<Instant>,
-    extraction: Arc<Semaphore>,
+    processing: Arc<Semaphore>,
 }
 
 impl Default for ArxivPdf {
     fn default() -> Self {
         Self {
             next_download: Mutex::new(Instant::now()),
-            extraction: Arc::new(Semaphore::new(2)),
+            processing: Arc::new(Semaphore::new(2)),
         }
     }
 }
@@ -54,17 +54,7 @@ impl PaperText for ArxivPdf {
     ) -> NetworkFuture<'a, Option<String>> {
         Box::pin(async move {
             let bytes = self.load(&paper.arxiv_id, version, deadline).await?;
-            let deadline = deadline.min(Instant::now() + EXTRACTION_LIMIT);
-            let permit = timeout_at(deadline, self.extraction.clone().acquire_owned())
-                .await
-                .ok()?
-                .ok()?;
-            let extraction = tokio::task::spawn_blocking(move || {
-                let _permit = permit;
-                guarded_extract(&bytes)
-            });
-            // A timed-out extraction keeps its semaphore slot until it exits.
-            timeout_at(deadline, extraction).await.ok()?.ok()?.ok()
+            self.process(deadline, move || extract(&bytes)).await.ok()
         })
     }
 }
@@ -79,6 +69,46 @@ impl ArxivPdf {
         let url = paper_url(arxiv_id, version)?;
         let deadline = deadline.min(Instant::now() + DOWNLOAD_LIMIT);
         timeout_at(deadline, self.download(url)).await.ok()?
+    }
+
+    pub(crate) async fn validate_pages(&self, bytes: Vec<u8>) -> Result<Vec<u8>, &'static str> {
+        self.process(Instant::now() + PROCESSING_LIMIT, move || {
+            load_document(&bytes)?;
+            Ok(bytes)
+        })
+        .await
+        .map_err(|error| match error {
+            PdfError::PageLimit => "pdf_page_limit",
+            PdfError::Timeout => "pdf_validation_timeout",
+            _ => "pdf_invalid_document",
+        })
+    }
+
+    async fn process<T: Send + 'static>(
+        &self,
+        deadline: Instant,
+        operation: impl FnOnce() -> Result<T, PdfError> + Send + 'static,
+    ) -> Result<T, PdfError> {
+        let deadline = deadline.min(Instant::now() + PROCESSING_LIMIT);
+        let permit = timeout_at(deadline, self.processing.clone().acquire_owned())
+            .await
+            .map_err(|_| PdfError::Timeout)?
+            .map_err(|_| PdfError::InvalidDocument)?;
+        if Instant::now() >= deadline {
+            return Err(PdfError::Timeout);
+        }
+        let mut processing = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            guarded(operation)
+        });
+        match timeout_at(deadline, &mut processing).await {
+            Ok(result) => result.map_err(|_| PdfError::InvalidDocument)?,
+            Err(_) => {
+                // Running work retains its slot until it exits.
+                processing.abort();
+                Err(PdfError::Timeout)
+            }
+        }
     }
 
     async fn download(&self, mut url: Url) -> Option<Vec<u8>> {
@@ -146,23 +176,18 @@ fn redirect(current: &Url, location: &str) -> Option<Url> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum ExtractionError {
+enum PdfError {
     InvalidDocument,
     PageLimit,
     NoText,
     Panic,
+    Timeout,
 }
 
 thread_local! { static EXTRACTING: Cell<bool> = const { Cell::new(false) }; }
 static PANIC_HOOK: Once = Once::new();
 
-fn guarded_extract(bytes: &[u8]) -> Result<String, ExtractionError> {
-    guarded(|| extract(bytes))
-}
-
-fn guarded<T>(
-    operation: impl FnOnce() -> Result<T, ExtractionError>,
-) -> Result<T, ExtractionError> {
+fn guarded<T>(operation: impl FnOnce() -> Result<T, PdfError>) -> Result<T, PdfError> {
     PANIC_HOOK.call_once(|| {
         let previous = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
@@ -177,26 +202,29 @@ fn guarded<T>(
         flag.set(previous);
         result
     });
-    result.unwrap_or(Err(ExtractionError::Panic))
+    result.unwrap_or(Err(PdfError::Panic))
 }
 
-fn extract(bytes: &[u8]) -> Result<String, ExtractionError> {
-    let document =
-        pdf_extract::Document::load_mem(bytes).map_err(|_| ExtractionError::InvalidDocument)?;
-    let page_count = document.get_pages().len();
-    if page_count == 0 || page_count > MAX_PAGES {
-        return Err(ExtractionError::PageLimit);
+fn load_document(bytes: &[u8]) -> Result<pdf_extract::Document, PdfError> {
+    let document = pdf_extract::Document::load_mem(bytes).map_err(|_| PdfError::InvalidDocument)?;
+    match document.page_iter().take(MAX_PAGES + 1).count() {
+        0 => Err(PdfError::InvalidDocument),
+        1..=MAX_PAGES => Ok(document),
+        _ => Err(PdfError::PageLimit),
     }
+}
+
+fn extract(bytes: &[u8]) -> Result<String, PdfError> {
+    let document = load_document(bytes)?;
     let mut text = BoundedText(String::new());
     {
         let mut output = pdf_extract::PlainTextOutput::new(&mut text);
-        pdf_extract::output_doc(&document, &mut output)
-            .map_err(|_| ExtractionError::InvalidDocument)?;
+        pdf_extract::output_doc(&document, &mut output).map_err(|_| PdfError::InvalidDocument)?;
     }
     if text.0.chars().any(char::is_alphabetic) {
         Ok(text.0)
     } else {
-        Err(ExtractionError::NoText)
+        Err(PdfError::NoText)
     }
 }
 
@@ -221,12 +249,15 @@ impl Write for BoundedText {
 }
 
 #[cfg(test)]
+pub(crate) use self::tests::test_pdf;
+
+#[cfg(test)]
 mod tests {
     use pdf_extract::{Document, Object, Stream, dictionary};
 
     use super::*;
 
-    fn test_pdf(pages: usize) -> Vec<u8> {
+    pub(crate) fn test_pdf(pages: usize) -> Vec<u8> {
         let mut document = Document::with_version("1.4");
         let root_pages = document.new_object_id();
         let font = document.add_object(dictionary! {
@@ -259,21 +290,21 @@ mod tests {
     #[test]
     fn extracts_public_pdf_text_and_handles_limits_and_panics() {
         assert!(
-            guarded_extract(&test_pdf(1))
+            guarded(|| extract(&test_pdf(1)))
                 .unwrap()
                 .contains("Public PDF text")
         );
         assert_eq!(
-            guarded_extract(&test_pdf(MAX_PAGES + 1)),
-            Err(ExtractionError::PageLimit)
+            guarded(|| extract(&test_pdf(MAX_PAGES + 1))),
+            Err(PdfError::PageLimit)
         );
         assert_eq!(
-            guarded_extract(b"not a PDF"),
-            Err(ExtractionError::InvalidDocument)
+            guarded(|| extract(b"not a PDF")),
+            Err(PdfError::InvalidDocument)
         );
         assert_eq!(
             guarded(|| -> Result<(), _> { panic!("synthetic PDF parser panic") }),
-            Err(ExtractionError::Panic)
+            Err(PdfError::Panic)
         );
         let url = paper_url("2401.00001", 2).unwrap();
         assert_eq!(url.as_str(), "https://arxiv.org/pdf/2401.00001v2");

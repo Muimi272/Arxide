@@ -5,6 +5,7 @@ use reqwest::Client;
 use sha2::{Digest, Sha256};
 use tokio::net::TcpListener;
 
+use crate::ai::pdf::test_pdf;
 use crate::config::{ConfigOverrides, MapEnv};
 use crate::domain::PaperInput;
 use crate::domain::identity::AnonymousAdapter;
@@ -50,18 +51,22 @@ fn publishing_a_replacement_preserves_one_complete_png_at_the_target() {
 
 struct FakeRenderer {
     calls: AtomicUsize,
+    reply: std::result::Result<Vec<u8>, &'static str>,
+}
+
+impl FakeRenderer {
+    fn new(reply: std::result::Result<Vec<u8>, &'static str>) -> Self {
+        Self {
+            calls: AtomicUsize::new(0),
+            reply,
+        }
+    }
 }
 
 impl Renderer for FakeRenderer {
-    fn render<'a>(&'a self, pdf: &'a [u8]) -> RenderFuture<'a> {
+    fn render<'a>(&'a self, _pdf: &'a [u8]) -> RenderFuture<'a> {
         self.calls.fetch_add(1, Ordering::Relaxed);
-        Box::pin(async move {
-            match pdf {
-                b"valid-test-pdf" => Ok(png_fixture()),
-                b"bad-image" => Ok(b"not an image".to_vec()),
-                _ => Err("renderer_failed"),
-            }
-        })
+        Box::pin(std::future::ready(self.reply.clone()))
     }
 }
 
@@ -80,12 +85,131 @@ fn test_paper(version: i64) -> PaperInput {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn poppler_requires_an_executable_file() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = tempfile::tempdir().unwrap();
+    let executable = directory.path().join("pdftoppm");
+    std::fs::write(&executable, b"").unwrap();
+    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(Poppler::configure(&executable).is_none());
+    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(Poppler::configure(&executable).is_some());
+}
+
+#[tokio::test]
+async fn thumbnail_attempts_validate_pdfs_record_errors_and_fence_expired_leases() {
+    let directory = tempfile::tempdir().unwrap();
+    let db = Arc::new(Db::open_path(&directory.path().join("test.db"), 1).unwrap());
+    db.migrate().unwrap();
+    let paper_id = db.write(|tx| tx.upsert_paper(&test_paper(1))).unwrap();
+    let cache = Arc::new(Cache::new(directory.path()));
+    let gate = BlockingGate::new(1);
+    let pdf = ArxivPdf::default();
+    let claim_new = |now| {
+        db.write_tx(|connection| {
+            let paper = paper_for_arxiv_id(connection, ARXIV_ID)?.unwrap();
+            assert_eq!(enqueue(connection, &cache, &paper, now)?, "queued");
+            Ok(claim(connection, now)?.unwrap())
+        })
+        .unwrap()
+    };
+    let assert_failed = |code: &str| {
+        let (state, error, lease_released): (String, String, bool) = db
+            .read(|connection| {
+                Ok(connection.query_row(
+                    "SELECT state, error_code, attempt IS NULL AND lease_until IS NULL
+                     FROM thumbnail_jobs WHERE paper_id = ?1 AND version = 1",
+                    [paper_id],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                )?)
+            })
+            .unwrap();
+        assert_eq!((state.as_str(), error.as_str()), ("failed", code));
+        assert!(lease_released);
+        assert!(cache.read(ARXIV_ID, 1).is_none());
+    };
+    let fake = FakeRenderer::new(Ok(png_fixture()));
+    for (bytes, code) in [
+        (None, "pdf_unavailable"),
+        (Some(b"not a PDF".to_vec()), "pdf_invalid_document"),
+        (Some(test_pdf(0)), "pdf_invalid_document"),
+        (Some(test_pdf(41)), "pdf_page_limit"),
+    ] {
+        execute(
+            claim_new(unix_now()),
+            bytes,
+            cache.clone(),
+            db.clone(),
+            &gate,
+            &pdf,
+            &fake,
+        )
+        .await
+        .unwrap();
+        assert_failed(code);
+    }
+    assert_eq!(fake.calls.load(Ordering::Relaxed), 0);
+
+    for code in ["renderer_failed", "renderer_timeout"] {
+        let failing = FakeRenderer::new(Err(code));
+        execute(
+            claim_new(unix_now()),
+            Some(test_pdf(1)),
+            cache.clone(),
+            db.clone(),
+            &gate,
+            &pdf,
+            &failing,
+        )
+        .await
+        .unwrap();
+        assert_failed(code);
+        assert_eq!(failing.calls.load(Ordering::Relaxed), 1);
+    }
+
+    let expired = claim_new(unix_now() - LEASE_SECONDS);
+    assert!(
+        db.write_tx(|conn| claim(conn, unix_now()))
+            .unwrap()
+            .is_none()
+    );
+    assert_failed("lease_expired");
+    let current = claim_new(unix_now());
+    for (job, bytes, expected_state) in [
+        (expired, test_pdf(1), "running"),
+        (current, test_pdf(40), "ready"),
+    ] {
+        execute(
+            job,
+            Some(bytes),
+            cache.clone(),
+            db.clone(),
+            &gate,
+            &pdf,
+            &fake,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            db.read(|conn| status(conn, paper_id, 1)).unwrap(),
+            expected_state
+        );
+        assert_eq!(cache.read(ARXIV_ID, 1).is_some(), expected_state == "ready");
+    }
+    assert_eq!(fake.calls.load(Ordering::Relaxed), 2);
+    assert_eq!(cache.read(ARXIV_ID, 1).unwrap(), png_fixture());
+}
+
 #[tokio::test]
 async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
     let directory = tempfile::tempdir().unwrap();
     let env = MapEnv::new()
         .with("DATA_DIR", directory.path().display().to_string())
         .with("LLM_ENABLED", "false")
+        .with("ENABLE_PREVIEW_MODE", "true")
         .with("THUMBS_ENABLED", "true")
         .with(
             "THUMBS_PDFTOPPM",
@@ -151,10 +275,18 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
             .unwrap()
             .contains("Generate thumbnail")
     );
-    assert_eq!(
-        client.get(&image).send().await.unwrap().status(),
-        StatusCode::NOT_FOUND
-    );
+    let missing = client.get(&image).send().await.unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    let missing_body = missing.text().await.unwrap();
+    assert!(missing_body.contains("This thumbnail is unavailable."));
+    for path in [
+        "/thumbnails/private-looking-id/1.png",
+        "/thumbnails/0/0.png",
+    ] {
+        let missing = client.get(format!("{base}{path}")).send().await.unwrap();
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+        assert_eq!(missing.text().await.unwrap(), missing_body);
+    }
     assert_eq!(db.read(counts).unwrap().queued, 0);
     assert_eq!(
         post("invalid").send().await.unwrap().status(),
@@ -172,9 +304,9 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
 
     let cache = Arc::new(Cache::new(directory.path()));
     let gate = BlockingGate::new(1);
-    let fake = FakeRenderer {
-        calls: AtomicUsize::new(0),
-    };
+    let pdf = ArxivPdf::default();
+    let one_page = test_pdf(1);
+    let fake = FakeRenderer::new(Ok(png_fixture()));
     let claim = || {
         db.write_tx(|connection| super::claim(connection, unix_now()))
             .unwrap()
@@ -182,11 +314,12 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
     };
     execute(
         claim(),
-        Some(b"bad-image".to_vec()),
+        Some(one_page.clone()),
         cache.clone(),
         db.clone(),
         &gate,
-        &fake,
+        &pdf,
+        &FakeRenderer::new(Ok(b"not an image".to_vec())),
     )
     .await
     .unwrap();
@@ -207,10 +340,11 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
     );
     execute(
         claim(),
-        Some(b"valid-test-pdf".to_vec()),
+        Some(one_page.clone()),
         cache.clone(),
         db.clone(),
         &gate,
+        &pdf,
         &fake,
     )
     .await
@@ -237,13 +371,7 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
     std::fs::write(&file, b"synthetic broken image").unwrap();
     let response = client.get(&image).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert!(
-        !response
-            .text()
-            .await
-            .unwrap()
-            .contains("synthetic broken image")
-    );
+    assert_eq!(response.text().await.unwrap(), missing_body);
     assert!(
         detail()
             .send()
@@ -274,10 +402,11 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
     db.write(|tx| tx.upsert_paper(&test_paper(2))).unwrap();
     execute(
         retired,
-        Some(b"valid-test-pdf".to_vec()),
+        Some(one_page.clone()),
         cache.clone(),
         db.clone(),
         &gate,
+        &pdf,
         &fake,
     )
     .await
@@ -298,10 +427,11 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
     let current = claim();
     execute(
         cancelled,
-        Some(b"valid-test-pdf".to_vec()),
+        Some(one_page.clone()),
         cache.clone(),
         db.clone(),
         &gate,
+        &pdf,
         &fake,
     )
     .await
@@ -309,10 +439,11 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
     assert!(cache.read(ARXIV_ID, 2).is_none());
     execute(
         current,
-        Some(b"valid-test-pdf".to_vec()),
+        Some(one_page.clone()),
         cache.clone(),
         db.clone(),
         &gate,
+        &pdf,
         &fake,
     )
     .await
@@ -323,16 +454,17 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
     let rebuilt_job = claim();
     execute(
         rebuilt_job,
-        Some(b"valid-test-pdf".to_vec()),
+        Some(one_page),
         cache.clone(),
         db.clone(),
         &gate,
+        &pdf,
         &fake,
     )
     .await
     .unwrap();
     assert_eq!(cache.read(ARXIV_ID, 2).unwrap(), png_fixture());
-    assert_eq!(fake.calls.load(Ordering::Relaxed), 6);
+    assert_eq!(fake.calls.load(Ordering::Relaxed), 5);
     #[cfg(unix)]
     {
         let outside = directory.path().join("unrelated.png");
@@ -345,6 +477,7 @@ async fn thumbnails_render_retry_and_rebuild_through_version_scoped_cache() {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.text().await.unwrap(), missing_body);
         assert_eq!(manage(&config, Action::Clean, ARXIV_ID).unwrap().removed, 1);
         assert_eq!(std::fs::read(outside).unwrap(), png_fixture());
     }

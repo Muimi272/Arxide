@@ -52,6 +52,18 @@ pub(super) fn enqueue(
 }
 
 pub(super) fn retry(connection: &Connection, job_id: i64, now: i64) -> Result<RetryReport> {
+    // Earlier v7 candidates stored ambiguous transfer rejections as failures.
+    let ambiguous = connection.execute(
+        "UPDATE mail_digest_jobs SET state = 'unknown', error_code = 'smtp_transfer_unknown', updated_at = ?2
+         WHERE job_id = ?1 AND state = 'failed' AND error_code = 'smtp_rejected'",
+        params![job_id, now],
+    )?;
+    if ambiguous != 0 {
+        return Ok(RetryReport {
+            job_id,
+            status: "delivery_unknown",
+        });
+    }
     let changed = connection.execute(
         "UPDATE mail_digest_jobs SET state = 'queued', error_code = NULL, updated_at = ?2
          WHERE job_id = ?1 AND state = 'failed'",
@@ -331,9 +343,9 @@ mod tests {
         .unwrap();
         let fake = Fake {
             replies: Mutex::new(VecDeque::from([
-                Delivery::Failed("smtp_rejected"),
+                Delivery::Failed("smtp_auth_failed"),
                 Delivery::Sent,
-                Delivery::Unknown("smtp_transfer_timeout"),
+                Delivery::Unknown("smtp_transfer_unknown"),
             ])),
             calls: Mutex::new(0),
         };
@@ -404,6 +416,16 @@ mod tests {
         })
         .unwrap();
         poll(db.clone(), &gate, &fake).await.unwrap();
+        db.write_tx(|connection| {
+            connection.execute(
+                "UPDATE mail_digest_jobs SET state = 'failed', error_code = 'smtp_rejected' WHERE job_id = ?1",
+                [second_id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(retry_state(second_id), "delivery_unknown");
+        assert_eq!(retry_state(second_id), "delivery_unknown");
         let counts = db.read(counts).unwrap();
         assert_eq!(
             (

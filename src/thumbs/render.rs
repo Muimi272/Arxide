@@ -25,8 +25,20 @@ pub(super) struct Poppler {
 
 impl Poppler {
     pub fn configure(executable: &Path) -> Option<Self> {
-        if !executable.is_absolute() || !executable.is_file() {
+        if !executable.is_absolute() {
             return None;
+        }
+        let metadata = executable.metadata().ok()?;
+        if !metadata.is_file() {
+            return None;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+
+            if metadata.permissions().mode() & 0o111 == 0 {
+                return None;
+            }
         }
         // On Windows, Command has special handling for .cmd and .bat scripts.
         #[cfg(windows)]
