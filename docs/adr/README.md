@@ -1,6 +1,6 @@
 # 架构决策记录
 
-本索引收录阶段 0 的技术决策与验证结果，以及实施各阶段补充的决策。新增决策按模板编号并在本索引登记。[ADR 模板](0000-template.md)
+本索引收录各阶段的技术决策与验证结果。新增决策按模板编号并在本索引登记。[ADR 模板](0000-template.md) · [文档导航](../README.md)
 
 | 编号 | 主题 | 状态 |
 | --- | --- | --- |
@@ -18,4 +18,4 @@
 | [ADR-0011](0011-mail-provider.md) | 可选邮件 provider | 已决定 |
 | [ADR-0012](0012-legacy-export-import.md) | 旧版导出包与导入契约 | 已决定 |
 
-上游功能基线见 [docs/reference/UPSTREAM_BASELINE.md](../reference/UPSTREAM_BASELINE.md)。
+旧版功能和数据布局可用于迁移对照。性能结果与阶段验收各有索引。[上游基线](../reference/UPSTREAM_BASELINE.md) · [性能基准](../benchmarks/README.md) · [阶段验收](../verification/README.md)

@@ -2,17 +2,15 @@
 
 本流程用于个人开发、多人协作和公开部署。路线图阶段与具体 issue 关联，验收以 [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md) 为准。PR 和发布记录必须指出执行过的验收项及尚未通过的门槛。
 
+查找配置、运维命令或某个阶段的实测结果，可从文档索引进入。[文档导航](README.md)
+
 ## 1. 项目初始化
 
 ### 首次检出
 
-各命令从其对应的路线图阶段交付后开始使用。当前入口与实现顺序见 [开发计划](DEVELOPMENT_PLAN.md)。
-
-1. 安装稳定 Rust 工具链、项目锁定的 `rustfmt`/`clippy` 组件，以及支持 FTS5 的 SQLite 构建依赖。
-2. 复制 `.env.example` 为本地私有配置，只写非生产测试凭据。密钥文件不得加入 Git。
-3. 执行 `cargo build --workspace --locked`、`cargo test --workspace --locked` 和 `cargo run -- serve --help`。
-4. 执行 `cargo run -- db migrate` 初始化本地数据库，再启动 `cargo run -- serve`。后台 worker 随 Web 进程启动，使用同一运行模式。
-5. 用可丢弃数据库确认 `/health/ready` 成功、列表可以打开、已导入的论文可以通过 FTS 查到。
+1. 按快速开始安装系统构建依赖，复制配置、建立可丢弃的本地数据库并启动服务。`rust-toolchain.toml` 声明稳定 Rust、`rustfmt` 和 `clippy`。[快速开始](../README.md#快速开始)
+2. 执行 `cargo build --workspace --locked` 和 `cargo test --workspace --locked`。运行 `cargo run --locked -- serve --help` 查看服务参数。后台 worker 随 Web 进程启动，使用同一运行模式。
+3. 确认 `/health/ready` 成功、列表可以打开、已抓取或导入的论文可以通过 FTS 查到。
 
 ### 本地配置约定
 
@@ -42,9 +40,9 @@
 
 ```text
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo run -- db migrate --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo test --workspace --locked
+cargo run --locked -- db migrate --check
 ```
 
 按受影响的模块执行专项验证。
@@ -118,7 +116,7 @@ PR 描述记录交付范围和验证证据。
 
 4. 用 `arxide db import --input ./data/legacy-export --identity-map ./data/identity-map.jsonl --dry-run` 预审论文、账号归属、未映射账号与异常记录。省略 `--identity-map` 时只导入论文与公共元数据。
 5. 停止目标库的 Web 与后台写入后，按下文为已初始化的目标库创建一致快照。去掉 `--dry-run` 执行导入，按 AC-102 核对 ID、版本、时间、作者顺序、分类和个人数据归属。计划补迁时，先用原导出包和更新后的映射重新 dry-run，再走同样的快照及导入流程。
-6. 阶段 2 用 SQL 核对 `paper_fts` 的 `rowid` 与论文 ID 双向一致，并用固定词验证 `MATCH` 和语料代次。阶段 3 交付 `arxide index audit`、`arxide index rebuild` 后使用其做完整审计和修复。阶段 5 交付 `arxide features build` 后从已导入论文重建 TF-IDF 特征。
+6. 用 `arxide index audit` 核对 FTS，发现差异时执行 `arxide index rebuild` 后再审计。用固定词验证 `MATCH` 和语料代次，再运行 `arxide features build` 从已导入论文重建 TF-IDF 特征。
 
 ### 复现第二批写入失败
 
@@ -190,7 +188,7 @@ if ($LASTEXITCODE -ne 0) { throw 'SQLite snapshot failed' }
 5. 使用合成旧版夹具进行数据迁移 dry-run、正式导入、对账、索引与特征重建和回滚演练。接管旧实例时，再对该实例的脱敏快照复验。
 6. 执行一次 LLM provider mock 的限流、无 key、无效 key、超时、无效 Schema 和恢复测试。
 7. 用真实 provider 和公开论文摘要验证严格 `json_schema` 请求及本地校验。按 AI 抽样标准复核人工盲审与主题分类指标，记录 provider、模型、prompt、Schema、主题表和样本版本。 [AC-005](ACCEPTANCE_CRITERIA.md#ac-005-llm-速读与分类)
-8. 在发布、迁移和回滚记录模板中填写运行模式、数据库备份位置及校验值、加密主密钥恢复方式、preview host 白名单、健康检查、回滚步骤和当班责任人。 [发布记录模板](RELEASE_RECORD.md)
+8. 在发布、迁移和回滚记录模板中填写运行模式、数据库备份位置及校验值、加密主密钥恢复方式、preview host 白名单、健康检查、回滚步骤和当班责任人。 [发布记录模板](RELEASE_RECORD.md#发布迁移与回滚模板)
 
 验收报告注明代码提交、数据库 schema 版本、运行模式、基准硬件、测试数据代次、测试时间和未解决问题。未满足 P0/P1 的 release candidate 不可切换生产流量。
 

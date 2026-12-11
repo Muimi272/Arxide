@@ -1,12 +1,61 @@
 # Arxide 运维
 
+从源码进行本地试用时，先按快速开始准备配置和论文库。[快速开始](../README.md#快速开始) · [文档导航](README.md)
+
+## 部署配置
+
+- 从 `.env.example` 创建 `.env`。使用其他位置时，通过环境变量 `ARXIDE_CONFIG_FILE` 指定文件。命令行参数优先于环境变量，其次是配置文件和内置默认值。默认监听 `127.0.0.1:8080`，可设置 `BIND_ADDR` 或运行 `arxide serve --bind 127.0.0.1:8081`。
+- `DATA_DIR` 和 `DATABASE_PATH` 分别指向服务数据目录与 SQLite 数据库。调整目录时同步修改 `DATABASE_PATH`，或留空使用 `<DATA_DIR>/arxide.db`。预先创建数据目录并赋予服务账号读写权限。迁移、抓取和启动使用同一份配置。
+- 生产实例设为 `ARXIDE_ENV=production`，由部署环境注入 `SESSION_SECRET`。密钥格式为 `kid=<base64url 密钥>`，无填充且解码后至少 32 字节。轮换时第一项签发新 Cookie，保留旧项可继续验签。生产环境的会话 Cookie 要求 HTTPS。
+- 有登录需求时同时配置 `TRUSTED_PROXY_CIDRS` 和 `TRUSTED_PROXY_ISSUER`，限制应用端口仅供受信任代理访问。代理清除客户端身份头，并按认证结果写入稳定主体标识以及可选用户名、邮箱。`TRUSTED_PROXY_ADMIN_SUBJECTS` 填写同一来源的管理员主体标识。[身份与会话](adr/0009-identity.md) · [部署与模式切换](WORKFLOW.md#9-部署与模式切换)
+
+完整配置名、默认值和取值格式见仓库配置样例。[.env.example](../.env.example)
+
 ## 候选构建与验证
 
 在对应原生平台用 Git、Python 3.11 或更新版本及 Rust 工具链运行 `python tools/release/package.py --commit <完整Git-SHA> --out <输出目录>`。工具从干净候选 HEAD 创建源码快照，执行 `cargo build --locked --release --package arxide --bin arxide`，核对 `arxide --version`，再在空的临时库比对嵌入 migration 与包内 SQL 的字节校验值。可用 `--target-dir` 复用同平台的 Cargo 缓存，默认取 `CARGO_TARGET_DIR` 或检出的 `target`。
 
 每个平台产生一个 ZIP 及 `.zip.sha256`。Linux 在输出目录用 `sha256sum -c <归档名>.zip.sha256` 核对，再用 `unzip <归档名>.zip` 保留执行位。在解包目录用 `sha256sum -c SHA256SUMS` 复核文件。Windows 用 `Get-FileHash -Algorithm SHA256 <ZIP路径>` 与 sidecar 比较，再用 `Expand-Archive` 解包。归档根目录与 ZIP 同名，包含二进制、配置、文档、许可、逐文件 `SHA256SUMS`、带提交与工具链的 `VERSION.json`、带 schema 与各 SQL 校验值的 `MIGRATIONS.json` 以及 CycloneDX 1.6 `SBOM.cdx.json`。SBOM 列出该平台实际构建且从产品包可达的 Cargo 依赖和内嵌字体，crate 校验值来自 `Cargo.lock`。
 
-解包后以本地测试配置运行 `arxide db migrate`、`arxide db migrate --check` 和 `arxide index audit`。从解包目录启动后检查两个 health 探针及管理员诊断。模板中分别登记真实 provider 严格 Schema 与人工质量证据，二者在 `0.1.0-rc.1` 仍待验。 [发布记录模板](RELEASE_RECORD.md) · [发布候选验收](WORKFLOW.md#发布候选验收)
+`0.1.0-rc.1` 的冻结提交、包校验值及真实 provider 与人工质量的验收状态见发布记录。[发布记录](RELEASE_RECORD.md) · [发布候选验收](WORKFLOW.md#发布候选验收)
+
+## 使用候选包
+
+核对 ZIP 的校验值后，从解包目录执行下列命令进行首次启动。升级既有实例时，先按迁移流程建立一致快照，并沿用已有部署配置。[数据、迁移与恢复](#数据迁移与恢复)
+
+Linux shell
+
+```sh
+cp .env.example .env
+mkdir -p data
+./arxide --version
+./arxide db migrate
+./arxide db migrate --check
+./arxide fetch
+./arxide index audit
+./arxide serve
+```
+
+Windows PowerShell
+
+```powershell
+Copy-Item .env.example .env
+New-Item -ItemType Directory -Path data -Force | Out-Null
+.\arxide.exe --version
+.\arxide.exe db migrate
+.\arxide.exe db migrate --check
+.\arxide.exe fetch
+.\arxide.exe index audit
+.\arxide.exe serve
+```
+
+如已导入所需论文，可跳过 `fetch`。按部署修改 `.env` 后重启服务。启动后检查 `/health/live` 与 `/health/ready`，再用受信任管理员账号查看 `/health/diagnostics`。[诊断与故障排查](#诊断日志与故障排查)
+
+## AI 运行模式
+
+在 `LLM_ENABLED=true` 时，后端模式由管理员保存 provider 配置。设置 `ENABLE_PREVIEW_MODE=false`、`LLM_MASTER_KEY` 和 `LLM_ALLOWED_HOSTS`，再从 `/profile` 打开 `/settings/llm`，配置允许的 HTTPS Base URL、API key 和模型。轮换时设置新的 `LLM_MASTER_KEY_VERSION`，通过 `LLM_MASTER_KEY_HISTORY` 保留旧配置需要的密钥版本。[加密存储与轮换](adr/0008-aead-credential-storage.md)
+
+预览模式设 `ENABLE_PREVIEW_MODE=true` 和 `PREVIEW_ALLOWED_HOSTS`，访客可用本次请求提供的凭据发起速读。预览任务及结果默认在创建 24 小时后过期。公开实例使用 HTTPS，并关闭代理、应用和监控系统对推进请求体及出站凭据的采集。调整模式前停止 `serve`，备份后用新配置启动。[预览凭据](adr/0007-preview-credentials.md) · [模式切换](WORKFLOW.md#9-部署与模式切换)
 
 ## 可选服务配置
 
@@ -39,7 +88,7 @@ arxide thumbs clean --paper hep-th/9901001
 
 ## 数据、迁移与恢复
 
-阶段 7 数据库 schema 为 v7。升级先暂停服务写入，再运行 `arxide db migrate`，以 `arxide db migrate --check` 核对。`serve` 持有 `DATA_DIR/arxide.lock` 和 SQLite 同目录的 `<数据库文件名>.serve.lock`，确保两个不同数据目录指向同一 SQLite 文件时也只能启动一个写服务。
+候选 `0.1.0-rc.1` 的数据库 schema 为 v7。升级先暂停服务写入，再运行 `arxide db migrate`，以 `arxide db migrate --check` 核对。`serve` 持有 `DATA_DIR/arxide.lock` 和 SQLite 同目录的 `<数据库文件名>.serve.lock`，确保两个不同数据目录指向同一 SQLite 文件时也只能启动一个写服务。
 
 同一个实例通常会有以下数据。
 

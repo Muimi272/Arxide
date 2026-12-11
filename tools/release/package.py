@@ -30,7 +30,7 @@ FONT_LICENSES = {
     "instrument-sans": "instrument-sans-OFL.txt",
     "instrument-serif": "instrument-serif-OFL.txt",
 }
-DOCUMENTS = ("ACCEPTANCE_CRITERIA", "DEVELOPMENT_PLAN", "OPERATIONS", "RELEASE_RECORD", "WORKFLOW")
+DOCUMENTS = ("ACCEPTANCE_CRITERIA", "DEVELOPMENT_PLAN", "OPERATIONS", "README", "RELEASE_RECORD", "WORKFLOW")
 
 
 class PackageError(Exception):

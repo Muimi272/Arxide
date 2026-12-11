@@ -1,87 +1,116 @@
 # Arxide
 
-Arxide 是一个以 Rust 重写 arXiv Sanity Lite 的论文发现与推荐项目。目标能力包括 arXiv 论文更新、FTS5 倒排检索、用户标签、TF-IDF + 线性 SVM 推荐、移动端界面，以及可选的 LLM 速读与主题分类。
+Arxide 是一个可自托管的 arXiv 论文发现与推荐服务。用它追踪研究方向、检索论文、管理个人标签，并根据读过的论文发现相似工作。服务使用 Rust 和内置 FTS5 的 SQLite，网页适配桌面与手机。
 
-详细阶段拆解、默认架构和技术选择见 [开发计划](docs/DEVELOPMENT_PLAN.md)。可量化的功能与发布门槛见 [验收标准](docs/ACCEPTANCE_CRITERIA.md)。日常开发、数据迁移、预览模式检查与发布切换步骤见 [工作流](docs/WORKFLOW.md)。
+- **采集与检索**支持按 arXiv 分类增量更新、回填历史论文，以及按标题、作者和摘要全文检索。
+- **标签与推荐**支持按时间或随机浏览，使用个人标签或单篇论文生成 TF-IDF + 线性 SVM 推荐，并查看影响排序的词项权重。
+- **AI 速读**按需生成结构化摘要与主题分类，显示使用的论文版本及输入来源，支持保存个人主题修订。
+- **部署与运维**提供健康探针与管理员诊断，可按需启用推荐邮件和 PDF 首页缩略图。
 
-## 当前状态
+## 快速开始
 
-阶段 1 建立 Rust 服务、SQLite 和签名会话基础。阶段 2 提供旧库导入与对账。阶段 3 提供 arXiv 增量抓取、历史回填和 FTS5 索引维护。
+### 1. 准备源码和配置
 
-阶段 4 提供论文浏览、搜索、统计、移动端表单、个人标签及邮箱设置。
+安装 Git、通过 Rustup 安装稳定版 Rust，并准备本机 C 编译工具链。Windows 可用带 C++ 桌面开发组件的 Visual Studio Build Tools，Linux 可用发行版的标准构建工具（例如 Debian 和 Ubuntu 的 `build-essential`）。
 
-阶段 5 提供按标签和单篇论文的推荐、词项权重解释、TF-IDF 工件维护和生产基准。
-
-- 技术决策与实测结果：[docs/adr/](docs/adr/README.md)
-- 上游功能基线：[docs/reference/UPSTREAM_BASELINE.md](docs/reference/UPSTREAM_BASELINE.md)
-- 阶段 0 原型：`spikes/`（不进入生产二进制）
-- 配置样例：[.env.example](.env.example)
-- 正确性夹具：`tests/fixtures/tfidf/`（论文、标签、参考输出）与 `tests/fixtures/ai/`（Schema v1、主题表 v1）
-
-阶段 0 原型命令（release 构建）：
-
-```powershell
-cargo run --release -p arxide-spikes --bin dataset_build -- --out <corpus.jsonl> --count 30000 --page-size 2000 --window-days 7
-cargo run --release -p arxide-spikes --bin fts5_spike -- --input <corpus.jsonl> --db <spike.db> --report <report.json>
-cargo run --release -p arxide-spikes --bin tfidf_svm_spike -- --input <corpus.jsonl> --tags tests/fixtures/tfidf/tags.json --params tests/fixtures/tfidf/params.json --stop-words tests/fixtures/tfidf/english_stop_words.txt --reference tests/fixtures/tfidf/reference.json --report <report.json>
-cargo run --release -p arxide-spikes --bin llm_schema_spike
-cargo run --release -p arxide-spikes --bin pdf_spike --features pdf
+```sh
+git clone https://github.com/Muimi272/Arxide.git
+cd Arxide
 ```
 
-TF-IDF 与 SVM 参考输出由 `tools/reference/gen_reference.py` 在固定参考环境（CPython 3.9.13 + numpy 1.21.4 + scikit-learn 1.0.1 + scipy 1.7.3 + joblib 1.1.0 + threadpoolctl 3.0.0）生成，重复生成结果逐字节一致。
+在仓库根目录复制配置并创建数据目录。
 
-## 初始化与采集
+Windows PowerShell
+
+```powershell
+Copy-Item .env.example .env
+New-Item -ItemType Directory -Path data -Force | Out-Null
+```
+
+Linux shell
+
+```sh
+cp .env.example .env
+mkdir -p data
+```
+
+### 2. 初始化数据并启动
 
 ```sh
 cargo run --locked -- db migrate
 cargo run --locked -- fetch
-cargo run --locked -- fetch --from 2026-11-01T00:00:00Z --to 2026-11-08T00:00:00Z
-cargo run --locked -- index audit
 cargo run --locked -- features build
 cargo run --locked -- serve
 ```
 
-增量抓取按分类集合保存水位，失败后从待处理窗口首页恢复。指定 `--from` 和 `--to` 时只处理给定范围。索引审计发现差异时，可在维护窗口运行 `arxide index rebuild`，或用 `--paper <无版本 arXiv ID>` 修复指定论文。抓取与索引命令的报告和退出码见[开发计划](docs/DEVELOPMENT_PLAN.md#抓取-cli-报告与退出码)。
+打开 [http://127.0.0.1:8080](http://127.0.0.1:8080) 浏览论文。`/health/ready` 可检查数据库和索引是否就绪。初次 `fetch` 通过 arXiv API 拉取所选分类近 7 天的更新，后续执行会从已保存的进度继续。定期更新可交给系统调度器。`features build` 用于提前生成推荐工件，省略时服务会按需构建，构建期间仍可浏览和搜索。
 
-`features build` 可在导入后预建推荐工件。`serve` 启动后检查工件，并在缺失、损坏或语料更新时自动重建。构建期间仍可浏览和搜索论文。[构建状态](docs/adr/0004-tfidf-svm.md#阶段-5-生产工件与缓存) · [生产基准命令](docs/adr/0010-benchmarks.md#阶段-5-生产推荐基准)
+Cargo 依赖已下载时，可用 `cargo run --locked -- db import --input tests/fixtures/legacy/baseline/export` 代替 `fetch`，导入仓库自带的 10 篇合成论文来离线体验浏览和搜索。体验推荐时，先用 `fetch` 采集论文，扩充语料以满足推荐的词频阈值。
 
-## 网页和登录
+已有二进制包时可直接从解包目录运行 `arxide` 命令。[候选包启动步骤](docs/OPERATIONS.md#使用候选包)
 
-启动服务后访问 `/` 浏览论文，在 `/profile` 登录并管理邮箱与标签。开发环境可用 `ENABLE_DEV_LOGIN=true` 启用本地测试账号，关闭后先前的开发会话按匿名处理。
+## 使用网页
 
-登录后在筛选面板选择 **Saved tags**，输入单个标签、逗号分隔的多个标签或 `all`。打开任意论文的 **Similar papers** 可用这一篇作为正样本。调整 **SVM C** 可改变正则化强度，列表中的 **SVM term weights** 显示模型权重，论文详情显示单篇的 TF-IDF 和 IDF。
+| 页面 | 功能 |
+| --- | --- |
+| `/` | 浏览与搜索，按更新时间筛选，切换排序或查看推荐 |
+| `/inspect?pid=…` | 查看论文详情、原文和 PDF 链接、推荐词项，以及已启用的 AI 速读和缩略图入口 |
+| `/profile` | 登录、管理邮箱和个人标签 |
+| `/stats` | 查看论文库统计 |
 
-生产环境同时配置 `TRUSTED_PROXY_CIDRS` 与 `TRUSTED_PROXY_ISSUER`。限制应用端口仅供指定代理访问，由代理先剥离 `X-Arxide-Subject`、`X-Arxide-Username` 和 `X-Arxide-Email`，再按认证结果写入配置的头。主体使用稳定标识，用户名和邮箱可省略。应用在登录入口按实际 TCP 对端校验代理，管理员名单使用同一主体标识。 [配置样例](.env.example) · [身份设计](docs/adr/0009-identity.md)
+本地体验标签功能时，在 `.env` 设置 `ENABLE_DEV_LOGIN=true`，重启后到 `/profile` 用开发用户名登录。给论文加标签后，在首页 **Filters and sorting** 中选择 **Saved tags**，填入标签名、用逗号分隔的多个标签或 `all`。也可以从任意论文的 **Similar papers** 查看单篇相似推荐。**SVM term weights** 展示推荐模型的词项权重。
 
-## LLM 运行模式（阶段 6）
+## 常用配置
 
-从阶段 5 升级时，先在维护窗口执行 `arxide db migrate` 应用迁移。`serve` 持有数据目录和数据库的两个实例锁。给同一数据库切换模式时，先停服，再用新配置启动。启动时取消另一模式的未完成任务，各模式的已有结果仍由原所有者在对应模式下读取。
+| 配置 | 用途 |
+| --- | --- |
+| `BIND_ADDR` | HTTP 监听地址，默认 `127.0.0.1:8080` |
+| `DATA_DIR`、`DATABASE_PATH` | 数据目录和 SQLite 文件，样例为 `./data` 与 `./data/arxide.db` |
+| `ARXIV_CATEGORIES` | 逗号分隔的 arXiv 分类，样例为 `cs.CV,cs.LG,cs.CL,cs.AI,cs.NE,cs.RO` |
+| `ARXIDE_ENV`、`SESSION_SECRET` | 本地使用 `development`。生产使用 `production`，并配置会话签名密钥 |
+| `TRUSTED_PROXY_CIDRS`、`TRUSTED_PROXY_ISSUER` | 配置生产登录使用的认证代理 |
+| `LLM_ENABLED`、`ENABLE_PREVIEW_MODE` | 控制 AI 入口和凭据模式。设 `LLM_ENABLED=false` 可关闭 AI，浏览、标签、搜索与推荐仍可用 |
+| `MAIL_ENABLED`、`MAIL_SMTP_*`、`MAIL_FROM` | 启用选填的 SMTP STARTTLS 推荐邮件 |
+| `THUMBS_ENABLED`、`THUMBS_PDFTOPPM` | 启用按需缩略图，并指定本机 Poppler `pdftoppm` 的绝对路径 |
 
-- `EnablePreviewMode=false` 为默认值。设置 `LLM_MASTER_KEY` 和 `LLM_ALLOWED_HOSTS` 后，管理员从 `/profile` 打开 `/settings/llm`，填写 Base URL、API key 和模型。保存会生成一版 AES-256-GCM 加密配置。使用 `LLM_MASTER_KEY_VERSION` 和 `LLM_MASTER_KEY_HISTORY` 轮换主密钥，保留已保存配置所需的版本。登录用户可从论文详情提交任务并查看进度。相同输入和配置版本的任务复用通过校验的结果。[加密存储](docs/adr/0008-aead-credential-storage.md)
-- `EnablePreviewMode=true` 时，部署方通过 `PREVIEW_ALLOWED_HOSTS` 配置允许的 HTTPS 主机。访客或登录用户在论文详情填写 Base URL、API key 和模型。每次推进使用本次请求的凭据。浏览器刷新后可通过历史任务恢复进度，需重新填入凭据才能继续。默认预览任务及结果在创建后 24 小时过期。公开部署使用 HTTPS，代理、应用和 APM 禁用推进请求体及出站凭据采集。[预览模式](docs/adr/0007-preview-credentials.md)
+配置优先级为命令行参数、环境变量、配置文件、内置默认值。完整变量、代理登录要求和 `/health/live`、`/health/ready`、`/health/diagnostics` 的用途见配置和运维文档。[配置样例](.env.example) · [部署配置](docs/OPERATIONS.md#部署配置) · [诊断](docs/OPERATIONS.md#诊断日志与故障排查)
 
-默认输出格式为严格 JSON Schema。可在设置或预览表单显式选择 **JSON prompt**，两种格式共用输出校验。界面显示论文版本和实际使用的全文、节选或原始摘要。登录用户可保存自己的主题修订。浏览器按 `Retry-After` 继续允许重试的任务。认证失败终止任务，结果未知时页面会提示重新发起可能重复计费。每日调用与并发上限见配置样例。[接口契约](docs/DEVELOPMENT_PLAN.md#api-契约) · [配置样例](.env.example)
+### 启用 AI 速读
 
-使用 `LLM_ENABLED=false` 可关闭 AI 入口。LLM 缺少凭据、禁用或故障时，论文浏览、用户标签、FTS 搜索与 TF-IDF + SVM 推荐照常可用。
+两种模式均使用 OpenAI 兼容的 Chat Completions 接口，默认要求严格 JSON Schema，也可选 **JSON prompt**。论文详情的 **AI reading** 会标明使用的是全文、节选还是原始摘要。
 
-## 邮件、缩略图与诊断
+- **后端模式**使用默认的 `ENABLE_PREVIEW_MODE=false`。部署方设置 `LLM_MASTER_KEY` 与 `LLM_ALLOWED_HOSTS`。管理员登录后在 `/settings/llm` 保存 Base URL、API key 和模型，登录用户可在论文详情发起速读。[凭据存储与轮换](docs/adr/0008-aead-credential-storage.md)
+- **预览模式**设置 `ENABLE_PREVIEW_MODE=true` 和 `PREVIEW_ALLOWED_HOSTS`。访客或登录用户可在论文详情填写允许的 HTTPS Base URL、API key 和模型。刷新后可查看历史任务，继续推进时需重新填写凭据。[预览模式](docs/adr/0007-preview-credentials.md)
 
-默认关闭的邮件使用 SMTP STARTTLS。配置 `MAIL_ENABLED`、`MAIL_SMTP_HOST`、`MAIL_SMTP_USERNAME`、`MAIL_SMTP_PASSWORD` 和 `MAIL_FROM` 后，web worker 会从持久队列投递。`arxide mail digest --dry-run` 不需 SMTP 且不会发送或入队。默认邮件窗是最近三个完整 UTC 日。SMTP 结果不明时不会盲目重试。完整的密钥保护、schema v7 迁移、快照恢复和故障排查步骤见[运维说明](docs/OPERATIONS.md)。
+## 常用命令
 
-按需缩略图需要 `THUMBS_ENABLED=true` 及 `THUMBS_PDFTOPPM` 指向受控 Poppler 可执行文件。登录用户可从论文详情明确排入首页面缩略图。服务检查当前论文版本的缓存，缺失或损坏图片不会影响论文文本。管理员的运营视图位于 `/health/diagnostics`。
+表中是 `arxide` 的子命令。从源码运行时，在子命令前加 `cargo run --locked --`。
 
-## 发布候选 `0.1.0-rc.1`
+| 子命令 | 用途 |
+| --- | --- |
+| `serve` | 启动 Web 服务和进程内 worker |
+| `db migrate` / `db migrate --check` | 应用迁移 / 核对 schema 版本和校验值 |
+| `db import --input <目录> --dry-run` | 预审旧库 JSONL 导出包及对账结果 |
+| `fetch` / `fetch --from <UTC> --to <UTC>` | 增量抓取 / 回填指定的 UTC 整分钟范围 |
+| `index audit` / `index rebuild` | 审计 / 重建 FTS 索引。可用 `index rebuild --paper <无版本 arXiv ID>` 修复单篇 |
+| `features build` | 从当前语料构建 TF-IDF 推荐工件 |
+| `mail digest --dry-run` | 在本地生成推荐邮件预览，无需 SMTP |
+| `thumbs build --paper <ID>` / `thumbs rebuild --paper <ID>` / `thumbs clean --paper <ID>` | 为无版本 arXiv ID 排队生成、重建或清理缩略图 |
 
-在干净的 Git 检出上运行打包工具。使用原生 Windows x64 MSVC 或 Linux x64 GNU Rust 工具链、Git 和 Python 3.11 或更新版本。把 `--out` 指向检出之外的目录，并将 `--commit` 替换为该候选 HEAD 的完整 SHA。 [运维说明](docs/OPERATIONS.md#候选构建与验证)
+升级或导入前用 SQLite Backup API 创建一致快照。恢复后核对 schema、外键与 FTS，并按需重建索引和推荐工件。[数据、迁移与恢复](docs/OPERATIONS.md#数据迁移与恢复) · [导入和快照步骤](docs/WORKFLOW.md#7-sqlite-migration-与数据导入)
 
-```text
-python tools/release/package.py --commit <完整Git-SHA> --out <输出目录>
+## 开发与文档
+
+```sh
+cargo build --workspace --locked
+cargo fmt --all -- --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo test --workspace --locked
 ```
 
-工具生成 `arxide-<版本>-<Rust-target>-<SHA前12位>.zip` 与同名的 `.zip.sha256`。核对 ZIP 的校验值后解包。Linux 用 `unzip` 保留 `arxide` 的执行权限，从解包目录运行 `./arxide --version` 及命令。Windows 可用 PowerShell `Expand-Archive`，再在解包目录运行 `./arxide.exe --version`。复制 `.env.example` 为本地 `.env` 后按运维说明准备数据目录并迁移。 [运维说明](docs/OPERATIONS.md) · [发布记录模板](docs/RELEASE_RECORD.md)
+- 本地开发、接口契约及架构决策见文档索引。[文档导航](docs/README.md)
+- 发布候选的构建、校验值和阶段验收可在仓库中复核。当前候选 `0.1.0-rc.1` 已通过工程验收，真实模型的严格 Schema 验证与人工质量抽检仍待完成。[发布记录](docs/RELEASE_RECORD.md) · [阶段验收](docs/verification/README.md) · [性能基准](docs/benchmarks/README.md)
 
-真实 provider 的严格 Schema 冒烟和人工质量抽检仍是 AC-005 的待验门槛。生产切换须通过 P0、P1 及已启用的 P2，并完成适用的迁移和回滚演练。 [阶段 8 候选验收](docs/verification/phase8.md) · [验收标准](docs/ACCEPTANCE_CRITERIA.md) · [发布工作流](docs/WORKFLOW.md#发布候选验收)
+## 许可证
 
-## 上游项目
-
-本项目以 [karpathy/arxiv-sanity-lite](https://github.com/karpathy/arxiv-sanity-lite) 为功能参考，并计划保留其 MIT 许可证要求。
+Arxide 使用 MIT 许可证。[LICENSE](LICENSE)

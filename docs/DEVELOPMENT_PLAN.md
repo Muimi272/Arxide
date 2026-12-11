@@ -1,5 +1,7 @@
 # Arxide 开发计划
 
+本计划记录功能范围、实现约定与阶段退出条件。已交付功能的使用方法和验证结果分别见项目首页与阶段验收。[项目首页](../README.md) · [阶段验收](verification/README.md) · [文档导航](README.md)
+
 ## 项目目标
 
 Arxide 使用 Rust 重写 arXiv Sanity Lite，保留论文采集、论文检索、用户标签和 TF-IDF + 线性 SVM 推荐。首个版本交付移动端适配、关系型 SQLite 表和倒排检索，以及按需生成的论文速读和主题分类。用户标签、arXiv 分类与 AI 分类分别管理。
@@ -417,6 +419,8 @@ SQLite 或 I/O 等操作错误退出 `1`，配置、锁、schema 错误沿用现
 一项功能进入完成状态前，代码通过 fmt、clippy、单元与集成测试，数据库变更有升级测试，用户界面完成目标视口验证，日志与错误状态可诊断，文档及配置样例同步。影响用户数据的操作需要测试重复执行、失败回滚和备份恢复路径。完整发布门槛与操作步骤分别维护在验收标准和工作流文档中。
 
 ## 上游基线
+
+固定版本的功能、数据布局和迁移对照见独立基线文档。[上游基线](reference/UPSTREAM_BASELINE.md)
 
 - 上游功能说明、Todo 清单和部署方式来自 README。https://github.com/karpathy/arxiv-sanity-lite/blob/d7a303b410b0246fbd19087e37f1885f7ca8a9dc/README.md
 - 当前 Web 路由、标签、搜索和 SVM 行为来自 serve.py。https://github.com/karpathy/arxiv-sanity-lite/blob/d7a303b410b0246fbd19087e37f1885f7ca8a9dc/serve.py
