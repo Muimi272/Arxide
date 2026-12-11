@@ -80,7 +80,7 @@ python tools/release/package.py --commit <完整Git-SHA> --out <输出目录>
 
 工具生成 `arxide-<版本>-<Rust-target>-<SHA前12位>.zip` 与同名的 `.zip.sha256`。核对 ZIP 的校验值后解包。Linux 用 `unzip` 保留 `arxide` 的执行权限，从解包目录运行 `./arxide --version` 及命令。Windows 可用 PowerShell `Expand-Archive`，再在解包目录运行 `./arxide.exe --version`。复制 `.env.example` 为本地 `.env` 后按运维说明准备数据目录并迁移。 [运维说明](docs/OPERATIONS.md) · [发布记录模板](docs/RELEASE_RECORD.md)
 
-真实 provider 的严格 Schema 冒烟和人工质量抽检仍是 AC-005 的待验门槛。生产切换须通过 P0、P1 及已启用的 P2，并完成适用的迁移和回滚演练。 [验收标准](docs/ACCEPTANCE_CRITERIA.md) · [发布工作流](docs/WORKFLOW.md#发布候选验收)
+真实 provider 的严格 Schema 冒烟和人工质量抽检仍是 AC-005 的待验门槛。生产切换须通过 P0、P1 及已启用的 P2，并完成适用的迁移和回滚演练。 [阶段 8 候选验收](docs/verification/phase8.md) · [验收标准](docs/ACCEPTANCE_CRITERIA.md) · [发布工作流](docs/WORKFLOW.md#发布候选验收)
 
 ## 上游项目
 

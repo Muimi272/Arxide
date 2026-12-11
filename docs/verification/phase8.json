@@ -1,0 +1,3455 @@
+{
+  "candidate": "6dfb09595bed570ae392c195c680557c71cecc39",
+  "version": "0.1.0-rc.1",
+  "schema_version": 7,
+  "checked_at_utc": "2026-12-11T09:08:26.583586+00:00",
+  "candidate_build_and_engineering_gates_passed": true,
+  "production_release_approved": false,
+  "freeze": {
+    "candidate": "6dfb09595bed570ae392c195c680557c71cecc39",
+    "application_candidate": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+    "source_archive_sha256": "a00d619f6b47ef88596785ea5c553e6e5e68ceef6092e91abc62d84ebf011545",
+    "bundle_sha256": "548ad8941d354ca624de1c45ba9f1402c791fd9d4b192fe29349e17b6cb18568",
+    "verification_started_at_utc": "2026-12-11T08:45:37.4329984+00:00",
+    "stage": 8
+  },
+  "packages": {
+    "windows": {
+      "commit": "6dfb09595bed570ae392c195c680557c71cecc39",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0-rc.1",
+      "schema": 7,
+      "archive": "arxide-0.1.0-rc.1-x86_64-pc-windows-msvc-6dfb09595bed.zip",
+      "archive_sha256": "d90c56bf13323a97a94704bb555477831531c817deaf8b914a92576a3402c0e8",
+      "binary_sha256": "dab0efd6eeb8e80b94fdfa6e3614672238f096ab50114527c5bf28cbcc87e2ca",
+      "files_verified": 139,
+      "cargo_dependencies_verified": 236,
+      "embedded_assets_in_sbom": 4,
+      "dependency_graph_nodes": 241,
+      "executable_bit_in_archive": true,
+      "pass": true,
+      "cargo_dependency_edges": 545
+    },
+    "linux": {
+      "commit": "6dfb09595bed570ae392c195c680557c71cecc39",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0-rc.1",
+      "schema": 7,
+      "archive": "arxide-0.1.0-rc.1-x86_64-unknown-linux-gnu-6dfb09595bed.zip",
+      "archive_sha256": "417fed29b80086dcd14f024f8541508215d8707c3232ac7e22eedcec7cf8250e",
+      "binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+      "files_verified": 142,
+      "cargo_dependencies_verified": 237,
+      "embedded_assets_in_sbom": 4,
+      "dependency_graph_nodes": 242,
+      "executable_bit_in_archive": true,
+      "pass": true,
+      "cargo_dependency_edges": 550
+    }
+  },
+  "build_and_checks": {
+    "windows": {
+      "workspace_tests_passed": 143,
+      "packager_tests_passed": 6,
+      "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+      "cargo": "1.99.1 (5f94df478 2026-08-27)",
+      "pass": true
+    },
+    "linux": {
+      "workspace_tests_passed": 145,
+      "packager_tests_passed": 6,
+      "rustc": "1.100.1 (20ddd0171 2026-11-25)",
+      "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
+      "pass": true
+    }
+  },
+  "verification_commands": [
+    "cargo fmt --all -- --check",
+    "cargo build --workspace --locked",
+    "cargo clippy --workspace --locked --all-targets -- -D warnings",
+    "cargo test --workspace --locked",
+    "python -B -m unittest discover -s tools/release -p 'test_*.py' -v",
+    "python tools/release/package.py --commit 6dfb09595bed570ae392c195c680557c71cecc39 --out <directory>",
+    "cargo tree --locked --package arxide --target <native-target> --edges normal,build --prefix depth --no-dedupe",
+    "cargo test --locked --lib production_features_and_svm_match_pinned_python -- --nocapture",
+    "cargo audit --no-yanked --json",
+    "gitleaks git --redact --log-opts=HEAD",
+    "arxide db migrate",
+    "arxide db migrate --check",
+    "arxide index audit",
+    "arxide index rebuild",
+    "arxide features build"
+  ],
+  "browser": {
+    "candidate": "6dfb09595bed570ae392c195c680557c71cecc39",
+    "report_created_at_utc": "2026-12-11T08:52:42.154967+00:00",
+    "platform": "Windows x64",
+    "source_zip": {
+      "candidate": "6dfb09595bed570ae392c195c680557c71cecc39",
+      "archive": "arxide-0.1.0-rc.1-x86_64-pc-windows-msvc-6dfb09595bed.zip",
+      "archive_sha256": "d90c56bf13323a97a94704bb555477831531c817deaf8b914a92576a3402c0e8",
+      "binary_sha256": "dab0efd6eeb8e80b94fdfa6e3614672238f096ab50114527c5bf28cbcc87e2ca",
+      "target": "x86_64-pc-windows-msvc",
+      "schema_version": 7,
+      "executable_in_browser_tests": "package/arxide-0.1.0-rc.1-x86_64-pc-windows-msvc-6dfb09595bed/arxide.exe",
+      "previous_candidate_binary_sha256": "721af3063d73c5b4e61f9b2124abad27d98c10ecc50fc4d76d043234d002ec27"
+    },
+    "fixture": {
+      "initial_papers_per_suite": 72,
+      "synthetic_accounts": 2,
+      "schema": 7,
+      "initial_corpus_generation": 1
+    },
+    "playwright_version": "1.65.2",
+    "engines": {
+      "chromium": "159.0.8154.6",
+      "webkit": "27.2"
+    },
+    "viewports": [
+      {
+        "width": 360,
+        "height": 800
+      },
+      {
+        "width": 390,
+        "height": 844
+      },
+      {
+        "width": 768,
+        "height": 1024
+      },
+      {
+        "width": 1280,
+        "height": 800
+      }
+    ],
+    "tests": {
+      "core_web": "phase4/browser-results/report.json",
+      "recommendations": "phase5/browser-results/report.json",
+      "ai_reading": "phase6/reading-results/report.json",
+      "operational_pages": "results-phase7/report.json",
+      "keyboard_skip_link": "results-skip-link/report.json"
+    },
+    "native_chromium_zoom": {
+      "core_web": {
+        "engine": "chromium",
+        "desktop_zoom": 200,
+        "viewport_width_before": 1280,
+        "viewport_width_after": 640,
+        "public_routes": 7,
+        "horizontal_overflow": false
+      },
+      "ai_reading": {
+        "browser": "chromium",
+        "zoom_percent": 200,
+        "viewport_width_before": 1280,
+        "viewport_width_after": 640,
+        "no_overflow": true
+      },
+      "operational_pages": {
+        "engine": "chromium",
+        "zoom_percent": 200,
+        "initial_width": 1280,
+        "zoomed_width": 640,
+        "routes": [
+          "/inspect?pid=2611.00001",
+          "/profile",
+          "/stats"
+        ],
+        "no_horizontal_overflow": true
+      }
+    },
+    "keyboard_skip_link_evidence": {
+      "before_fix": {
+        "candidate": "c17b5ad21392930386333a4936214b0cd0a2eff4",
+        "passed": 4,
+        "failed": 4,
+        "report": "../../phase8-c17b5ad/browser/results-skip-link/report.json"
+      },
+      "first_fix": {
+        "candidate": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+        "passed": 8,
+        "failed": 0,
+        "report": "../../phase8-skip-link-fix/browser/results-skip-link/report.json"
+      },
+      "current": {
+        "candidate": "6dfb09595bed570ae392c195c680557c71cecc39",
+        "passed": 8,
+        "failed": 0,
+        "default_keyboard_navigation": "Tab, Enter, Tab",
+        "report": "results-skip-link/report.json"
+      }
+    },
+    "production_https": {
+      "passed": true,
+      "report": "production-https.log",
+      "browser": "chromium",
+      "cookie_attributes": [
+        "Secure",
+        "HttpOnly",
+        "SameSite=Lax"
+      ],
+      "local_trusted_test_proxy": true
+    },
+    "screenshots": {
+      "count": 61,
+      "index": "screenshots.sha256",
+      "visually_reviewed": [
+        "phase4/browser-results/chromium-360-papers.png",
+        "phase4/browser-results/webkit-390-papers.png",
+        "phase4/browser-results/webkit-360-profile.png",
+        "phase4/browser-results/chromium-200-percent.png",
+        "phase5/browser-results/chromium-360-recommendation.png",
+        "phase6/reading-results/chromium-preview-result-360.png",
+        "results-phase7/webkit-detail-390.png",
+        "results-skip-link/webkit-360-skip-link.png"
+      ],
+      "manifest_sha256": "fe882cf570d1f862b9361d73745fbf3ea5aef72876ba3a104678833a656cc48b"
+    },
+    "test_environment": {
+      "browser_engines_headless": true,
+      "ai_browser_responses_simulated": true,
+      "fixture_only": true
+    },
+    "pass": true,
+    "keyboard_results": {
+      "candidate": "6dfb09595bed570ae392c195c680557c71cecc39",
+      "measured_at_utc": "2026-12-11T08:51:04.196Z",
+      "injected_test_attribute": null,
+      "cases": [
+        {
+          "engine": "chromium",
+          "version": "159.0.8154.6",
+          "viewport": {
+            "width": 360,
+            "height": 800
+          },
+          "keyboard_link_navigation": "Tab",
+          "focused_link": "skip link",
+          "active_element_after_enter": "main",
+          "first_tab_in_main": "search input",
+          "horizontal_overflow": false
+        },
+        {
+          "engine": "chromium",
+          "version": "159.0.8154.6",
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "keyboard_link_navigation": "Tab",
+          "focused_link": "skip link",
+          "active_element_after_enter": "main",
+          "first_tab_in_main": "search input",
+          "horizontal_overflow": false
+        },
+        {
+          "engine": "chromium",
+          "version": "159.0.8154.6",
+          "viewport": {
+            "width": 768,
+            "height": 1024
+          },
+          "keyboard_link_navigation": "Tab",
+          "focused_link": "skip link",
+          "active_element_after_enter": "main",
+          "first_tab_in_main": "search input",
+          "horizontal_overflow": false
+        },
+        {
+          "engine": "chromium",
+          "version": "159.0.8154.6",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "keyboard_link_navigation": "Tab",
+          "focused_link": "skip link",
+          "active_element_after_enter": "main",
+          "first_tab_in_main": "search input",
+          "horizontal_overflow": false
+        },
+        {
+          "engine": "webkit",
+          "version": "27.2",
+          "viewport": {
+            "width": 360,
+            "height": 800
+          },
+          "keyboard_link_navigation": "Tab",
+          "focused_link": "skip link",
+          "active_element_after_enter": "main",
+          "first_tab_in_main": "search input",
+          "horizontal_overflow": false
+        },
+        {
+          "engine": "webkit",
+          "version": "27.2",
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "keyboard_link_navigation": "Tab",
+          "focused_link": "skip link",
+          "active_element_after_enter": "main",
+          "first_tab_in_main": "search input",
+          "horizontal_overflow": false
+        },
+        {
+          "engine": "webkit",
+          "version": "27.2",
+          "viewport": {
+            "width": 768,
+            "height": 1024
+          },
+          "keyboard_link_navigation": "Tab",
+          "focused_link": "skip link",
+          "active_element_after_enter": "main",
+          "first_tab_in_main": "search input",
+          "horizontal_overflow": false
+        },
+        {
+          "engine": "webkit",
+          "version": "27.2",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "keyboard_link_navigation": "Tab",
+          "focused_link": "skip link",
+          "active_element_after_enter": "main",
+          "first_tab_in_main": "search input",
+          "horizontal_overflow": false
+        }
+      ],
+      "failures": [],
+      "screenshots_sha256": {
+        "chromium-360-skip-link.png": "cfda90d009356681e897638d2e0bfe8ac9a6e970c9ebc95511aad3d15fbd37ea",
+        "chromium-1280-skip-link.png": "10b7db037e9b94e8f2630587a8fff8daa5c8e16bf4348a129f5bf91cf4633d31",
+        "webkit-360-skip-link.png": "aae01f9f2f8a48980968d126fbce856f5ed0133c61ef7bc9be681162fbf707bf",
+        "webkit-1280-skip-link.png": "7db1805a40f86a35ed0fa2ba2ea5f1ca5becee0ee96ab98d3b9c54e19c82ce81"
+      }
+    }
+  },
+  "performance": {
+    "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+    "binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+    "reports_checked": 50,
+    "pass": true,
+    "scales": {
+      "30k": {
+        "papers": 30000,
+        "corpus_sha256": "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+        "search_max_p95_ms": 8.411,
+        "build_seconds": 3.041221301,
+        "build_peak_rss_kib": 340708,
+        "train_fit_seconds": 0.094283294,
+        "train_total_seconds": 0.133724285,
+        "train_peak_rss_kib": 33236,
+        "recommendation_tag_p95_ms": 7.722,
+        "recommendation_paper_p95_ms": 2.233,
+        "http": {
+          "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+          "checked_at_utc": "2026-12-11T08:41:36.573526+00:00",
+          "binary_version": "arxide 0.1.0-rc.1",
+          "binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+          "cache": "warm, three untimed HTTP requests per fixed scenario",
+          "corpus_sha256": "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+          "scale": 30000,
+          "llm_enabled": false,
+          "environment": {
+            "os": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+            "cpus": 2,
+            "host_logical_cpus": 32,
+            "cpu_affinity": [
+              0,
+              2
+            ],
+            "cpu_quota": 200000,
+            "cpu_period": 100000,
+            "memory_limit_kib": 4194304,
+            "cpu": "Intel(R) Core(TM) i9-14900HX",
+            "host_memory_kib": 16230104,
+            "database_filesystem": "/dev/sdd ext4"
+          },
+          "explain_sqlite_version": "3.45.1",
+          "search_filter": {
+            "days": 9,
+            "candidate_cutoff_utc_unix_seconds": 1796200897,
+            "skip_have": true,
+            "page_size": 25
+          },
+          "mode": "backend",
+          "schema_version": 7,
+          "corpus_generation": 60,
+          "keywords": [
+            {
+              "path": "/?q=transformer&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 2.871,
+              "p95_ms": 3.117,
+              "samples_ms": [
+                2.789,
+                2.756,
+                2.945,
+                2.925,
+                2.639,
+                2.986,
+                3.084,
+                2.871,
+                2.649,
+                2.751,
+                2.792,
+                3.175,
+                3.055,
+                2.661,
+                2.941,
+                2.936,
+                3.117,
+                2.794,
+                2.688,
+                2.969
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=vision+transformer&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 2.02,
+              "p95_ms": 2.139,
+              "samples_ms": [
+                1.901,
+                2.029,
+                1.961,
+                2.043,
+                1.89,
+                1.975,
+                2.02,
+                1.902,
+                1.997,
+                2.036,
+                1.884,
+                2.119,
+                2.139,
+                1.996,
+                2.061,
+                2.029,
+                2.061,
+                2.26,
+                2.135,
+                1.946
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=%22self+supervised%22&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 2.216,
+              "p95_ms": 2.832,
+              "samples_ms": [
+                2.135,
+                2.115,
+                2.276,
+                2.139,
+                2.584,
+                2.832,
+                2.358,
+                2.326,
+                2.207,
+                2.204,
+                2.27,
+                2.216,
+                2.097,
+                2.128,
+                2.112,
+                2.275,
+                2.189,
+                3.026,
+                2.311,
+                2.261
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=reinforcement+learning&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 3.532,
+              "p95_ms": 3.93,
+              "samples_ms": [
+                3.931,
+                3.451,
+                3.529,
+                3.699,
+                3.764,
+                3.602,
+                3.521,
+                3.294,
+                3.447,
+                3.443,
+                3.742,
+                3.233,
+                3.735,
+                3.687,
+                3.532,
+                3.431,
+                3.93,
+                3.632,
+                3.419,
+                3.592
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=diffusion+model%2A&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 7.53,
+              "p95_ms": 8.411,
+              "samples_ms": [
+                7.705,
+                7.378,
+                7.178,
+                7.473,
+                7.731,
+                8.013,
+                7.835,
+                8.109,
+                8.411,
+                7.467,
+                7.852,
+                7.444,
+                7.142,
+                7.53,
+                7.543,
+                7.273,
+                7.161,
+                7.381,
+                8.435,
+                8.115
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=graph+neural+network&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 1.701,
+              "p95_ms": 1.95,
+              "samples_ms": [
+                1.927,
+                1.798,
+                1.923,
+                1.95,
+                1.712,
+                1.673,
+                1.701,
+                1.684,
+                1.681,
+                1.663,
+                1.754,
+                1.731,
+                1.618,
+                1.68,
+                1.765,
+                1.687,
+                1.687,
+                1.841,
+                1.998,
+                1.659
+              ],
+              "min_rows": 15,
+              "max_rows": 15,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=large+language+model&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 5.497,
+              "p95_ms": 5.669,
+              "samples_ms": [
+                5.509,
+                5.547,
+                5.437,
+                5.652,
+                5.653,
+                5.533,
+                5.672,
+                5.669,
+                5.497,
+                5.661,
+                5.457,
+                5.506,
+                5.595,
+                5.479,
+                5.471,
+                4.948,
+                5.387,
+                5.129,
+                5.064,
+                4.958
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=robot+manipulation&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 2.523,
+              "p95_ms": 2.867,
+              "samples_ms": [
+                2.464,
+                2.609,
+                2.484,
+                2.592,
+                2.618,
+                2.541,
+                2.523,
+                2.767,
+                2.486,
+                2.546,
+                2.405,
+                2.546,
+                2.424,
+                2.421,
+                2.397,
+                2.511,
+                2.867,
+                2.896,
+                2.609,
+                2.391
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=contrastive+learning&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 2.01,
+              "p95_ms": 2.146,
+              "samples_ms": [
+                2.036,
+                2.006,
+                1.977,
+                1.95,
+                1.947,
+                2.028,
+                2.146,
+                2.01,
+                1.961,
+                2.133,
+                1.966,
+                2.074,
+                2.034,
+                1.947,
+                2.1,
+                1.98,
+                1.967,
+                2.022,
+                2.178,
+                2.053
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=neural+machine+translation&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 1.489,
+              "p95_ms": 2.102,
+              "samples_ms": [
+                1.467,
+                1.407,
+                1.445,
+                1.394,
+                1.489,
+                1.443,
+                1.392,
+                1.696,
+                1.563,
+                2.102,
+                1.625,
+                1.435,
+                1.711,
+                1.374,
+                1.536,
+                1.532,
+                1.49,
+                1.559,
+                1.434,
+                2.372
+              ],
+              "min_rows": 2,
+              "max_rows": 2,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            }
+          ],
+          "recommendation_http": {
+            "by_tag": {
+              "path": "/?rank=tags&tags=tag_llm&svm_c=0.01&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 7.167,
+              "p95_ms": 7.722,
+              "samples_ms": [
+                7.404,
+                7.397,
+                7.282,
+                7.381,
+                7.346,
+                6.854,
+                7.05,
+                6.924,
+                6.905,
+                7.095,
+                7.08,
+                7.293,
+                7.225,
+                7.722,
+                7.244,
+                6.866,
+                7.806,
+                7.167,
+                6.871,
+                6.912
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": null,
+              "pass": true,
+              "query_plan": null
+            },
+            "by_paper": {
+              "path": "/?rank=pid&pid=2612.15491&svm_c=0.01",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 1.999,
+              "p95_ms": 2.233,
+              "samples_ms": [
+                1.994,
+                2.07,
+                1.851,
+                1.917,
+                1.991,
+                1.85,
+                2.084,
+                2.018,
+                1.991,
+                2.038,
+                1.974,
+                1.875,
+                2.015,
+                2.071,
+                2.278,
+                2.233,
+                2.08,
+                1.999,
+                2.04,
+                1.971
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": null,
+              "pass": true,
+              "query_plan": null
+            }
+          },
+          "pass": true,
+          "query_plans_bundled_sqlite": {
+            "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+            "binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+            "corpus_sha256": "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+            "timed": false,
+            "sqlite_version": "3.54.1",
+            "sqlite_source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+            "sqlite_compile_options": [
+              "ATOMIC_INTRINSICS=1",
+              "COMPILER=gcc-13.3.0",
+              "DEFAULT_AUTOVACUUM",
+              "DEFAULT_CACHE_SIZE=-2000",
+              "DEFAULT_FILE_FORMAT=4",
+              "DEFAULT_FOREIGN_KEYS",
+              "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+              "DEFAULT_MMAP_SIZE=0",
+              "DEFAULT_PAGE_SIZE=4096",
+              "DEFAULT_PCACHE_INITSZ=20",
+              "DEFAULT_RECURSIVE_TRIGGERS",
+              "DEFAULT_SECTOR_SIZE=4096",
+              "DEFAULT_SYNCHRONOUS=2",
+              "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+              "DEFAULT_WAL_SYNCHRONOUS=2",
+              "DEFAULT_WORKER_THREADS=0",
+              "DIRECT_OVERFLOW_READ",
+              "ENABLE_API_ARMOR",
+              "ENABLE_COLUMN_METADATA",
+              "ENABLE_DBSTAT_VTAB",
+              "ENABLE_FTS3",
+              "ENABLE_FTS3_PARENTHESIS",
+              "ENABLE_FTS5",
+              "ENABLE_LOAD_EXTENSION",
+              "ENABLE_RTREE",
+              "ENABLE_STAT4",
+              "HAVE_ISNAN",
+              "MALLOC_SOFT_LIMIT=1024",
+              "MAX_ATTACHED=10",
+              "MAX_COLUMN=2000",
+              "MAX_COMPOUND_SELECT=500",
+              "MAX_DEFAULT_PAGE_SIZE=8192",
+              "MAX_EXPR_DEPTH=1000",
+              "MAX_FUNCTION_ARG=1000",
+              "MAX_LENGTH=1000000000",
+              "MAX_LIKE_PATTERN_LENGTH=50000",
+              "MAX_MMAP_SIZE=0x7fff0000",
+              "MAX_PAGE_COUNT=0xfffffffe",
+              "MAX_PAGE_SIZE=65536",
+              "MAX_SCHEMA=10000000",
+              "MAX_SQL_LENGTH=1000000000",
+              "MAX_TRIGGER_DEPTH=1000",
+              "MAX_VARIABLE_NUMBER=32766",
+              "MAX_VDBE_OP=250000000",
+              "MAX_WORKER_THREADS=8",
+              "MUTEX_PTHREADS",
+              "SOUNDEX",
+              "SYSTEM_MALLOC",
+              "TEMP_STORE=1",
+              "THREADSAFE=1",
+              "USE_URI"
+            ],
+            "keywords": [
+              {
+                "path": "/?q=transformer&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"transformer\"",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=vision+transformer&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"vision\" AND \"transformer\"",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=%22self+supervised%22&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"self supervised\"",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=reinforcement+learning&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"reinforcement\" AND \"learning\"",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=diffusion+model%2A&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"diffusion\" AND \"model\"*",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=graph+neural+network&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"graph\" AND \"neural\" AND \"network\"",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=large+language+model&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"large\" AND \"language\" AND \"model\"",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=robot+manipulation&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"robot\" AND \"manipulation\"",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=contrastive+learning&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"contrastive\" AND \"learning\"",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=neural+machine+translation&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"neural\" AND \"machine\" AND \"translation\"",
+                  1796200897,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              }
+            ],
+            "pass": true
+          }
+        },
+        "index_audit": {
+          "status": "clean",
+          "papers": 30000,
+          "fts_rows": 30000,
+          "missing_in_fts": 0,
+          "extra_in_fts": 0,
+          "content_mismatch": 0,
+          "integrity_check": "ok",
+          "samples": {
+            "missing_in_fts": [],
+            "extra_in_fts": [],
+            "content_mismatch": []
+          }
+        },
+        "build": {
+          "report_version": 1,
+          "command": [
+            "/opt/arxide-bench/cargo-target/release/build/arxide/5a81c2043f055691/out/recommend-5a81c2043f055691",
+            "--operation",
+            "build",
+            "--db",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/30k/arxide.db",
+            "--data-dir",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/30k",
+            "--corpus-sha256",
+            "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+            "--environment",
+            "Ubuntu 24.04.5 WSL2, cgroup v2 2-CPU quota and 4-GiB memory cap, CPU affinity 0,2, ext4 VHDX on NVMe SSD",
+            "--report",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/30k/build.json"
+          ],
+          "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+          "worktree_dirty": false,
+          "measured_at_utc_unix_seconds": 1796978496,
+          "environment": {
+            "description": "Ubuntu 24.04.5 WSL2, cgroup v2 2-CPU quota and 4-GiB memory cap, CPU affinity 0,2, ext4 VHDX on NVMe SSD",
+            "os": "linux",
+            "arch": "x86_64",
+            "logical_cpus": 2,
+            "memory_total_kib": 16230104
+          },
+          "sqlite_version": "3.54.1",
+          "schema_version": 7,
+          "corpus_sha256": "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+          "operation_seconds": 3.041221301,
+          "peak_rss_kib": 340708,
+          "completed": true,
+          "operation": "build",
+          "result": {
+            "status": "built",
+            "generation": 60,
+            "format_version": 1,
+            "papers": 30000,
+            "terms": 20000,
+            "nonzero": 3008206,
+            "bytes": 24880672
+          }
+        },
+        "train": {
+          "report_version": 1,
+          "command": [
+            "/opt/arxide-bench/cargo-target/release/build/arxide/5a81c2043f055691/out/recommend-5a81c2043f055691",
+            "--operation",
+            "train",
+            "--db",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/30k/arxide.db",
+            "--data-dir",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/30k",
+            "--corpus-sha256",
+            "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+            "--environment",
+            "Ubuntu 24.04.5 WSL2, cgroup v2 2-CPU quota and 4-GiB memory cap, CPU affinity 0,2, ext4 VHDX on NVMe SSD",
+            "--user-id",
+            "2",
+            "--tag",
+            "tag_llm",
+            "--report",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/30k/train.json"
+          ],
+          "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+          "worktree_dirty": false,
+          "measured_at_utc_unix_seconds": 1796978496,
+          "environment": {
+            "description": "Ubuntu 24.04.5 WSL2, cgroup v2 2-CPU quota and 4-GiB memory cap, CPU affinity 0,2, ext4 VHDX on NVMe SSD",
+            "os": "linux",
+            "arch": "x86_64",
+            "logical_cpus": 2,
+            "memory_total_kib": 16230104
+          },
+          "sqlite_version": "3.54.1",
+          "schema_version": 7,
+          "corpus_sha256": "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+          "operation_seconds": 0.133724285,
+          "peak_rss_kib": 33236,
+          "completed": true,
+          "operation": "train",
+          "result": {
+            "generation": 60,
+            "format_version": 1,
+            "papers": 30000,
+            "positive_samples": 1500,
+            "c": 0.01,
+            "load_seconds": 0.036507099,
+            "fit_seconds": 0.094283294,
+            "iterations": 15,
+            "converged": true,
+            "status": "converged"
+          }
+        }
+      },
+      "100k": {
+        "papers": 100000,
+        "corpus_sha256": "0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b",
+        "search_max_p95_ms": 21.221,
+        "build_seconds": 11.30315171,
+        "build_peak_rss_kib": 797660,
+        "train_fit_seconds": 0.583406398,
+        "train_total_seconds": 0.707951052,
+        "train_peak_rss_kib": 91392,
+        "recommendation_tag_p95_ms": 19.063,
+        "recommendation_paper_p95_ms": 2.295,
+        "time_pages_p95_ms": [
+          1.561,
+          1.521,
+          1.752
+        ],
+        "detail_p95_ms": 0.39,
+        "concurrency_reads": 100,
+        "concurrency_writes": 40,
+        "concurrency_5xx": 0,
+        "integrity_check": "ok",
+        "foreign_key_check": "ok",
+        "http": {
+          "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+          "checked_at_utc": "2026-12-11T08:41:54.854711+00:00",
+          "binary_version": "arxide 0.1.0-rc.1",
+          "binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+          "cache": "warm, three untimed HTTP requests per fixed scenario",
+          "corpus_sha256": "0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b",
+          "scale": 100000,
+          "llm_enabled": false,
+          "environment": {
+            "os": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+            "cpus": 2,
+            "host_logical_cpus": 32,
+            "cpu_affinity": [
+              0,
+              2
+            ],
+            "cpu_quota": 200000,
+            "cpu_period": 100000,
+            "memory_limit_kib": 4194304,
+            "cpu": "Intel(R) Core(TM) i9-14900HX",
+            "host_memory_kib": 16230104,
+            "database_filesystem": "/dev/sdd ext4"
+          },
+          "explain_sqlite_version": "3.45.1",
+          "search_filter": {
+            "days": 9,
+            "candidate_cutoff_utc_unix_seconds": 1796200915,
+            "skip_have": true,
+            "page_size": 25
+          },
+          "mode": "backend",
+          "schema_version": 7,
+          "corpus_generation": 200,
+          "keywords": [
+            {
+              "path": "/?q=transformer&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 7.039,
+              "p95_ms": 7.487,
+              "samples_ms": [
+                7.279,
+                7.039,
+                15.407,
+                7.487,
+                7.03,
+                7.078,
+                7.172,
+                7.365,
+                6.825,
+                6.928,
+                7.088,
+                6.992,
+                7.001,
+                6.783,
+                6.935,
+                7.336,
+                7.379,
+                6.872,
+                7.21,
+                6.913
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=vision+transformer&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 3.168,
+              "p95_ms": 3.519,
+              "samples_ms": [
+                3.382,
+                3.361,
+                3.667,
+                3.519,
+                3.37,
+                3.005,
+                3.16,
+                3.198,
+                2.988,
+                2.995,
+                3.015,
+                2.963,
+                3.088,
+                3.299,
+                3.213,
+                3.12,
+                3.041,
+                3.213,
+                3.271,
+                3.168
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=%22self+supervised%22&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 4.0,
+              "p95_ms": 4.347,
+              "samples_ms": [
+                4.031,
+                3.957,
+                4.101,
+                3.992,
+                3.691,
+                3.743,
+                3.85,
+                4.126,
+                4.0,
+                4.212,
+                4.115,
+                3.766,
+                3.814,
+                3.84,
+                3.896,
+                4.347,
+                4.129,
+                4.107,
+                4.426,
+                4.083
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=reinforcement+learning&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 9.212,
+              "p95_ms": 9.657,
+              "samples_ms": [
+                9.182,
+                9.353,
+                9.438,
+                9.376,
+                9.445,
+                9.236,
+                9.184,
+                10.071,
+                9.366,
+                9.249,
+                9.093,
+                8.897,
+                9.055,
+                9.013,
+                9.097,
+                9.018,
+                9.212,
+                9.266,
+                9.201,
+                9.657
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=diffusion+model%2A&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 20.456,
+              "p95_ms": 21.221,
+              "samples_ms": [
+                21.216,
+                20.91,
+                20.267,
+                19.538,
+                20.341,
+                20.851,
+                19.867,
+                20.912,
+                20.919,
+                21.221,
+                20.018,
+                20.469,
+                20.068,
+                20.395,
+                21.326,
+                20.456,
+                20.109,
+                20.321,
+                20.541,
+                20.539
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=graph+neural+network&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 3.201,
+              "p95_ms": 3.751,
+              "samples_ms": [
+                3.158,
+                3.046,
+                3.078,
+                3.948,
+                3.454,
+                3.275,
+                3.135,
+                3.312,
+                3.532,
+                3.409,
+                3.154,
+                3.4,
+                3.397,
+                2.938,
+                3.188,
+                3.083,
+                3.092,
+                3.751,
+                3.414,
+                3.201
+              ],
+              "min_rows": 24,
+              "max_rows": 24,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=large+language+model&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 14.845,
+              "p95_ms": 16.954,
+              "samples_ms": [
+                14.416,
+                15.669,
+                16.954,
+                17.232,
+                16.072,
+                15.983,
+                15.728,
+                14.021,
+                15.229,
+                14.616,
+                14.523,
+                14.186,
+                14.977,
+                15.345,
+                14.493,
+                14.408,
+                14.374,
+                14.621,
+                15.362,
+                14.845
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=robot+manipulation&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 4.3,
+              "p95_ms": 4.914,
+              "samples_ms": [
+                4.483,
+                4.433,
+                4.528,
+                4.3,
+                4.158,
+                4.201,
+                4.192,
+                4.449,
+                4.199,
+                4.209,
+                3.968,
+                4.914,
+                4.292,
+                4.404,
+                4.485,
+                4.093,
+                4.33,
+                4.248,
+                4.347,
+                5.091
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=contrastive+learning&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 3.459,
+              "p95_ms": 3.728,
+              "samples_ms": [
+                3.459,
+                3.501,
+                3.353,
+                3.94,
+                3.728,
+                3.271,
+                3.212,
+                3.646,
+                3.372,
+                3.096,
+                3.096,
+                3.342,
+                3.667,
+                3.556,
+                3.427,
+                3.531,
+                3.631,
+                3.462,
+                3.439,
+                3.583
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            },
+            {
+              "path": "/?q=neural+machine+translation&time_filter=9&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 1.823,
+              "p95_ms": 1.939,
+              "samples_ms": [
+                1.934,
+                1.897,
+                1.847,
+                1.846,
+                1.856,
+                1.874,
+                2.003,
+                1.939,
+                1.744,
+                1.759,
+                1.89,
+                1.74,
+                1.759,
+                1.64,
+                1.845,
+                1.796,
+                1.823,
+                1.731,
+                1.742,
+                1.731
+              ],
+              "min_rows": 2,
+              "max_rows": 2,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 300,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "fts_match_path": true
+            }
+          ],
+          "recommendation_http": {
+            "by_tag": {
+              "path": "/?rank=tags&tags=tag_llm&svm_c=0.01&skip_have=yes",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 18.317,
+              "p95_ms": 19.063,
+              "samples_ms": [
+                19.063,
+                18.656,
+                18.682,
+                18.54,
+                18.493,
+                19.18,
+                17.769,
+                17.646,
+                18.455,
+                18.163,
+                18.317,
+                17.645,
+                17.89,
+                18.194,
+                17.446,
+                18.733,
+                18.038,
+                18.965,
+                18.304,
+                18.361
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": null,
+              "pass": true,
+              "query_plan": null
+            },
+            "by_paper": {
+              "path": "/?rank=pid&pid=2612.15491&svm_c=0.01",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 2.12,
+              "p95_ms": 2.295,
+              "samples_ms": [
+                2.12,
+                1.934,
+                2.295,
+                2.178,
+                2.227,
+                2.095,
+                1.938,
+                1.953,
+                2.07,
+                2.302,
+                2.201,
+                2.027,
+                2.125,
+                2.12,
+                2.24,
+                2.177,
+                2.113,
+                2.053,
+                2.126,
+                2.219
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": null,
+              "pass": true,
+              "query_plan": null
+            }
+          },
+          "time_pages": [
+            {
+              "path": "/?rank=time&page_number=1",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 1.429,
+              "p95_ms": 1.561,
+              "samples_ms": [
+                1.613,
+                1.429,
+                1.451,
+                1.397,
+                1.451,
+                1.425,
+                1.453,
+                1.462,
+                1.46,
+                1.482,
+                1.445,
+                1.561,
+                1.406,
+                1.544,
+                1.372,
+                1.407,
+                1.402,
+                1.315,
+                1.236,
+                1.325
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 150,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SEARCH p USING COVERING INDEX papers_updated_idx (updated_at>?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "uses_time_index": true
+            },
+            {
+              "path": "/?rank=time&page_number=2",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 1.331,
+              "p95_ms": 1.521,
+              "samples_ms": [
+                1.267,
+                1.358,
+                1.31,
+                1.228,
+                1.277,
+                1.413,
+                1.347,
+                1.521,
+                1.352,
+                1.331,
+                1.579,
+                1.513,
+                1.289,
+                1.353,
+                1.27,
+                1.312,
+                1.25,
+                1.521,
+                1.367,
+                1.321
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 150,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SEARCH p USING COVERING INDEX papers_updated_idx (updated_at>?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "uses_time_index": true
+            },
+            {
+              "path": "/?rank=time&page_number=100",
+              "warmups": 3,
+              "samples": 20,
+              "p50_ms": 1.464,
+              "p95_ms": 1.752,
+              "samples_ms": [
+                1.438,
+                1.315,
+                1.51,
+                1.541,
+                1.411,
+                1.51,
+                1.563,
+                1.37,
+                1.5,
+                1.796,
+                1.313,
+                1.752,
+                1.386,
+                1.322,
+                1.464,
+                1.353,
+                1.476,
+                1.424,
+                1.728,
+                1.589
+              ],
+              "min_rows": 25,
+              "max_rows": 25,
+              "unexpected_statuses_or_bodies": [],
+              "threshold_p95_ms": 150,
+              "pass": true,
+              "query_plan": [
+                "MATERIALIZE hits",
+                "SEARCH p USING COVERING INDEX papers_updated_idx (updated_at>?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                "SCAN hits",
+                "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                "USE TEMP B-TREE FOR ORDER BY"
+              ],
+              "uses_time_index": true
+            }
+          ],
+          "paper_detail": {
+            "path": "/inspect?pid=2612.15491",
+            "warmups": 3,
+            "samples": 20,
+            "p50_ms": 0.277,
+            "p95_ms": 0.39,
+            "samples_ms": [
+              0.248,
+              0.236,
+              0.229,
+              0.238,
+              0.243,
+              0.367,
+              0.374,
+              0.319,
+              0.317,
+              0.323,
+              0.277,
+              0.277,
+              0.24,
+              0.446,
+              0.289,
+              0.232,
+              0.247,
+              0.203,
+              0.307,
+              0.39
+            ],
+            "min_rows": 1,
+            "max_rows": 1,
+            "unexpected_statuses_or_bodies": [],
+            "threshold_p95_ms": 100,
+            "pass": true,
+            "query_plan": [
+              "SEARCH papers USING INDEX sqlite_autoindex_papers_1 (arxiv_id=?)"
+            ],
+            "uses_arxiv_id_index": true
+          },
+          "concurrency": {
+            "reader_tasks": 20,
+            "background_writer_tasks": 2,
+            "reads": 100,
+            "http_200_reads": 100,
+            "read_p50_ms": 109.74,
+            "read_p95_ms": 216.243,
+            "unexpected_http_5xx": 0,
+            "read_http_statuses": [
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200,
+              200
+            ],
+            "expected_arxiv_ids": [
+              "2611.15844",
+              "2611.23386",
+              "2611.39396",
+              "2611.40377",
+              "2612.13660",
+              "2612.15464",
+              "2612.15465",
+              "2612.15466",
+              "2612.15467",
+              "2612.15470",
+              "2612.15475",
+              "2612.15479",
+              "2612.15482",
+              "2612.15485",
+              "2612.15486",
+              "2612.15487",
+              "2612.15488",
+              "2612.15489",
+              "2612.15490",
+              "2612.15491"
+            ],
+            "tag_associations": [
+              {
+                "tag": "phase8-stress-7670cb5f-0",
+                "writes": 20,
+                "http_statuses": [
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303
+                ],
+                "responses_303": 20,
+                "arxiv_ids": [
+                  "2611.15844",
+                  "2611.23386",
+                  "2611.39396",
+                  "2611.40377",
+                  "2612.13660",
+                  "2612.15464",
+                  "2612.15465",
+                  "2612.15466",
+                  "2612.15467",
+                  "2612.15470",
+                  "2612.15475",
+                  "2612.15479",
+                  "2612.15482",
+                  "2612.15485",
+                  "2612.15486",
+                  "2612.15487",
+                  "2612.15488",
+                  "2612.15489",
+                  "2612.15490",
+                  "2612.15491"
+                ],
+                "matching_associations": 20,
+                "association_match": true
+              },
+              {
+                "tag": "phase8-stress-7670cb5f-1",
+                "writes": 20,
+                "http_statuses": [
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303,
+                  303
+                ],
+                "responses_303": 20,
+                "arxiv_ids": [
+                  "2611.15844",
+                  "2611.23386",
+                  "2611.39396",
+                  "2611.40377",
+                  "2612.13660",
+                  "2612.15464",
+                  "2612.15465",
+                  "2612.15466",
+                  "2612.15467",
+                  "2612.15470",
+                  "2612.15475",
+                  "2612.15479",
+                  "2612.15482",
+                  "2612.15485",
+                  "2612.15486",
+                  "2612.15487",
+                  "2612.15488",
+                  "2612.15489",
+                  "2612.15490",
+                  "2612.15491"
+                ],
+                "matching_associations": 20,
+                "association_match": true
+              }
+            ],
+            "integrity_check": true,
+            "foreign_key_check": true,
+            "pass": true
+          },
+          "pass": true,
+          "query_plans_bundled_sqlite": {
+            "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+            "binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+            "corpus_sha256": "0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b",
+            "timed": false,
+            "sqlite_version": "3.54.1",
+            "sqlite_source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+            "sqlite_compile_options": [
+              "ATOMIC_INTRINSICS=1",
+              "COMPILER=gcc-13.3.0",
+              "DEFAULT_AUTOVACUUM",
+              "DEFAULT_CACHE_SIZE=-2000",
+              "DEFAULT_FILE_FORMAT=4",
+              "DEFAULT_FOREIGN_KEYS",
+              "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+              "DEFAULT_MMAP_SIZE=0",
+              "DEFAULT_PAGE_SIZE=4096",
+              "DEFAULT_PCACHE_INITSZ=20",
+              "DEFAULT_RECURSIVE_TRIGGERS",
+              "DEFAULT_SECTOR_SIZE=4096",
+              "DEFAULT_SYNCHRONOUS=2",
+              "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+              "DEFAULT_WAL_SYNCHRONOUS=2",
+              "DEFAULT_WORKER_THREADS=0",
+              "DIRECT_OVERFLOW_READ",
+              "ENABLE_API_ARMOR",
+              "ENABLE_COLUMN_METADATA",
+              "ENABLE_DBSTAT_VTAB",
+              "ENABLE_FTS3",
+              "ENABLE_FTS3_PARENTHESIS",
+              "ENABLE_FTS5",
+              "ENABLE_LOAD_EXTENSION",
+              "ENABLE_RTREE",
+              "ENABLE_STAT4",
+              "HAVE_ISNAN",
+              "MALLOC_SOFT_LIMIT=1024",
+              "MAX_ATTACHED=10",
+              "MAX_COLUMN=2000",
+              "MAX_COMPOUND_SELECT=500",
+              "MAX_DEFAULT_PAGE_SIZE=8192",
+              "MAX_EXPR_DEPTH=1000",
+              "MAX_FUNCTION_ARG=1000",
+              "MAX_LENGTH=1000000000",
+              "MAX_LIKE_PATTERN_LENGTH=50000",
+              "MAX_MMAP_SIZE=0x7fff0000",
+              "MAX_PAGE_COUNT=0xfffffffe",
+              "MAX_PAGE_SIZE=65536",
+              "MAX_SCHEMA=10000000",
+              "MAX_SQL_LENGTH=1000000000",
+              "MAX_TRIGGER_DEPTH=1000",
+              "MAX_VARIABLE_NUMBER=32766",
+              "MAX_VDBE_OP=250000000",
+              "MAX_WORKER_THREADS=8",
+              "MUTEX_PTHREADS",
+              "SOUNDEX",
+              "SYSTEM_MALLOC",
+              "TEMP_STORE=1",
+              "THREADSAFE=1",
+              "USE_URI"
+            ],
+            "keywords": [
+              {
+                "path": "/?q=transformer&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"transformer\"",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=vision+transformer&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"vision\" AND \"transformer\"",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=%22self+supervised%22&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"self supervised\"",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=reinforcement+learning&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"reinforcement\" AND \"learning\"",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=diffusion+model%2A&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"diffusion\" AND \"model\"*",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=graph+neural+network&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"graph\" AND \"neural\" AND \"network\"",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=large+language+model&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"large\" AND \"language\" AND \"model\"",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=robot+manipulation&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"robot\" AND \"manipulation\"",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=contrastive+learning&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"contrastive\" AND \"learning\"",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?q=neural+machine+translation&time_filter=9&skip_have=yes",
+                "bindings": [
+                  "\"neural\" AND \"machine\" AND \"translation\"",
+                  1796200915,
+                  2,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SCAN paper_fts VIRTUAL TABLE INDEX 0:M4",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "USE TEMP B-TREE FOR ORDER BY",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              }
+            ],
+            "time_pages": [
+              {
+                "path": "/?rank=time&page_number=1",
+                "bindings": [
+                  -9223372036854775808,
+                  null,
+                  26,
+                  0
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SEARCH p USING COVERING INDEX papers_updated_idx (updated_at>?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?rank=time&page_number=2",
+                "bindings": [
+                  -9223372036854775808,
+                  null,
+                  26,
+                  25
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SEARCH p USING COVERING INDEX papers_updated_idx (updated_at>?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              },
+              {
+                "path": "/?rank=time&page_number=100",
+                "bindings": [
+                  -9223372036854775808,
+                  null,
+                  26,
+                  2475
+                ],
+                "query_plan": [
+                  "MATERIALIZE hits",
+                  "SEARCH p USING COVERING INDEX papers_updated_idx (updated_at>?)",
+                  "CORRELATED SCALAR SUBQUERY 1",
+                  "SEARCH tp USING COVERING INDEX tagged_papers_paper_idx (paper_id=?)",
+                  "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+                  "SCAN hits",
+                  "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+                ]
+              }
+            ],
+            "paper_detail": {
+              "path": "/inspect?pid=2612.15491",
+              "bindings": [
+                "2612.15491"
+              ],
+              "query_plan": [
+                "SEARCH papers USING INDEX sqlite_autoindex_papers_1 (arxiv_id=?)"
+              ]
+            },
+            "pass": true
+          }
+        },
+        "index_audit": {
+          "status": "clean",
+          "papers": 100000,
+          "fts_rows": 100000,
+          "missing_in_fts": 0,
+          "extra_in_fts": 0,
+          "content_mismatch": 0,
+          "integrity_check": "ok",
+          "samples": {
+            "missing_in_fts": [],
+            "extra_in_fts": [],
+            "content_mismatch": []
+          }
+        },
+        "build": {
+          "report_version": 1,
+          "command": [
+            "/opt/arxide-bench/cargo-target/release/build/arxide/5a81c2043f055691/out/recommend-5a81c2043f055691",
+            "--operation",
+            "build",
+            "--db",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/100k/arxide.db",
+            "--data-dir",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/100k",
+            "--corpus-sha256",
+            "0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b",
+            "--environment",
+            "Ubuntu 24.04.5 WSL2, cgroup v2 2-CPU quota and 4-GiB memory cap, CPU affinity 0,2, ext4 VHDX on NVMe SSD",
+            "--report",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/100k/build.json"
+          ],
+          "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+          "worktree_dirty": false,
+          "measured_at_utc_unix_seconds": 1796978513,
+          "environment": {
+            "description": "Ubuntu 24.04.5 WSL2, cgroup v2 2-CPU quota and 4-GiB memory cap, CPU affinity 0,2, ext4 VHDX on NVMe SSD",
+            "os": "linux",
+            "arch": "x86_64",
+            "logical_cpus": 2,
+            "memory_total_kib": 16230104
+          },
+          "sqlite_version": "3.54.1",
+          "schema_version": 7,
+          "corpus_sha256": "0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b",
+          "operation_seconds": 11.30315171,
+          "peak_rss_kib": 797660,
+          "completed": true,
+          "operation": "build",
+          "result": {
+            "status": "built",
+            "generation": 200,
+            "format_version": 1,
+            "papers": 100000,
+            "terms": 20000,
+            "nonzero": 10070472,
+            "bytes": 82222484
+          }
+        },
+        "train": {
+          "report_version": 1,
+          "command": [
+            "/opt/arxide-bench/cargo-target/release/build/arxide/5a81c2043f055691/out/recommend-5a81c2043f055691",
+            "--operation",
+            "train",
+            "--db",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/100k/arxide.db",
+            "--data-dir",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/100k",
+            "--corpus-sha256",
+            "0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b",
+            "--environment",
+            "Ubuntu 24.04.5 WSL2, cgroup v2 2-CPU quota and 4-GiB memory cap, CPU affinity 0,2, ext4 VHDX on NVMe SSD",
+            "--user-id",
+            "2",
+            "--tag",
+            "tag_llm",
+            "--report",
+            "/opt/arxide-bench/results/phase8-6402b77-performance/run.lgwEVK/100k/train.json"
+          ],
+          "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+          "worktree_dirty": false,
+          "measured_at_utc_unix_seconds": 1796978514,
+          "environment": {
+            "description": "Ubuntu 24.04.5 WSL2, cgroup v2 2-CPU quota and 4-GiB memory cap, CPU affinity 0,2, ext4 VHDX on NVMe SSD",
+            "os": "linux",
+            "arch": "x86_64",
+            "logical_cpus": 2,
+            "memory_total_kib": 16230104
+          },
+          "sqlite_version": "3.54.1",
+          "schema_version": 7,
+          "corpus_sha256": "0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b",
+          "operation_seconds": 0.707951052,
+          "peak_rss_kib": 91392,
+          "completed": true,
+          "operation": "train",
+          "result": {
+            "generation": 200,
+            "format_version": 1,
+            "papers": 100000,
+            "positive_samples": 1500,
+            "c": 0.01,
+            "load_seconds": 0.12086589,
+            "fit_seconds": 0.583406398,
+            "iterations": 20,
+            "converged": true,
+            "status": "converged"
+          }
+        }
+      }
+    },
+    "ai_http": {
+      "backend_submit_p95_ms": 0.479,
+      "backend_status_p95_ms": 0.277,
+      "preview_status_p95_ms": 0.3,
+      "persisted_backend_jobs": 23,
+      "fixture_provider_calls_reserved": 0
+    },
+    "ai_http_details": {
+      "candidate": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+      "checked_at_utc": "2026-12-11T08:44:10.695672+00:00",
+      "binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+      "environment": {
+        "cgroup": "/sys/fs/cgroup/arxide-phase8-run-1796978647-544",
+        "affinity": [
+          0,
+          2
+        ],
+        "cpu_quota": 200000,
+        "cpu_period": 100000,
+        "memory_limit_bytes": 4294967296
+      },
+      "provider_fixture": "locally resolved hostname rejected before PDF download and provider dispatch",
+      "provider_calls_reserved": 0,
+      "database_credential_plaintext_absent": true,
+      "backend": {
+        "submit": {
+          "warmups": 3,
+          "samples": 20,
+          "p50_ms": 0.35,
+          "p95_ms": 0.479,
+          "samples_ms": [
+            0.348,
+            0.363,
+            0.304,
+            0.35,
+            0.394,
+            0.479,
+            0.33,
+            0.36,
+            0.327,
+            0.324,
+            0.43,
+            0.601,
+            0.344,
+            0.476,
+            0.372,
+            0.328,
+            0.329,
+            0.363,
+            0.369,
+            0.338
+          ],
+          "threshold_ms": 500,
+          "unexpected_responses": 0,
+          "pass": true,
+          "persisted_jobs": 23,
+          "worker_terminal_states": [
+            [
+              "failed",
+              "invalid_base_url"
+            ]
+          ]
+        },
+        "status": {
+          "warmups": 3,
+          "samples": 20,
+          "p50_ms": 0.185,
+          "p95_ms": 0.277,
+          "samples_ms": [
+            0.153,
+            0.171,
+            0.155,
+            0.154,
+            0.139,
+            0.277,
+            0.189,
+            0.204,
+            0.156,
+            0.234,
+            0.185,
+            0.292,
+            0.238,
+            0.196,
+            0.203,
+            0.241,
+            0.17,
+            0.253,
+            0.185,
+            0.181
+          ],
+          "threshold_ms": 500,
+          "unexpected_responses": 0,
+          "pass": true,
+          "read_only": true,
+          "query_plan": [
+            "SEARCH jobs USING INTEGER PRIMARY KEY (rowid=?)"
+          ]
+        },
+        "anonymous_denied": true
+      },
+      "preview": {
+        "status": {
+          "warmups": 3,
+          "samples": 20,
+          "p50_ms": 0.095,
+          "p95_ms": 0.3,
+          "samples_ms": [
+            0.092,
+            0.301,
+            0.135,
+            0.095,
+            0.267,
+            0.125,
+            0.093,
+            0.095,
+            0.09,
+            0.078,
+            0.3,
+            0.129,
+            0.095,
+            0.108,
+            0.092,
+            0.078,
+            0.099,
+            0.08,
+            0.071,
+            0.088
+          ],
+          "threshold_ms": 500,
+          "unexpected_responses": 0,
+          "pass": true,
+          "read_only": true,
+          "query_plan": [
+            "SEARCH jobs USING INTEGER PRIMARY KEY (rowid=?)"
+          ]
+        },
+        "rejected_advance_ms": 0.975,
+        "separate_anonymous_session_denied": true,
+        "cross_mode_denied": true
+      },
+      "pass": true,
+      "query_plans_bundled_sqlite": {
+        "commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+        "binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+        "timed": false,
+        "sqlite_version": "3.54.1",
+        "sqlite_source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+        "backend": {
+          "job_id": 1,
+          "query_plan": [
+            "SEARCH jobs USING INTEGER PRIMARY KEY (rowid=?)"
+          ]
+        },
+        "preview": {
+          "job_id": 24,
+          "query_plan": [
+            "SEARCH jobs USING INTEGER PRIMARY KEY (rowid=?)"
+          ]
+        },
+        "pass": true
+      }
+    },
+    "evidence_manifest_sha256": "88446678585ac608f89accb04aa8ea5ee49961d0750bb4a0478ad6f1052d5e6e",
+    "sqlite_version": "3.54.1"
+  },
+  "binary_identity": {
+    "measured_commit": "6402b77e52386a2a49cfbf8742ac3edfb204883a",
+    "final_package_commit": "6dfb09595bed570ae392c195c680557c71cecc39",
+    "changed_paths": [
+      "tools/release/package.py",
+      "tools/release/test_package.py"
+    ],
+    "compare_exit_code": 0,
+    "measured_binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+    "final_binary_sha256": "a2bcb67322385cf8f2ada27810ce8f22712ee1937469bd78939ef2777fdf0575",
+    "final_archive": "arxide-0.1.0-rc.1-x86_64-unknown-linux-gnu-6dfb09595bed.zip",
+    "final_archive_sha256": "417fed29b80086dcd14f024f8541508215d8707c3232ac7e22eedcec7cf8250e",
+    "checked_at_utc": "2026-12-11T08:50:26.9641417Z"
+  },
+  "migration": {
+    "windows_paths": [
+      {
+        "from": 0,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 0,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 1,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 0,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 2,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 3,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 4,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 5,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 6,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 7,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      }
+    ],
+    "linux_paths": [
+      {
+        "from": 0,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 0,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 1,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 0,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 2,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 3,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 4,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 5,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 6,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      },
+      {
+        "from": 7,
+        "to": 7,
+        "audit_clean": true,
+        "fixture_papers_preserved": 1,
+        "foreign_keys_and_integrity": true
+      }
+    ],
+    "windows_legacy_fixtures": {
+      "baseline": {
+        "dry_run_no_mutations": true,
+        "exact_report_match": true,
+        "repeat_no_mutations": true,
+        "papers": 10,
+        "mapped_users": 2,
+        "unmapped_users": 1,
+        "export_issues": 0,
+        "tag_associations": 5,
+        "index_before": "clean",
+        "index_after": "clean",
+        "index_rebuilt_rows": 10,
+        "features": {
+          "status": "built",
+          "generation": 1,
+          "format_version": 1,
+          "papers": 10,
+          "terms": 0,
+          "nonzero": 0,
+          "bytes": 188
+        }
+      },
+      "anomalies": {
+        "dry_run_no_mutations": true,
+        "exact_report_match": true,
+        "repeat_no_mutations": true,
+        "papers": 10,
+        "mapped_users": 2,
+        "unmapped_users": 2,
+        "export_issues": 19,
+        "tag_associations": 2,
+        "index_before": "clean",
+        "index_after": "clean",
+        "index_rebuilt_rows": 10,
+        "features": {
+          "status": "built",
+          "generation": 1,
+          "format_version": 1,
+          "papers": 10,
+          "terms": 0,
+          "nonzero": 0,
+          "bytes": 188
+        }
+      }
+    },
+    "linux_legacy_fixtures": {
+      "baseline": {
+        "dry_run_no_mutations": true,
+        "exact_report_match": true,
+        "repeat_no_mutations": true,
+        "papers": 10,
+        "mapped_users": 2,
+        "unmapped_users": 1,
+        "export_issues": 0,
+        "tag_associations": 5,
+        "fts_before": {
+          "status": "clean",
+          "papers": 10,
+          "fts_rows": 10,
+          "missing_in_fts": 0,
+          "extra_in_fts": 0,
+          "content_mismatch": 0,
+          "integrity_check": "ok",
+          "samples": {
+            "missing_in_fts": [],
+            "extra_in_fts": [],
+            "content_mismatch": []
+          }
+        },
+        "fts_after": {
+          "status": "clean",
+          "papers": 10,
+          "fts_rows": 10,
+          "missing_in_fts": 0,
+          "extra_in_fts": 0,
+          "content_mismatch": 0,
+          "integrity_check": "ok",
+          "samples": {
+            "missing_in_fts": [],
+            "extra_in_fts": [],
+            "content_mismatch": []
+          }
+        },
+        "fts_rebuilt_rows": 10,
+        "features": {
+          "status": "built",
+          "generation": 1,
+          "format_version": 1,
+          "papers": 10,
+          "terms": 0,
+          "nonzero": 0,
+          "bytes": 188
+        }
+      },
+      "anomalies": {
+        "dry_run_no_mutations": true,
+        "exact_report_match": true,
+        "repeat_no_mutations": true,
+        "papers": 10,
+        "mapped_users": 2,
+        "unmapped_users": 2,
+        "export_issues": 19,
+        "tag_associations": 2,
+        "fts_before": {
+          "status": "clean",
+          "papers": 10,
+          "fts_rows": 10,
+          "missing_in_fts": 0,
+          "extra_in_fts": 0,
+          "content_mismatch": 0,
+          "integrity_check": "ok",
+          "samples": {
+            "missing_in_fts": [],
+            "extra_in_fts": [],
+            "content_mismatch": []
+          }
+        },
+        "fts_after": {
+          "status": "clean",
+          "papers": 10,
+          "fts_rows": 10,
+          "missing_in_fts": 0,
+          "extra_in_fts": 0,
+          "content_mismatch": 0,
+          "integrity_check": "ok",
+          "samples": {
+            "missing_in_fts": [],
+            "extra_in_fts": [],
+            "content_mismatch": []
+          }
+        },
+        "fts_rebuilt_rows": 10,
+        "features": {
+          "status": "built",
+          "generation": 1,
+          "format_version": 1,
+          "papers": 10,
+          "terms": 0,
+          "nonzero": 0,
+          "bytes": 188
+        }
+      }
+    },
+    "linux_previous_binary_sha256": "c2310b918c2f571419e144f40bbf70d9984f982a54a665e9ba4ad57b7a4ebfe4",
+    "linux_upgrade_and_rollback": {
+      "from_schema": 5,
+      "upgraded_schema": 7,
+      "data_preserved_on_upgrade": true,
+      "previous_binary_refuses_upgraded_schema": true,
+      "pre_upgrade_snapshot_sha256": "8a47c5544b13cb0329e1fdfcb0a42604d46e2187f1807ebdc2f2fdc76bbf49dc",
+      "snapshot_data_restored": true,
+      "restored_fts": {
+        "status": "clean",
+        "papers": 10,
+        "fts_rows": 10,
+        "missing_in_fts": 0,
+        "extra_in_fts": 0,
+        "content_mismatch": 0,
+        "integrity_check": "ok",
+        "samples": {
+          "missing_in_fts": [],
+          "extra_in_fts": [],
+          "content_mismatch": []
+        }
+      },
+      "restored_features": {
+        "status": "built",
+        "generation": 1,
+        "format_version": 1,
+        "papers": 10,
+        "terms": 0,
+        "nonzero": 0,
+        "bytes": 188
+      }
+    },
+    "windows_wal_recovery": {
+      "snapshot_sha256": "1ddf8930e396108c2b7600dc37939b8860d8004891ffe9b5578ef58dfee37f3a",
+      "failure": {
+        "batch": 2,
+        "committed_batches": 1,
+        "error_code": "database_error",
+        "file": "papers.jsonl",
+        "line_end": 502,
+        "line_start": 501
+      },
+      "committed_batches_after_failure": 1,
+      "restored_state": {
+        "authors": 3,
+        "categories": 1,
+        "corpus_generation": 1,
+        "foreign_key_violations": 0,
+        "legacy_account_claims": 1,
+        "paper_authors": 3,
+        "paper_categories": 3,
+        "paper_fts": 3,
+        "papers": 3,
+        "schema_version": 7,
+        "tagged_papers": 2,
+        "tags": 1,
+        "users": 1
+      },
+      "final_state": {
+        "authors": 502,
+        "categories": 1,
+        "corpus_generation": 3,
+        "foreign_key_violations": 0,
+        "legacy_account_claims": 2,
+        "paper_authors": 505,
+        "paper_categories": 505,
+        "paper_fts": 505,
+        "papers": 505,
+        "schema_version": 7,
+        "tagged_papers": 4,
+        "tags": 2,
+        "users": 2
+      },
+      "wal_present": true,
+      "pass": true
+    },
+    "linux_wal_recovery": {
+      "snapshot_sha256": "69a170cd2a5e9bfe8a53a044dfc4b4362d93276d0e4e747fc3fe6de066379b4b",
+      "failure": {
+        "batch": 2,
+        "committed_batches": 1,
+        "error_code": "database_error",
+        "file": "papers.jsonl",
+        "line_end": 502,
+        "line_start": 501
+      },
+      "committed_batches_after_failure": 1,
+      "restored_state": {
+        "authors": 3,
+        "categories": 1,
+        "corpus_generation": 1,
+        "foreign_key_violations": 0,
+        "legacy_account_claims": 1,
+        "paper_authors": 3,
+        "paper_categories": 3,
+        "paper_fts": 3,
+        "papers": 3,
+        "schema_version": 7,
+        "tagged_papers": 2,
+        "tags": 1,
+        "users": 1
+      },
+      "final_state": {
+        "authors": 502,
+        "categories": 1,
+        "corpus_generation": 3,
+        "foreign_key_violations": 0,
+        "legacy_account_claims": 2,
+        "paper_authors": 505,
+        "paper_categories": 505,
+        "paper_fts": 505,
+        "papers": 505,
+        "schema_version": 7,
+        "tagged_papers": 4,
+        "tags": 2,
+        "users": 2
+      },
+      "wal_present": true,
+      "pass": true
+    }
+  },
+  "offline_quality_reference": {
+    "papers": 300,
+    "recommendation_queries": 13,
+    "min_spearman": 1.0,
+    "mean_top20_jaccard": 1.0,
+    "max_idf_absolute_error": 4.441e-16,
+    "max_vector_component_absolute_error": 1.486e-08,
+    "max_l2_norm_absolute_error": 1.604e-08
+  },
+  "optional_services": {
+    "unconfigured_startup": {
+      "optional_config": {
+        "mail": "smtp_unconfigured",
+        "thumbnails": "renderer_unconfigured"
+      },
+      "readiness": "ready",
+      "core_routes": {
+        "/": 200,
+        "/stats": 200,
+        "/profile": 200,
+        "/inspect?pid=2611.00001": 200
+      },
+      "credentials_absent_from_logs": true
+    },
+    "mail_preview_and_queue": {
+      "search_features_rebuilt": 72,
+      "default_window_complete_utc_days": 3,
+      "dry_run_previews": 2,
+      "papers_per_preview": [
+        20,
+        20
+      ],
+      "all_previews_within_window": true,
+      "labelled_papers_excluded": true,
+      "invalid_email_skipped": 1,
+      "insufficient_tags_skipped": 1,
+      "dry_run_enqueued_zero": true,
+      "first_enqueue": 2,
+      "repeat_enqueue": 0,
+      "targeted_retry_and_sent_protection": true,
+      "legacy_transfer_rejection_protected": true,
+      "redacted_diagnostics": true
+    },
+    "phase7_poppler_render": {
+      "paper": "1706.03762",
+      "version": 1,
+      "first_page_png_size": [
+        248,
+        320
+      ],
+      "png_bytes": 30162,
+      "production_worker": true,
+      "read_only_image_serving": true,
+      "corrupt_png_returns_404_with_text_intact": true,
+      "cache_clean_and_requeue": true
+    }
+  },
+  "preview_timeout": {
+    "config": "src/config.rs",
+    "provider_timeout_ms": 45000,
+    "request_timeout_ms": 60000,
+    "mock_timeout_test": "web::ai::tests::preview_rate_limit_and_unknown_results_follow_the_http_contract",
+    "pass": true,
+    "scope": "default configuration checked in source, timeout and retries exercised with in-process provider and reduced deadline"
+  },
+  "security": {
+    "gitleaks_version": "8.30.1",
+    "phase8_findings": 0,
+    "history_findings": 2,
+    "history_triage": [
+      {
+        "commit": "adf9d46280c85f47a34a94acbb441f741426529f",
+        "file": "tests/config.rs",
+        "line": 120,
+        "rule": "generic-api-key",
+        "classification": "invalid master key used by a config unit test"
+      }
+    ],
+    "rustsec_advisory_revision": "3313d9b0274512ad02bcc95ae9196e20c70e263d",
+    "vulnerabilities": 0,
+    "informational": [
+      "RUSTSEC-2026-0192"
+    ],
+    "yanked_registry_lookup": "earlier lookup timed out; advisory recheck used --no-yanked"
+  },
+  "pending_ac005": {
+    "sample_version": "arxide-rc-eval-v1",
+    "corpus_sha256": "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+    "manifest_sha256": "a055c8f560f32ba46f1ec319dc778050c22d7738b9b59f113f3534b2fc647f4b",
+    "classification": {
+      "rows": 210,
+      "reviewed": 0,
+      "sha256": "e39780836a175280314f113527497b9ae078a9c8552609e98673e13a8ec65e47"
+    },
+    "faithfulness": {
+      "rows": 108,
+      "reviewed": 0,
+      "sha256": "83ee4d306262a2d5d5b7f0d2c6cc1952342ada7f21d044c4baade74689590c92"
+    },
+    "strict_provider_smoke": "pending_no_authorized_test_credentials",
+    "human_quality_gate": "pending_human_annotations_and_model_results"
+  },
+  "local_evidence": {
+    "base": "%LOCALAPPDATA%/Arxide/verification",
+    "manifest": "phase8-6dfb095/evidence.sha256",
+    "manifest_entry_paths_relative_to": "%LOCALAPPDATA%/Arxide/verification",
+    "manifest_sha256": "add19d0bb5d6d3f5f568ba4451a70fc45b1066549d270fb34240f31764cf41e4",
+    "files": 255,
+    "browser": "phase8-6dfb095/browser/browser-summary.json",
+    "performance": "phase8-6402b77/performance/performance-summary.json",
+    "quality_review": "quality-arxide-rc-eval-v1/README.md"
+  }
+}
