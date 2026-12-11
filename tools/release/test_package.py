@@ -16,26 +16,46 @@ from package import (
 
 
 class ReleasePackageTests(unittest.TestCase):
-    def test_dependency_graph_matches_the_binary_build(self):
-        def dependency(package, kind=None):
-            return {"pkg": package, "dep_kinds": [{"kind": kind}]}
-
-        metadata = {"resolve": {"root": "arxide", "nodes": [
-            {"id": "arxide", "deps": [
-                dependency("normal"), dependency("tools", "build"), dependency("test", "dev"),
-            ]},
-            {"id": "normal", "deps": [dependency("optional")]},
-            {"id": "tools", "deps": [dependency("normal")]},
-            {"id": "optional", "deps": []},
-            {"id": "test", "deps": []},
-            {"id": "arxide-spikes", "deps": [dependency("optional")]},
-        ]}}
-        built = {"arxide", "normal", "tools"}
-        self.assertEqual(production_graph(metadata, built), {
-            "arxide": {"normal", "tools"}, "normal": set(), "tools": {"normal"},
+    def test_dependency_graph_uses_production_edges_between_built_crates(self):
+        packages = {
+            "application": {"name": "arxide", "version": "0.1.0-rc.1"},
+            "template-library": {"name": "template", "version": "1.0.0"},
+            "serde-library": {"name": "serde", "version": "1.0.1"},
+            "build-tool": {"name": "tool", "version": "2.0.0"},
+        }
+        tree = "\n".join((
+            "0 arxide v0.1.0-rc.1 (source path with spaces)",
+            "1 template v1.0.0",
+            "1 serde v1.0.1",
+            "1 tool v2.0.0",
+            "2 serde v1.0.1",
+        ))
+        self.assertEqual(production_graph(tree, packages, set(packages), "application"), {
+            "application": {"template-library", "serde-library", "build-tool"},
+            "template-library": set(),
+            "serde-library": set(),
+            "build-tool": {"serde-library"},
         })
-        with self.assertRaises(PackageError):
-            production_graph(metadata, built | {"unexpected"})
+
+    def test_dependency_graph_rejects_inconsistent_build_artifacts(self):
+        packages = {
+            "arxide": {"name": "arxide", "version": "0.1.0-rc.1"},
+            "serde": {"name": "serde", "version": "1.0.1"},
+        }
+        root = "0 arxide v0.1.0-rc.1"
+        with self.assertRaisesRegex(PackageError, "missing packages from the binary build: serde"):
+            production_graph(root, packages, set(packages), "arxide")
+        with self.assertRaisesRegex(PackageError, "absent from the binary build: serde 1.0.1"):
+            production_graph(root + "\n1 serde v1.0.1", packages, {"arxide"}, "arxide")
+
+    def test_dependency_graph_rejects_same_name_and_version_from_distinct_sources(self):
+        packages = {
+            "arxide": {"name": "arxide", "version": "0.1.0-rc.1"},
+            "registry+origin#serde@1.0.1": {"name": "serde", "version": "1.0.1"},
+            "git+origin#serde@1.0.1": {"name": "serde", "version": "1.0.1"},
+        }
+        with self.assertRaisesRegex(PackageError, "multiple Cargo sources for serde 1.0.1"):
+            production_graph("0 arxide v0.1.0-rc.1", packages, set(packages), "arxide")
 
     def test_zip_contains_a_runnable_binary_and_matching_checksums(self):
         with tempfile.TemporaryDirectory() as temporary:

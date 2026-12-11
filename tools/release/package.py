@@ -123,24 +123,43 @@ def build(source: Path, target_dir: Path, root_id: str, target: str) -> tuple[Pa
     return verify_build_artifact(executable, built, root_id, target_dir, target), built
 
 
-def production_graph(metadata: dict, built: set[str]) -> dict[str, set[str]]:
-    # Metadata can include features enabled by other workspace members. Use the
-    # binary build's artifact IDs to narrow the platform-filtered normal/build graph.
-    nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
+def production_graph(
+    tree: str, packages: dict[str, dict], built: set[str], root_id: str,
+) -> dict[str, set[str]]:
+    # The selected build can enable fewer features than workspace metadata.
+    # Resolve the package-scoped tree back to the IDs Cargo actually built.
+    package_ids = {}
+    for package_id in sorted(built):
+        package = packages.get(package_id)
+        if package is None:
+            raise PackageError(f"Cargo metadata is missing a built package: {package_id}")
+        name, version = package["name"], package["version"]
+        key = (name, version)
+        if key in package_ids:
+            raise PackageError(f"multiple Cargo sources for {name} {version} in the binary build")
+        package_ids[key] = package_id
+
     graph: dict[str, set[str]] = {}
-    pending = [metadata["resolve"]["root"]]
-    while pending:
-        package_id = pending.pop()
-        if package_id in graph:
-            continue
-        dependencies = {
-            dep["pkg"] for dep in nodes[package_id]["deps"]
-            if dep["pkg"] in built and any(kind["kind"] in (None, "build") for kind in dep["dep_kinds"])
-        }
-        graph[package_id] = dependencies
-        pending.extend(dependencies)
+    parents: list[str] = []
+    for line in tree.splitlines():
+        match = re.fullmatch(r"([0-9]+) (\S+) v(\S+)(?: .*)?", line)
+        if match is None:
+            raise PackageError(f"unexpected Cargo dependency tree row: {line}")
+        level, name, version = match.groups()
+        depth = int(level)
+        package_id = package_ids.get((name, version))
+        if package_id is None:
+            raise PackageError(f"Cargo tree includes a package absent from the binary build: {name} {version}")
+        if depth > len(parents) or (depth == 0 and (graph or package_id != root_id)):
+            raise PackageError("invalid root or depth in the Cargo dependency tree")
+        del parents[depth:]
+        graph.setdefault(package_id, set())
+        if parents:
+            graph[parents[-1]].add(package_id)
+        parents.append(package_id)
     if graph.keys() != built:
-        raise PackageError("Cargo metadata does not account for every package in the binary build")
+        missing = ", ".join(sorted(built - graph.keys()))
+        raise PackageError(f"Cargo tree is missing packages from the binary build: {missing}")
     return graph
 
 
@@ -169,11 +188,11 @@ def license_files(package: dict) -> dict[str, Path]:
 
 
 def sbom(
-    source: Path, metadata: dict, built: set[str], binary_sha: str, files: dict[str, Path],
+    source: Path, metadata: dict, built: set[str], tree: str, binary_sha: str, files: dict[str, Path],
 ) -> dict:
     root_id = metadata["resolve"]["root"]
     packages = {package["id"]: package for package in metadata["packages"]}
-    graph = production_graph(metadata, built)
+    graph = production_graph(tree, packages, built, root_id)
     with (source / "Cargo.lock").open("rb") as handle:
         lock = tomllib.load(handle)
     checksums = {
@@ -302,6 +321,10 @@ def package(root: Path, commit: str, out: Path, target_dir: Path, work: Path) ->
     version = project["version"]
     if project["name"] != "arxide" or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+", version):
         raise PackageError("expected an Arxide release candidate version")
+    tree = text([
+        "cargo", "tree", "--locked", "--package", "arxide", "--target", target,
+        "--edges", "normal,build", "--prefix", "depth", "--format", " {p}", "--no-dedupe", "--color", "never",
+    ], source)
     binary, built = build(source, target_dir, root_id, target)
     binary = Path(shutil.copy2(binary, work / binary.name))
     migrations = verify_binary(binary, version, source, work)
@@ -316,7 +339,7 @@ def package(root: Path, commit: str, out: Path, target_dir: Path, work: Path) ->
     binary_sha = sha256(binary)
     files[binary.name] = binary
     files["MIGRATIONS.json"] = write_json(work / "MIGRATIONS.json", migrations)
-    files["SBOM.cdx.json"] = write_json(work / "SBOM.cdx.json", sbom(source, metadata, built, binary_sha, files))
+    files["SBOM.cdx.json"] = write_json(work / "SBOM.cdx.json", sbom(source, metadata, built, tree, binary_sha, files))
     files["VERSION.json"] = write_json(work / "VERSION.json", {
         "format_version": 1,
         "name": "arxide",
