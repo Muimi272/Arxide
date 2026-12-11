@@ -1,0 +1,226 @@
+{
+  "candidate": "c36503b66c3f15574aadd8394c13aaec44e613cb",
+  "checked_at_utc": "2026-12-11T03:08:26.3263235+00:00",
+  "schema": 6,
+  "windows": {
+    "platform": "windows",
+    "candidate": "c36503b66c3f15574aadd8394c13aaec44e613cb",
+    "stage": 6,
+    "tests_passed": 134.0,
+    "pass": true
+  },
+  "linux": {
+    "platform": "linux",
+    "candidate": "c36503b66c3f15574aadd8394c13aaec44e613cb",
+    "stage": 6,
+    "tests_passed": 135,
+    "pass": true
+  },
+  "upgrade": {
+    "from_schema": 5,
+    "to_schema": 6,
+    "old_binary_sha256": "c2310b918c2f571419e144f40bbf70d9984f982a54a665e9ba4ad57b7a4ebfe4",
+    "candidate_binary_sha256": "78032e5ea7d08c7b042f7210294c59588d39c0c49dff8a76d26439bd95c46e7c",
+    "data_checks": [
+      "ai_labels",
+      "ai_results",
+      "associations",
+      "attempts",
+      "claims",
+      "corpus_generation",
+      "fts",
+      "jobs",
+      "labels",
+      "llm_settings",
+      "migrations",
+      "papers",
+      "tag_counts",
+      "tags",
+      "users"
+    ],
+    "rows_identical": true,
+    "migrations_preserved": true,
+    "legacy_result_hidden_by_mode": true,
+    "sqlite_integrity": "ok",
+    "foreign_key_violations": 0,
+    "fts_audit": {
+      "status": "clean",
+      "papers": 10,
+      "fts_rows": 10,
+      "missing_in_fts": 0,
+      "extra_in_fts": 0,
+      "content_mismatch": 0,
+      "integrity_check": "ok",
+      "samples": {
+        "missing_in_fts": [],
+        "extra_in_fts": [],
+        "content_mismatch": []
+      }
+    }
+  },
+  "browser": {
+    "candidate": "c36503b66c3f15574aadd8394c13aaec44e613cb",
+    "measured_at_utc": "2026-12-11T03:07:19.142Z",
+    "cases": [
+      {
+        "mode": "backend",
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "viewports": [
+          {
+            "width": 360,
+            "height": 800
+          },
+          {
+            "width": 390,
+            "height": 844
+          },
+          {
+            "width": 768,
+            "height": 1024
+          },
+          {
+            "width": 1280,
+            "height": 800
+          }
+        ],
+        "role_checks": true,
+        "settings_csrf": true,
+        "settings_saved": true,
+        "no_overflow": true,
+        "credentials_absent_from_rendered_html": true
+      },
+      {
+        "mode": "backend",
+        "engine": "webkit",
+        "version": "27.2",
+        "viewports": [
+          {
+            "width": 360,
+            "height": 800
+          },
+          {
+            "width": 390,
+            "height": 844
+          },
+          {
+            "width": 768,
+            "height": 1024
+          },
+          {
+            "width": 1280,
+            "height": 800
+          }
+        ],
+        "role_checks": true,
+        "settings_csrf": true,
+        "settings_saved": true,
+        "no_overflow": true,
+        "credentials_absent_from_rendered_html": true
+      },
+      {
+        "mode": "preview",
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "viewports": [
+          {
+            "width": 360,
+            "height": 800
+          },
+          {
+            "width": 390,
+            "height": 844
+          },
+          {
+            "width": 768,
+            "height": 1024
+          },
+          {
+            "width": 1280,
+            "height": 800
+          }
+        ],
+        "keyboard_focus": true,
+        "no_overflow": true,
+        "no_external_requests": true,
+        "invalid_input_server": true,
+        "empty_key_stopped_ui": true,
+        "auth_stop_and_rate_limit_with_browser_response_fixture": true,
+        "simulated_success_source": "original_abstract",
+        "same_origin_secret_request_body_only": true,
+        "refresh_clears_credentials": true
+      },
+      {
+        "mode": "preview",
+        "engine": "webkit",
+        "version": "27.2",
+        "viewports": [
+          {
+            "width": 360,
+            "height": 800
+          },
+          {
+            "width": 390,
+            "height": 844
+          },
+          {
+            "width": 768,
+            "height": 1024
+          },
+          {
+            "width": 1280,
+            "height": 800
+          }
+        ],
+        "keyboard_focus": true,
+        "no_overflow": true,
+        "no_external_requests": true,
+        "invalid_input_server": true,
+        "empty_key_stopped_ui": true,
+        "auth_stop_and_rate_limit_with_browser_response_fixture": true,
+        "simulated_success_source": "original_abstract",
+        "same_origin_secret_request_body_only": true,
+        "refresh_clears_credentials": true
+      }
+    ],
+    "screenshots_sha256": {
+      "chromium-settings-360.png": "efc2b6512872b074705f25040596ab70ecfc4127b73662ff84d1a0a8b426ea12",
+      "chromium-settings-390.png": "869678afdc9d09bac566b122995f8073703ce9180d1f370c52767953baf010b8",
+      "chromium-settings-768.png": "6f9fd7018f1955874f3f55cf7b52cdee255d03fb91ee22f0fb5905a3ad34ba95",
+      "chromium-settings-1280.png": "6cbd4f52c9df2ebc7b6b3f9dbd74fc7b9a8e9636ca734f35aede1077fb0f2da3",
+      "webkit-settings-360.png": "260d497378778c218eab8afecd4c29af5c80da74424ce576a8823e01d1af34fa",
+      "webkit-settings-390.png": "21fb032d1d78fb4b3c2b08e1f02f74319a6c54c1a5e8ad7cb9ffe09a76ab416c",
+      "webkit-settings-768.png": "8376d475089182718b2a453dab3c7f4a232440d0c98c52b07adea066fe33b522",
+      "webkit-settings-1280.png": "4e8fc07e510a7caf511037fae23b7007c70a17ace85c225254e40e656037ea3d",
+      "chromium-preview-360.png": "43d80c7f7cccba3806412a4859f927154ff9c38543d29ef7d6cf3e4f89109c99",
+      "chromium-preview-390.png": "cc039207936e99a6a2a5efd8d0a46d1e07b5827f672c2f159b214c96f16cadc7",
+      "chromium-preview-768.png": "bcb3d59f8cbf0a844d503cd63b3ae036fedba8b28e76c65e21032241d5e3570e",
+      "chromium-preview-1280.png": "0a97ee26b201bd89a8118a82430d9875b9d601e4800a4e7a0936b2e8be569244",
+      "chromium-preview-result-360.png": "85e2bf2bc0fccdbfaedfcc257adf65c7c7e96bbd05f7c83fdd8564771a5fcc7c",
+      "chromium-preview-result-1280.png": "09406ee5d65d50c269f2446920fe774b6aff13c727991b28abfe04fbd5ad3457",
+      "webkit-preview-360.png": "5556479d7553b7d3cfd434f69e0e9aebb39012d542784c21569e7bb75e2013a6",
+      "webkit-preview-390.png": "3331efa60a7e39c49dfb57727652b5e5917dcb01797ed2480405e1b592ddcd1e",
+      "webkit-preview-768.png": "cb1090957dee09f286a343dfb415e060cd7f1becd8292089382ee26dea27c63b",
+      "webkit-preview-1280.png": "cb50d6f17844d84bd1b115298705c2185bb6780b8ef16987ad24830feaee28bf",
+      "webkit-preview-result-360.png": "c3f2e4ab9da5d503ad48f0e77cfec15fb44144ec0a967595d01166ede79ac59e",
+      "webkit-preview-result-1280.png": "663446b286d90c012d739ccae85e16b48906f86abca8027ac258baa5219dd23b"
+    },
+    "backend_preview_backend_restarts": {
+      "pass": true,
+      "restored_settings": true,
+      "ciphertext_preserved": true,
+      "separate_nonces": true,
+      "audit_fields_match": true,
+      "sqlite_credentials_absent": true
+    }
+  },
+  "security": {
+    "gitleaks_version": "8.30.1",
+    "changed_commits_findings": 0,
+    "rustsec_advisory_commit": "b6bd079d7ce4e1ea314929f0f34728f9a4bef488",
+    "vulnerabilities": 0,
+    "informational": [
+      "RUSTSEC-2026-0192"
+    ]
+  }
+}
