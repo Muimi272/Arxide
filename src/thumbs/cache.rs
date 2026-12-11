@@ -87,7 +87,10 @@ impl Cache {
         }
         #[cfg(not(windows))]
         {
-            staged.persist(destination).map_err(|error| error.error)
+            staged
+                .persist(destination)
+                .map(|_| ())
+                .map_err(|error| error.error)
         }
     }
 
