@@ -69,11 +69,35 @@ def freeze(root: Path, commit: str, work: Path) -> Path:
     return source
 
 
-def build(source: Path, target_dir: Path, root_id: str) -> tuple[Path, set[str]]:
-    # Select the native profile directory even if local Cargo normally cross-compiles.
+def release_executable(target_dir: Path, target: str) -> Path:
+    executable_name = "arxide.exe" if SUPPORTED_HOSTS[target] == "Windows" else "arxide"
+    return target_dir / target / "release" / executable_name
+
+
+def verify_build_artifact(
+    executable: str | None,
+    built: set[str],
+    root_id: str,
+    target_dir: Path,
+    target: str,
+) -> Path:
+    if executable is None or root_id not in built:
+        raise PackageError("the locked build did not report an arxide executable")
+
+    expected = release_executable(target_dir, target)
+    if not expected.is_file():
+        raise PackageError(f"the locked build did not produce the expected artifact: {expected}")
+    reported = Path(executable).resolve(strict=True)
+    expected = expected.resolve(strict=True)
+    if reported != expected:
+        raise PackageError(f"Cargo reported an executable outside the selected target directory: {reported}")
+    return expected
+
+
+def build(source: Path, target_dir: Path, root_id: str, target: str) -> tuple[Path, set[str]]:
     command = [
         "cargo", "build", "--locked", "--release", "--package", "arxide", "--bin", "arxide",
-        "--config", "build.target=[]", "--target-dir", str(target_dir),
+        "--target", target, "--target-dir", str(target_dir),
         "--message-format=json-render-diagnostics",
     ]
     executable = None
@@ -96,9 +120,7 @@ def build(source: Path, target_dir: Path, root_id: str) -> tuple[Path, set[str]]
                 executable = message["executable"]
         if code := cargo.wait():
             raise subprocess.CalledProcessError(code, command)
-    if not executable or not Path(executable).is_file():
-        raise PackageError("the locked build did not report an arxide executable")
-    return Path(executable), built
+    return verify_build_artifact(executable, built, root_id, target_dir, target), built
 
 
 def production_graph(metadata: dict, built: set[str]) -> dict[str, set[str]]:
@@ -280,7 +302,7 @@ def package(root: Path, commit: str, out: Path, target_dir: Path, work: Path) ->
     version = project["version"]
     if project["name"] != "arxide" or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+", version):
         raise PackageError("expected an Arxide release candidate version")
-    binary, built = build(source, target_dir, root_id)
+    binary, built = build(source, target_dir, root_id, target)
     binary = Path(shutil.copy2(binary, work / binary.name))
     migrations = verify_binary(binary, version, source, work)
     files = {relative: source / relative for relative in (".env.example", "Cargo.lock", "LICENSE", "README.md")}

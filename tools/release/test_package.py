@@ -5,7 +5,14 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from package import PackageError, archive_package, production_graph, sha256
+from package import (
+    PackageError,
+    archive_package,
+    production_graph,
+    release_executable,
+    sha256,
+    verify_build_artifact,
+)
 
 
 class ReleasePackageTests(unittest.TestCase):
@@ -45,3 +52,28 @@ class ReleasePackageTests(unittest.TestCase):
                 self.assertEqual((entry.external_attr >> 16) & 0o777, 0o755)
                 self.assertEqual(bundle.read(entry), binary.read_bytes())
                 self.assertEqual(bundle.read(f"{name}/SHA256SUMS").decode(), f"{sha256(binary)}  {binary.name}\n")
+
+    def test_cargo_no_op_cannot_reuse_a_stale_release_binary(self):
+        target = "x86_64-unknown-linux-gnu"
+        with tempfile.TemporaryDirectory() as temporary:
+            target_dir = Path(temporary)
+            stale = release_executable(target_dir, target)
+            stale.parent.mkdir(parents=True)
+            stale.write_bytes(b"previous release binary")
+
+            with self.assertRaisesRegex(PackageError, "did not report an arxide executable"):
+                verify_build_artifact(None, set(), "arxide", target_dir, target)
+
+    def test_reported_release_binary_must_be_in_selected_target_directory(self):
+        target = "x86_64-unknown-linux-gnu"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            expected = release_executable(root / "target-a", target)
+            other = release_executable(root / "target-b", target)
+            expected.parent.mkdir(parents=True)
+            other.parent.mkdir(parents=True)
+            expected.write_bytes(b"expected")
+            other.write_bytes(b"unexpected")
+
+            with self.assertRaisesRegex(PackageError, "outside the selected target directory"):
+                verify_build_artifact(str(other), {"arxide"}, "arxide", root / "target-a", target)
