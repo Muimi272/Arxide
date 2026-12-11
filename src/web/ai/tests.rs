@@ -119,7 +119,7 @@ fn summary_reply(summary: &str) -> Vec<u8> {
     let content = json!({
         "tl_dr": summary, "research_question": "How does the method perform?",
         "method": "A public comparison.", "key_findings": "Evidence from the abstract.",
-        "limitations": "原文未提及", "keywords": ["evaluation"], "labels": ["unclassified"],
+        "limitations": schema::MISSING_EVIDENCE, "keywords": ["evaluation"], "labels": ["unclassified"],
     });
     serde_json::to_vec(&json!({"choices":[{"message":{"content":content.to_string()}}]})).unwrap()
 }

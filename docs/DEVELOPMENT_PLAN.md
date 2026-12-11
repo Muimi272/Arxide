@@ -251,7 +251,7 @@ SQLite 或 I/O 等操作错误退出 `1`，配置、锁、schema 错误沿用现
 
 正文节选在本地完成。计算论文输入额度时，为提示词、请求封装和模型输出预留空间。标题与摘要本身超出可用额度时，任务报告输入预算错误。预览模式的 PDF 准备和模型调用共用推进请求的截止时间，PDF 准备超过其子预算时走原始摘要路径。具体段落选择与下载限制见 ADR-0005。[ADR-0005](adr/0005-pdf-extraction.md)
 
-采用 ADR-0006 的 JSON Schema v1 和主题表 v1，阶段 6 从现有夹具接入。主题表有 24 个主题与保留项 `unclassified`。提示词、Schema 的 `labels` 枚举和服务端校验使用同一组 ID，结果保存所用主题表版本。速读字段为 `tl_dr`、`research_question`、`method`、`key_findings`、`limitations`、`keywords` 与 `labels`。部分字段缺少证据时标为“原文未提及”，无匹配主题时使用 `unclassified`。默认适配 OpenAI-compatible Chat Completions，支持结构化输出的模型使用 Schema 约束，其余模型用 JSON 提示并接受同一校验。只保存经过结构、长度与主题表校验的内容。论文正文作为数据交给模型，模型调用无工具权限。人工修订单独存储，搜索和推荐仍以论文原文与个人标签为输入。[ADR-0006](adr/0006-llm-provider-schema.md)
+采用 ADR-0006 的 JSON Schema v1 和主题表 v1，阶段 6 从现有夹具接入。主题表有 24 个主题与保留项 `unclassified`。提示词、Schema 的 `labels` 枚举和服务端校验使用同一组 ID，结果保存所用主题表版本。速读字段为 `tl_dr`、`research_question`、`method`、`key_findings`、`limitations`、`keywords` 与 `labels`。提示词 v2 使用英文。字段缺少原文证据时使用独立值 `Not stated in the source`，无匹配主题时使用 `unclassified`。默认适配 OpenAI-compatible Chat Completions，支持结构化输出的模型使用 Schema 约束，其余模型用 JSON 提示并接受同一校验。只保存经过结构、长度与主题表校验的内容。论文正文作为数据交给模型，模型调用无工具权限。人工修订单独存储，搜索和推荐仍以论文原文与个人标签为输入。[ADR-0006](adr/0006-llm-provider-schema.md)
 
 ### API 契约
 
