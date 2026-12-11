@@ -184,13 +184,13 @@ if ($LASTEXITCODE -ne 0) { throw 'SQLite snapshot failed' }
 发布负责人从目标提交创建候选版本，在干净环境完成：
 
 1. 确认所有 P0、P1 验收项对应状态和证据，启用的 P2 功能也已通过。
-2. 从干净检出构建 release artifact，核对版本、配置样例、migration 清单和软件物料依赖报告。
+2. 从干净检出用 `python tools/release/package.py --commit <完整Git-SHA> --out <输出目录>` 分别构建 Windows x64 和 Linux x64 候选包。核对版本、配置样例、包与 migration 校验值和 CycloneDX 依赖图。 [候选构建与验证](OPERATIONS.md#候选构建与验证)
 3. 执行验收标准中的完整性能矩阵。按各行的数据规模运行检索、列表、详情、推荐、AI 请求和并发基准。
 4. 执行 desktop/phone 页面回归、身份与 CSRF 回归、依赖检查及敏感信息扫描。
 5. 使用合成旧版夹具进行数据迁移 dry-run、正式导入、对账、索引与特征重建和回滚演练。接管旧实例时，再对该实例的脱敏快照复验。
 6. 执行一次 LLM provider mock 的限流、无 key、无效 key、超时、无效 Schema 和恢复测试。
-7. 按 AI 抽样标准复核人工盲审与主题分类指标，记录模型和 prompt 版本。
-8. 把运行模式、数据库备份位置、加密主密钥恢复方式、preview host 白名单、健康检查、回滚步骤和当班责任人写入 release checklist。
+7. 用真实 provider 和公开论文摘要验证严格 `json_schema` 请求及本地校验。按 AI 抽样标准复核人工盲审与主题分类指标，记录 provider、模型、prompt、Schema、主题表和样本版本。 [AC-005](ACCEPTANCE_CRITERIA.md#ac-005-llm-速读与分类)
+8. 在发布、迁移和回滚记录模板中填写运行模式、数据库备份位置及校验值、加密主密钥恢复方式、preview host 白名单、健康检查、回滚步骤和当班责任人。 [发布记录模板](RELEASE_RECORD.md)
 
 验收报告注明代码提交、数据库 schema 版本、运行模式、基准硬件、测试数据代次、测试时间和未解决问题。未满足 P0/P1 的 release candidate 不可切换生产流量。
 

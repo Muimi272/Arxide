@@ -1,5 +1,13 @@
 # Arxide 运维
 
+## 候选构建与验证
+
+在对应原生平台用 Git、Python 3.11 或更新版本及 Rust 工具链运行 `python tools/release/package.py --commit <完整Git-SHA> --out <输出目录>`。工具从干净候选 HEAD 创建源码快照，执行 `cargo build --locked --release --package arxide --bin arxide`，核对 `arxide --version`，再在空的临时库比对嵌入 migration 与包内 SQL 的字节校验值。可用 `--target-dir` 复用同平台的 Cargo 缓存，默认取 `CARGO_TARGET_DIR` 或检出的 `target`。
+
+每个平台产生一个 ZIP 及 `.zip.sha256`。Linux 在输出目录用 `sha256sum -c <归档名>.zip.sha256` 核对，再用 `unzip <归档名>.zip` 保留执行位。在解包目录用 `sha256sum -c SHA256SUMS` 复核文件。Windows 用 `Get-FileHash -Algorithm SHA256 <ZIP路径>` 与 sidecar 比较，再用 `Expand-Archive` 解包。归档根目录与 ZIP 同名，包含二进制、配置、文档、许可、逐文件 `SHA256SUMS`、带提交与工具链的 `VERSION.json`、带 schema 与各 SQL 校验值的 `MIGRATIONS.json` 以及 CycloneDX 1.6 `SBOM.cdx.json`。SBOM 列出该平台实际构建且从产品包可达的 Cargo 依赖和内嵌字体，crate 校验值来自 `Cargo.lock`。
+
+解包后以本地测试配置运行 `arxide db migrate`、`arxide db migrate --check` 和 `arxide index audit`。从解包目录启动后检查两个 health 探针及管理员诊断。模板中分别登记真实 provider 严格 Schema 与人工质量证据，二者在 `0.1.0-rc.1` 仍待验。 [发布记录模板](RELEASE_RECORD.md) · [发布候选验收](WORKFLOW.md#发布候选验收)
+
 ## 可选服务配置
 
 完整环境变量列在仓库根目录的 [.env.example](../.env.example)。改动配置前保留已经存在的密钥和白名单设置。邮件与缩略图默认停用。

@@ -120,13 +120,15 @@ input[type="checkbox"] { accent-color: var(--green); width: 1.15em; height: 1.15
   z-index: 2;
   top: 0.75rem;
   left: 0.75rem;
-  transform: translateY(-200%);
   background: var(--field);
   padding: 0.65rem 0.9rem;
   border: 1px solid var(--green);
 }
 
-.skip-link:focus { transform: none; }
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
 
 .frame { inline-size: min(calc(100% - clamp(2rem, 8vw, 8rem)), 69rem); margin-inline: auto; }
 main.frame { padding-block-end: 4rem; }

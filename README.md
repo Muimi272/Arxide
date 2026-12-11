@@ -70,6 +70,18 @@ cargo run --locked -- serve
 
 按需缩略图需要 `THUMBS_ENABLED=true` 及 `THUMBS_PDFTOPPM` 指向受控 Poppler 可执行文件。登录用户可从论文详情明确排入首页面缩略图。服务检查当前论文版本的缓存，缺失或损坏图片不会影响论文文本。管理员的运营视图位于 `/health/diagnostics`。
 
+## 发布候选 `0.1.0-rc.1`
+
+在干净的 Git 检出上运行打包工具。使用原生 Windows x64 MSVC 或 Linux x64 GNU Rust 工具链、Git 和 Python 3.11 或更新版本。把 `--out` 指向检出之外的目录，并将 `--commit` 替换为该候选 HEAD 的完整 SHA。 [运维说明](docs/OPERATIONS.md#候选构建与验证)
+
+```text
+python tools/release/package.py --commit <完整Git-SHA> --out <输出目录>
+```
+
+工具生成 `arxide-<版本>-<Rust-target>-<SHA前12位>.zip` 与同名的 `.zip.sha256`。核对 ZIP 的校验值后解包。Linux 用 `unzip` 保留 `arxide` 的执行权限，从解包目录运行 `./arxide --version` 及命令。Windows 可用 PowerShell `Expand-Archive`，再在解包目录运行 `./arxide.exe --version`。复制 `.env.example` 为本地 `.env` 后按运维说明准备数据目录并迁移。 [运维说明](docs/OPERATIONS.md) · [发布记录模板](docs/RELEASE_RECORD.md)
+
+真实 provider 的严格 Schema 冒烟和人工质量抽检仍是 AC-005 的待验门槛。生产切换须通过 P0、P1 及已启用的 P2，并完成适用的迁移和回滚演练。 [验收标准](docs/ACCEPTANCE_CRITERIA.md) · [发布工作流](docs/WORKFLOW.md#发布候选验收)
+
 ## 上游项目
 
 本项目以 [karpathy/arxiv-sanity-lite](https://github.com/karpathy/arxiv-sanity-lite) 为功能参考，并计划保留其 MIT 许可证要求。
