@@ -2,8 +2,8 @@
 //!
 //! Startup order: required directories, instance lock, database, startup health
 //! checks, session keys, router, bind, startup summary. A second `serve` on the
-//! same data directory fails with the instance lock error. The lock is held
-//! until the server stops.
+//! same data directory or database fails with the instance lock error. Both
+//! locks are held until the server stops.
 
 use std::future::Future;
 use std::net::SocketAddr;
@@ -12,6 +12,7 @@ use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 
+use crate::ai::service::AiService;
 use crate::config::{Config, SecretPresenceEntry};
 use crate::db::{self, BlockingGate, Db, InstanceLock};
 use crate::domain::identity::{AnonymousAdapter, IdentityAdapter, TrustedProxyAdapter};
@@ -19,11 +20,12 @@ use crate::error::{AppError, Result};
 use crate::recommend::RecommendationService;
 
 use super::session::{SessionKeyRing, SessionStore};
-use super::{AppState, router};
+use super::{AppState, router_with_ai};
 
 /// A bound server that owns the instance lock until it stops.
 pub struct Server {
     state: AppState,
+    ai: AiService,
     listener: TcpListener,
     local_addr: SocketAddr,
 }
@@ -44,6 +46,13 @@ impl Server {
     /// Dropping the returned future and this server releases the instance lock.
     pub async fn run(self, shutdown: impl Future<Output = ()> + Send + 'static) -> Result<()> {
         let (stop, receiver) = watch::channel(false);
+        let worker = self.ai.clone();
+        let worker_receiver = receiver.clone();
+        let worker_lock = self.state.instance_lock.clone();
+        let ai_worker = tokio::spawn(async move {
+            let _lock = worker_lock;
+            worker.run(worker_receiver).await;
+        });
         let maintenance = tokio::spawn(
             self.state
                 .recommendations
@@ -51,7 +60,7 @@ impl Server {
                 .maintain(Arc::clone(&self.state.db), receiver),
         );
         let stop_on_shutdown = stop.clone();
-        let app = router(self.state.clone());
+        let app = router_with_ai(self.state.clone(), self.ai);
         let result = axum::serve(
             self.listener,
             app.into_make_service_with_connect_info::<SocketAddr>(),
@@ -64,6 +73,9 @@ impl Server {
         let _ = stop.send(true);
         if let Err(error) = maintenance.await {
             tracing::error!(%error, "TF-IDF maintenance stopped unexpectedly");
+        }
+        if ai_worker.await.is_err() {
+            tracing::error!("AI worker stopped unexpectedly");
         }
         result.map_err(|err| AppError::internal(format!("http server failed: {err}")))
     }
@@ -84,7 +96,7 @@ impl std::fmt::Debug for Server {
 /// startup health check is not green.
 pub async fn prepare(config: Arc<Config>) -> Result<Server> {
     db::ensure_required_directories(&config)?;
-    let lock = InstanceLock::acquire(&config.data_dir)?;
+    let lock = InstanceLock::acquire_for_database(&config.data_dir, &config.database_path)?;
     let db = Arc::new(Db::open(&config)?);
 
     let report = db.health()?;
@@ -107,6 +119,7 @@ pub async fn prepare(config: Arc<Config>) -> Result<Server> {
         recommendations: RecommendationService::new(&config.data_dir),
         instance_lock: Some(Arc::new(lock)),
     };
+    let ai = AiService::new(state.config.clone(), state.db.clone());
 
     let listener = TcpListener::bind(config.bind_addr)
         .await
@@ -117,10 +130,12 @@ pub async fn prepare(config: Arc<Config>) -> Result<Server> {
 
     let schema_version = state.db.schema_version()?;
     let corpus_generation = state.db.corpus_generation()?;
+    ai.startup().await?;
     log_startup_summary(&state.config, local_addr, schema_version, corpus_generation);
 
     Ok(Server {
         state,
+        ai,
         listener,
         local_addr,
     })

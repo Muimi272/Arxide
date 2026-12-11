@@ -713,9 +713,10 @@ impl BlockingGate {
     }
 }
 
-/// Exclusive advisory lock on `<data_dir>/arxide.lock`.
+/// Exclusive advisory locks for a serving data directory and its database.
 pub struct InstanceLock {
     inner: FileLock,
+    database: Option<FileLock>,
 }
 
 impl InstanceLock {
@@ -724,7 +725,34 @@ impl InstanceLock {
     pub fn acquire(data_dir: &Path) -> Result<Self> {
         Ok(Self {
             inner: FileLock::acquire(data_dir, INSTANCE_LOCK_FILE)?,
+            database: None,
         })
+    }
+
+    /// Lock the serving data directory and a sidecar next to the canonical database.
+    pub(crate) fn acquire_for_database(data_dir: &Path, database_path: &Path) -> Result<Self> {
+        let mut locks = Self::acquire(data_dir)?;
+        let path = match database_path.canonicalize() {
+            Ok(path) => path,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let file = database_path
+                    .file_name()
+                    .ok_or_else(|| AppError::config("DATABASE_PATH needs a file name"))?;
+                let parent = database_path
+                    .parent()
+                    .filter(|path| !path.as_os_str().is_empty())
+                    .unwrap_or(Path::new("."));
+                parent
+                    .canonicalize()
+                    .map_err(|error| AppError::io("resolve database directory", error))?
+                    .join(file)
+            }
+            Err(error) => return Err(AppError::io("resolve database path", error)),
+        };
+        let mut name = path.into_os_string();
+        name.push(".serve.lock");
+        locks.database = Some(FileLock::at_path(PathBuf::from(name))?);
+        Ok(locks)
     }
 
     /// Path of the lock file.
@@ -803,7 +831,10 @@ impl FileLock {
                 data_dir.display()
             )));
         }
-        let path = data_dir.join(file_name);
+        Self::at_path(data_dir.join(file_name))
+    }
+
+    fn at_path(path: PathBuf) -> Result<Self> {
         let file = OpenOptions::new()
             .read(true)
             .write(true)

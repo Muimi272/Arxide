@@ -355,29 +355,33 @@ impl SessionStore {
 
     /// Load an active session. Expired and revoked sessions resolve to `None`.
     pub fn load(&self, session_id: &SessionId) -> Result<Option<SessionRecord>> {
-        let now = unix_now();
-        let record = self.db.read(|connection| {
-            let record = connection
-                .query_row(
-                    "SELECT user_id, is_anonymous, created_at, expires_at, revoked_at, last_seen_at
+        self.db
+            .read(|connection| Self::load_in(connection, session_id))
+    }
+
+    pub(super) fn load_in(
+        connection: &Connection,
+        session_id: &SessionId,
+    ) -> Result<Option<SessionRecord>> {
+        let record = connection
+            .query_row(
+                "SELECT user_id, is_anonymous, created_at, expires_at, revoked_at, last_seen_at
                      FROM sessions WHERE session_id = ?1",
-                    [session_id.as_str()],
-                    |row| {
-                        Ok(SessionRecord {
-                            session_id: session_id.clone(),
-                            user_id: row.get(0)?,
-                            is_anonymous: row.get::<_, i64>(1)? != 0,
-                            created_at: row.get(2)?,
-                            expires_at: row.get(3)?,
-                            revoked_at: row.get(4)?,
-                            last_seen_at: row.get(5)?,
-                        })
-                    },
-                )
-                .optional()?;
-            Ok(record)
-        })?;
-        Ok(record.filter(|record| record.revoked_at.is_none() && record.expires_at > now))
+                [session_id.as_str()],
+                |row| {
+                    Ok(SessionRecord {
+                        session_id: session_id.clone(),
+                        user_id: row.get(0)?,
+                        is_anonymous: row.get::<_, i64>(1)? != 0,
+                        created_at: row.get(2)?,
+                        expires_at: row.get(3)?,
+                        revoked_at: row.get(4)?,
+                        last_seen_at: row.get(5)?,
+                    })
+                },
+            )
+            .optional()?;
+        Ok(record.filter(|record| record.revoked_at.is_none() && record.expires_at > unix_now()))
     }
 
     /// Revoke `session_id`; revoking an unknown or already revoked session is a

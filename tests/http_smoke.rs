@@ -144,3 +144,35 @@ async fn a_second_serve_on_the_same_data_directory_fails_with_the_lock_error() {
         .await
         .expect("serve after the first instance stopped");
 }
+
+#[tokio::test]
+async fn a_second_serve_needs_both_a_distinct_data_directory_and_database() {
+    let first_dir = tempfile::tempdir().unwrap();
+    let second_dir = tempfile::tempdir().unwrap();
+    let first_config = Arc::new(web_config(first_dir.path(), &[]));
+    migrate_database(&first_config);
+    let first = server::prepare(first_config.clone()).await.unwrap();
+
+    let mut second_config = web_config(second_dir.path(), &[("ENABLE_PREVIEW_MODE", "true")]);
+    second_config.database_path = first_config
+        .database_path
+        .parent()
+        .unwrap()
+        .join(".")
+        .join("arxide.db");
+    let error = server::prepare(Arc::new(second_config)).await.unwrap_err();
+    assert_eq!(error.code(), "instance_locked");
+    assert_eq!(error.exit_code(), 4);
+
+    let preview_config = Arc::new(web_config(
+        second_dir.path(),
+        &[("ENABLE_PREVIEW_MODE", "true")],
+    ));
+    migrate_database(&preview_config);
+    let preview = server::prepare(preview_config).await.unwrap();
+    assert!(!first.state().config.enable_preview_mode);
+    assert!(preview.state().config.enable_preview_mode);
+
+    drop(first);
+    server::prepare(first_config).await.unwrap();
+}

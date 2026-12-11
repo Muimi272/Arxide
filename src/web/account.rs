@@ -37,6 +37,7 @@ struct ProfilePage {
     proxy_login: bool,
     dev_login: bool,
     is_admin: bool,
+    show_llm_settings: bool,
     email_saved: bool,
     max_email_len: usize,
     max_username_chars: usize,
@@ -81,6 +82,7 @@ pub(super) async fn profile(
                     proxy_login,
                     dev_login,
                     is_admin: session.is_admin(),
+                    show_llm_settings: session.is_admin() && !state.config.enable_preview_mode,
                     email_saved: session.user_id.is_some()
                         && query.saved.as_deref() == Some("email"),
                     max_email_len: MAX_EMAIL_LEN,

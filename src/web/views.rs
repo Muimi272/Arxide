@@ -112,4 +112,8 @@ impl DateText {
             date: instant.date().to_string(),
         })
     }
+
+    pub fn timestamp(&self) -> String {
+        self.datetime.replace('T', " ").replace('Z', " UTC")
+    }
 }

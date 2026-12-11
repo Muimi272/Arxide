@@ -219,6 +219,17 @@ dd { margin: 0; }
 .weights-table caption { padding-block: 0.65rem; text-align: start; font-weight: 600; }
 .recommendation-weights { margin-block: 1rem; }
 .about { max-width: 72ch; }
+.ai-fields { min-width: 0; margin: 0; border: 1px solid var(--rule); }
+.ai-fields, .ai-settings-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; max-width: 38rem; }
+.ai-fields input, .ai-fields select, .ai-settings-form input, .ai-settings-form select, #ai-history, #ai-labels { width: 100%; max-width: 38rem; }
+.ai-controls, .provider-config { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; margin-block: 1rem; }
+#ai-summary [hidden] { display: none; }
+.ai-fields p, #ai-result p { margin-block: 0 0.6rem; }
+.ai-settings-form button, #ai-save-labels { justify-self: start; margin-block-start: 0.5rem; }
+#ai-result { margin-block: 1rem; overflow-wrap: anywhere; }
+#ai-result dd { margin-block-end: 0.7rem; white-space: pre-wrap; }
+#ai-result dt { font-weight: 700; }
+#ai-label-editor label, #ai-labels { display: block; }
 
 @media (max-width: 42rem) {
   .account-layout { grid-template-columns: minmax(0, 1fr); }

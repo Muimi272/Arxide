@@ -42,6 +42,8 @@ const DEFAULT_RUST_LOG: &str = "info,arxide=info";
 const DEFAULT_DB_POOL_SIZE: usize = 4;
 const DEFAULT_SESSION_TTL_SECONDS: u64 = 1_209_600;
 const DEFAULT_LLM_DAILY_CALL_LIMIT: u64 = 200;
+const DEFAULT_LLM_OWNER_DAILY_CALL_LIMIT: u64 = 20;
+const DEFAULT_LLM_PREVIEW_TTL_SECONDS: u64 = 86_400;
 const DEFAULT_LLM_MAX_CONCURRENCY: usize = 2;
 const DEFAULT_LLM_PROVIDER_TIMEOUT_MS: u64 = 45_000;
 const DEFAULT_LLM_REQUEST_TIMEOUT_MS: u64 = 60_000;
@@ -318,8 +320,16 @@ pub struct Config {
     pub llm_enabled: bool,
     /// Master key for AEAD encryption of backend provider settings.
     pub llm_master_key: LlmMasterKey,
+    pub(crate) llm_master_key_version: u16,
+    pub(crate) llm_master_key_history: BTreeMap<u16, SecretString>,
+    /// Exact HTTPS hosts for the backend provider.
+    pub llm_allowed_hosts: Vec<String>,
     /// Instance level daily provider call limit.
     pub llm_daily_call_limit: u64,
+    /// Daily provider call limit per signed-in user or anonymous session.
+    pub llm_owner_daily_call_limit: u64,
+    /// Retention for preview jobs and their results.
+    pub llm_preview_ttl_seconds: u64,
     /// Instance level provider concurrency limit.
     pub llm_max_concurrency: usize,
     /// Timeout of a single provider call.
@@ -435,12 +445,23 @@ impl Config {
             Some(raw) => validate_master_key(&raw),
             None => LlmMasterKey::Absent,
         };
+        let (llm_master_key, llm_master_key_version, llm_master_key_history) =
+            read_key_versions(&source, llm_master_key);
         let llm_daily_call_limit =
             source.number("LLM_DAILY_CALL_LIMIT", DEFAULT_LLM_DAILY_CALL_LIMIT)?;
+        let llm_owner_daily_call_limit = source.number(
+            "LLM_OWNER_DAILY_CALL_LIMIT",
+            DEFAULT_LLM_OWNER_DAILY_CALL_LIMIT,
+        )?;
+        let llm_preview_ttl_seconds =
+            source.number("LLM_PREVIEW_TTL_SECONDS", DEFAULT_LLM_PREVIEW_TTL_SECONDS)?;
+        if llm_preview_ttl_seconds == 0 || llm_preview_ttl_seconds > i64::MAX as u64 {
+            return Err(AppError::config("LLM_PREVIEW_TTL_SECONDS is out of range"));
+        }
         let llm_max_concurrency =
             source.number("LLM_MAX_CONCURRENCY", DEFAULT_LLM_MAX_CONCURRENCY)?;
-        if llm_max_concurrency == 0 {
-            return Err(AppError::config("LLM_MAX_CONCURRENCY must be at least 1"));
+        if !(1..=tokio::sync::Semaphore::MAX_PERMITS).contains(&llm_max_concurrency) {
+            return Err(AppError::config("LLM_MAX_CONCURRENCY is out of range"));
         }
         let llm_provider_timeout_ms =
             source.number("LLM_PROVIDER_TIMEOUT_MS", DEFAULT_LLM_PROVIDER_TIMEOUT_MS)?;
@@ -473,7 +494,16 @@ impl Config {
             ),
             llm_enabled,
             llm_master_key,
+            llm_master_key_version,
+            llm_master_key_history,
+            llm_allowed_hosts: split_hosts(
+                &source
+                    .defined("LLM_ALLOWED_HOSTS")
+                    .unwrap_or_else(|| "api.openai.com".to_owned()),
+            ),
             llm_daily_call_limit,
+            llm_owner_daily_call_limit,
+            llm_preview_ttl_seconds,
             llm_max_concurrency,
             llm_provider_timeout_ms,
             llm_request_timeout_ms,
@@ -772,6 +802,56 @@ fn validate_master_key(raw: &str) -> LlmMasterKey {
         None => LlmMasterKey::Invalid {
             reason: "key must be 64 hex characters or standard Base64 of 32 bytes".to_string(),
         },
+    }
+}
+
+fn read_key_versions(
+    source: &Source<'_>,
+    current: LlmMasterKey,
+) -> (LlmMasterKey, u16, BTreeMap<u16, SecretString>) {
+    let invalid = || {
+        (
+            LlmMasterKey::Invalid {
+                reason: "master key versions must be unique, positive u16 values with valid keys"
+                    .to_owned(),
+            },
+            1,
+            BTreeMap::new(),
+        )
+    };
+    let version = match source.number("LLM_MASTER_KEY_VERSION", 1u16) {
+        Ok(version) if version > 0 => version,
+        _ => return invalid(),
+    };
+    let mut history = BTreeMap::new();
+    if let Some(raw) = source.optional("LLM_MASTER_KEY_HISTORY") {
+        for entry in raw.split(',') {
+            let Some((specified, key)) = entry.trim().split_once('=') else {
+                return invalid();
+            };
+            let Ok(previous) = specified.parse::<u16>() else {
+                return invalid();
+            };
+            let LlmMasterKey::Valid(key) = validate_master_key(key.trim()) else {
+                return invalid();
+            };
+            if previous == 0 || previous >= version || history.insert(previous, key).is_some() {
+                return invalid();
+            }
+        }
+    }
+    (current, version, history)
+}
+
+pub(crate) fn decode_llm_key(raw: &str) -> Option<[u8; 32]> {
+    if raw.len() == 64 && raw.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        let mut decoded = [0; 32];
+        for (index, target) in decoded.iter_mut().enumerate() {
+            *target = u8::from_str_radix(&raw[index * 2..index * 2 + 2], 16).ok()?;
+        }
+        Some(decoded)
+    } else {
+        decode_standard_base64(raw)?.try_into().ok()
     }
 }
 

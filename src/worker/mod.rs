@@ -1,3 +1,9 @@
 //! Recoverable job claiming, retries, backoff and state updates.
-//!
-//! Phase 6 fills this module. Phase 1 only fixes the module boundary.
+
+mod dispatch;
+mod queue;
+mod state;
+
+pub(crate) use dispatch::*;
+pub(crate) use queue::*;
+pub(crate) use state::*;

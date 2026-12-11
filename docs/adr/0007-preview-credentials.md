@@ -20,7 +20,7 @@
   | 缺少 key | `llm_skipped_no_key` | 否 |
   | key 含非法字符、provider 返回 401/403 | `invalid_api_key` | 否（浏览器停止轮询） |
   | Base URL 不合规 | `invalid_base_url` | 否 |
-  | provider 返回 429 | `rate_limited`（携带 `Retry-After`） | 是 |
+  | provider 返回 429 | `rate_limited`（携带 `Retry-After`） | 有剩余尝试且等待至多 300 秒 |
   | provider 返回 5xx | `provider_error` | 否 |
   | provider 超时 | `provider_timeout` | 否 |
   | 输出不是合法 JSON | `invalid_output_malformed_json` | 否 |
@@ -28,10 +28,10 @@
   | 输出超长 | `invalid_output_length` | 否 |
   | 输出使用未知主题 ID | `invalid_output_label` | 否 |
   | 输出回显凭据 | `invalid_output_credential_echo` | 否（持久化前拒绝） |
-- **回显防护**：模型输出中出现 API key 或 Base URL 时直接拒绝，不进入解析、校验或持久化。
+- **回显防护**：在模型名、原始响应、解析后的 JSON 和校验后的文本字段中检查本次 API key、Base URL、规范化 URL 和主机。命中时拒绝保存和返回模型结果。
 - **对外响应**：只包含状态、固定错误码、`retryable`、`retry_after` 与固定公开文案，不含 provider 原始报文。
-- **指标标签**：只有 provider 适配器 ID、模型与结果分类。
-- **阶段 6 补充**（本阶段未实现）：DNS 解析后校验全部地址为公网地址、连接到已校验地址并按原始主机校验 TLS、禁止重定向、实例级日调用与并发上限、匿名会话授权。
+- **阶段 6 指标**：尝试结束日志记录固定模式、适配器 ID、状态提交结果和错误代码。每分钟只读采集当前模式的队列状态计数和实例 UTC 日调用数。
+- **阶段 6 网络与授权**：DNS 解析后校验全部地址为公网地址、连接到已校验地址并按原始主机校验 TLS。禁用重定向和出站自动重发。已登录用户和匿名会话均需使用签名会话及 CSRF token，实例与所有者有独立的 UTC 日调用上限。`LLM_REQUEST_TIMEOUT_MS` 限制整个预览推进。provider 已派发后超时返回 `provider_timeout`。HTTP 请求先到截止时间时返回 `request_timeout`，浏览器先读取任务状态。
 
 ## 替代方案
 

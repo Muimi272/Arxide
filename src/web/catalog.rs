@@ -17,7 +17,7 @@ use crate::{AppError, Result, search};
 use super::AppState;
 use super::account::MAX_TAG_CHARS;
 use super::session::SessionContext;
-use super::views::{DateText, WebError, WebResult, render};
+use super::views::{DateText, WebError, WebResult, render, with_cookie};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Rank {
@@ -207,7 +207,7 @@ struct DetailPage {
     viewer: Viewer,
     return_to: String,
     max_tag_chars: usize,
-    ai_state: &'static str,
+    reading: super::ai::ReadingPanel,
     keywords: std::result::Result<Vec<KeywordWeight>, &'static str>,
 }
 
@@ -451,7 +451,7 @@ pub(super) async fn inspect(
         return Err(AppError::validation("Enter a versionless arXiv identifier.").into());
     }
     let gate = state.gate.clone();
-    let page = gate
+    let (page, cookie) = gate
         .run(move || {
             let session = state.resolve_session(&headers)?;
             let (details, keywords) = state.db.read_snapshot(|connection| {
@@ -463,22 +463,21 @@ pub(super) async fn inspect(
                 Ok((details, keywords))
             })?;
             let paper = PaperCard::new(details)?;
-            let ai_state = if !state.config.llm_enabled {
-                "AI reading is disabled on this instance."
-            } else {
-                "AI reading is awaiting configuration."
-            };
-            Ok(DetailPage {
-                return_to: paper.detail.clone(),
-                paper,
-                viewer: Viewer::from_session(&state, &session),
-                max_tag_chars: MAX_TAG_CHARS,
-                ai_state,
-                keywords: keywords.map_err(keyword_message),
-            })
+            let (reading, cookie) = super::ai::panel(&state, &headers, &session)?;
+            Ok((
+                DetailPage {
+                    return_to: paper.detail.clone(),
+                    paper,
+                    viewer: Viewer::from_session(&state, &session),
+                    max_tag_chars: MAX_TAG_CHARS,
+                    reading,
+                    keywords: keywords.map_err(keyword_message),
+                },
+                cookie,
+            ))
         })
         .await?;
-    Ok(render(&page))
+    Ok(with_cookie(render(&page), cookie.as_deref()))
 }
 
 fn recommendation_message(status: Status) -> &'static str {

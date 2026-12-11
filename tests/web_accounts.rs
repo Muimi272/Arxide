@@ -397,11 +397,15 @@ async fn tags_and_email_are_user_scoped_and_logout_revokes_the_original_cookie()
         common::count_rows(&server.db, "tagged_papers"),
         baseline + 1
     );
+    let rendered_tag_suffix = "&#38; science";
     let detail = get(server.addr, None, detail_path, Some(&alice), &[]).await;
-    assert!(detail.body.contains("笔记 / ") && detail.body.contains("science"));
+    assert!(detail.body.contains("笔记 / ") && detail.body.contains(rendered_tag_suffix));
     assert!(!detail.body.contains("<mark>lit</mark>"));
     let bobs_detail = get(server.addr, None, detail_path, Some(&bob), &[]).await;
-    assert!(!bobs_detail.body.contains("science") && bobs_detail.body.contains("reading"));
+    assert!(
+        !bobs_detail.body.contains(rendered_tag_suffix)
+            && bobs_detail.body.contains("<li>reading</li>")
+    );
     let foreign_tag = do_tag("/sub", &bob, &bob_csrf, strange_tag, detail_path).await;
     assert_eq!(foreign_tag.status, 303);
     assert_eq!(

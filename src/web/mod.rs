@@ -5,6 +5,7 @@
 //! id.
 
 mod account;
+mod ai;
 mod catalog;
 pub mod server;
 pub mod session;
@@ -22,6 +23,7 @@ use axum::{Json, Router};
 use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 
+use crate::ai::service::AiService;
 use crate::config::Config;
 use crate::db::{BlockingGate, Db, InstanceLock};
 use crate::domain::identity::{DEV_LOGIN_ISSUER, IdentityAdapter, Role};
@@ -57,26 +59,34 @@ impl AppState {
     /// anonymous context. This never writes. Callers must run it on the
     /// blocking pool, for example through [`BlockingGate::run`].
     pub fn resolve_session(&self, headers: &HeaderMap) -> Result<SessionContext> {
-        let Some(value) = cookie_value(headers) else {
+        let Some(session_id) = self.session_id(headers) else {
             return Ok(SessionContext::anonymous());
         };
-        let Some(session_id) = self.sessions.verify_cookie(&value) else {
-            return Ok(SessionContext::anonymous());
-        };
-        let Some(record) = self.sessions.load(&session_id)? else {
+        self.db
+            .read_snapshot(|connection| self.session_in(connection, &session_id))
+    }
+
+    fn session_id(&self, headers: &HeaderMap) -> Option<SessionId> {
+        self.sessions.verify_cookie(&cookie_value(headers)?)
+    }
+
+    fn session_in(
+        &self,
+        connection: &Connection,
+        session_id: &SessionId,
+    ) -> Result<SessionContext> {
+        let Some(record) = SessionStore::load_in(connection, session_id)? else {
             return Ok(SessionContext::anonymous());
         };
         let mut roles = Vec::new();
         if let Some(user_id) = record.user_id {
-            let identity = self.db.read(|connection| {
-                Ok(connection
-                    .query_row(
-                        "SELECT issuer, subject FROM users WHERE user_id = ?1",
-                        [user_id],
-                        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-                    )
-                    .optional()?)
-            })?;
+            let identity = connection
+                .query_row(
+                    "SELECT issuer, subject FROM users WHERE user_id = ?1",
+                    [user_id],
+                    |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+                )
+                .optional()?;
             let Some((issuer, subject)) = identity else {
                 return Ok(SessionContext::anonymous());
             };
@@ -145,6 +155,11 @@ impl AppState {
 
 /// Build the health, catalog and account routes.
 pub fn router(state: AppState) -> Router {
+    let service = AiService::new(state.config.clone(), state.db.clone());
+    router_with_ai(state, service)
+}
+
+pub(super) fn router_with_ai(state: AppState, service: AiService) -> Router {
     Router::new()
         .route("/health/live", get(health_live))
         .route("/health/ready", get(health_ready))
@@ -159,6 +174,7 @@ pub fn router(state: AppState) -> Router {
         .route("/add", post(account::add_tag))
         .route("/sub", post(account::remove_tagged_paper))
         .route("/del", post(account::delete_tag))
+        .merge(ai::routes(state.clone(), service))
         .route("/static/{*path}", get(static_asset))
         .fallback(not_found)
         .layer(DefaultBodyLimit::max(32 * 1024))
@@ -239,6 +255,10 @@ async fn static_asset(Path(path): Path<String>) -> Response {
             "text/css; charset=utf-8",
             include_bytes!("../../static/style.css"),
         ),
+        "ai-reading.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../../static/ai-reading.js"),
+        ),
         "fonts/instrument-sans-latin.woff2" => (
             "font/woff2",
             include_bytes!("../../static/fonts/instrument-sans-latin.woff2"),
@@ -279,7 +299,7 @@ async fn response_headers(request: Request, next: Next) -> Response {
     );
     response.headers_mut().insert(
         header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static("default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
+        HeaderValue::from_static("default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
     );
     response
 }

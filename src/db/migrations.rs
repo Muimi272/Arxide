@@ -46,6 +46,10 @@ const EMBEDDED: &[(&str, &[u8])] = &[
         "0005_recommendation_features.sql",
         include_bytes!("../../migrations/0005_recommendation_features.sql"),
     ),
+    (
+        "0006_ai_reading.sql",
+        include_bytes!("../../migrations/0006_ai_reading.sql"),
+    ),
 ];
 
 // The previous release stored the hash of the checkout bytes, which could
