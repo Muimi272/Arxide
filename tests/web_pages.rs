@@ -237,6 +237,14 @@ async fn details_escape_stored_text_and_derive_links_for_historical_ids() {
     let css = http_get(server.addr, "/static/style.css").await;
     assert_eq!(css.header("content-type"), Some("text/css; charset=utf-8"));
     assert!(css.body.contains("Instrument Serif"));
+    assert!(
+        about
+            .body
+            .contains(r#"rel="icon" type="image/png" href="/static/arxide.png""#)
+    );
+    let logo = http_get(server.addr, "/static/arxide.png").await;
+    assert_eq!(logo.status, 200);
+    assert_eq!(logo.header("content-type"), Some("image/png"));
     let font = http_get(server.addr, "/static/fonts/instrument-serif-latin.woff2").await;
     assert_eq!(font.header("content-type"), Some("font/woff2"));
     assert!(font.body.starts_with("wOF2"));

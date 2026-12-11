@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Stats · Arxide{% endblock %}
+{% block stats_current %} aria-current="page"{% endblock %}
 {% block account_label %}{% if signed_in %}Account{% else %}Sign in{% endif %}{% endblock %}
 {% block content %}
 <header class="page-title"><h1>Catalog statistics</h1></header>

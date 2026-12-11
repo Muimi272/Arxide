@@ -264,6 +264,7 @@ async fn static_asset(Path(path): Path<String>) -> Response {
             "text/javascript; charset=utf-8",
             include_bytes!("../../static/ai-reading.js"),
         ),
+        "arxide.png" => ("image/png", include_bytes!("../../static/arxide.png")),
         "fonts/instrument-sans-latin.woff2" => (
             "font/woff2",
             include_bytes!("../../static/fonts/instrument-sans-latin.woff2"),

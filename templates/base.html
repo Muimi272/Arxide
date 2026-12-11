@@ -4,18 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Arxide{% endblock %}</title>
+  <link rel="icon" type="image/png" href="/static/arxide.png">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <a class="skip-link" href="#main" tabindex="0">Skip to content</a>
   <header class="site-header">
     <div class="frame site-header-inner">
-      <a class="wordmark" href="/">Arxide</a>
+      <a class="wordmark" href="/">
+        <img src="/static/arxide.png" width="36" height="36" alt="">
+        <span>Arxide</span>
+      </a>
       <nav class="site-nav" aria-label="Main navigation">
-        <a href="/">Papers</a>
-        <a href="/stats">Stats</a>
-        <a href="/about">About</a>
-        <a class="account-link" href="/profile">{% block account_label %}Account{% endblock %}</a>
+        <a href="/"{% block papers_current %}{% endblock %}>Papers</a>
+        <a href="/stats"{% block stats_current %}{% endblock %}>Stats</a>
+        <a href="/about"{% block about_current %}{% endblock %}>About</a>
+        <a class="account-link" href="/profile"{% block account_current %}{% endblock %}>{% block account_label %}Account{% endblock %}</a>
       </nav>
     </div>
   </header>

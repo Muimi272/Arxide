@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Account · Arxide{% endblock %}
+{% block account_current %} aria-current="page"{% endblock %}
 {% block content %}
 <header class="page-title">
   <h1>Account</h1>
@@ -10,8 +11,12 @@
     <section class="account-section" aria-labelledby="profile-heading">
       <h2 id="profile-heading">Profile</h2>
       <p>Signed in as <strong>{{ profile.username }}</strong>{% if is_admin %} · Administrator{% endif %}</p>
-      {% if show_llm_settings %}<p><a href="/settings/llm">AI provider settings</a></p>{% endif %}
-      {% if is_admin %}<p><a href="/health/diagnostics">Operational diagnostics</a></p>{% endif %}
+      {% if show_llm_settings || is_admin %}
+      <div class="paper-links">
+        {% if show_llm_settings %}<a href="/settings/llm">AI provider settings</a>{% endif %}
+        {% if is_admin %}<a href="/health/diagnostics">Operational diagnostics</a>{% endif %}
+      </div>
+      {% endif %}
       <form method="post" action="/logout">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button type="submit">Sign out</button>
@@ -23,11 +28,11 @@
       <form class="inline-form" method="post" action="/register_email">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <label>Email address
-          <input name="email" type="email" maxlength="{{ max_email_len }}" autocomplete="email" value="{{ profile.email.as_deref().unwrap_or_default() }}">
+          <input name="email" type="email" maxlength="{{ max_email_len }}" autocomplete="email" aria-describedby="email-note" value="{{ profile.email.as_deref().unwrap_or_default() }}">
         </label>
         <button class="primary" type="submit">Save email</button>
       </form>
-      <p class="muted">Leave blank to remove your email address.</p>
+      <p class="muted" id="email-note">Leave blank to remove your email address.</p>
     </section>
     <section class="account-section account-tags" aria-labelledby="tags-heading">
       <h2 id="tags-heading">Your tags</h2>

@@ -1,52 +1,54 @@
-# ADR-0005：PDF 文本抽取
+# ADR-0005 — PDF Text Extraction
 
-- 状态：已决定（阶段 0）
-- 日期：2026-12-10
+[简体中文](../zh-CN/adr/0005-pdf-extraction.md)
 
-## 上下文
+- Status — Accepted (phase 0)
+- Date — 2026-12-10
 
-速读按需读取任务所绑定版本的 arXiv PDF。原型发现，真实论文的章节标题和 PDF 抽取结果差异较大。需要在输入预算内保留可用正文，并准确区分全文、全文节选和原始摘要。
+## Context
 
-## 决定
+AI reading fetches the arXiv PDF for the paper version bound to the task on demand. The prototype found considerable variation in real papers' section headings and extracted text. The application needs to retain usable body text within the input budget and accurately distinguish full text, excerpts, and the original abstract.
 
-- 使用纯 Rust 的 `pdf-extract` 0.12.1（基于 lopdf 0.42），不引入需要原生二进制的方案。API：`pdf_extract::extract_text_from_mem(&[u8])`，页数通过 `pdf_extract::Document::load_mem(bytes)?.get_pages().len()` 读取。
-- 下载仅使用 HTTPS 与 `arxiv.org`、`export.arxiv.org`，允许最多 2 次同主机重定向。先检查 `Content-Length`，再流式计数，字节上限为 25 MiB。下载总超时上限为 60 秒，请求至少间隔 3 秒。
-- 先用 lopdf 读取页数，最多接受 40 页。合格的 PDF 进入正文抽取，抽取结果的等待上限为 5 秒。同步抽取在有界线程池执行，超时任务继续占用并发槽直至退出，其结果丢弃。
-- **抽取必须包在 `catch_unwind` 中**：`pdf-extract` 依赖的 CMap 解析在部分 PDF 上会 panic，实测 8 篇中有 1 篇复现。panic 转换为固定错误码并回退到标题与摘要。
-- 预览模式共用推进请求的截止时间。PDF 准备可用时间取自身上限与请求剩余时间扣除本次 provider 超时上限后的较小值。PDF 准备时间耗尽时使用任务快照里的标题和摘要，provider 仍遵守整个请求的截止时间。
+## Decision
 
-### 文本选择与来源
+- Use the pure-Rust `pdf-extract` 0.12.1, based on lopdf 0.42, to avoid a native binary dependency. Extract text with `pdf_extract::extract_text_from_mem(&[u8])` and read the page count with `pdf_extract::Document::load_mem(bytes)?.get_pages().len()`.
+- Download over HTTPS from `arxiv.org` or `export.arxiv.org` only. Allow at most 2 same-host redirects. Check `Content-Length` before streaming, then count bytes while reading, up to a limit of 25 MiB. Downloads have a total timeout of at most 60 seconds, with at least 3 seconds between requests.
+- Read the page count with lopdf first and accept up to 40 pages. Extract body text from eligible PDFs and wait at most 5 seconds for the result. Synchronous extraction runs in a bounded thread pool. A timed-out task holds its concurrency slot until it exits, and its result is discarded.
+- **Wrap extraction in `catch_unwind`.** The CMap parser used by `pdf-extract` can panic on some PDFs. The prototype reproduced one panic in 8 papers. Convert a panic to a fixed error code and fall back to the title and abstract.
+- Preview mode shares the advance request's deadline. The time available for PDF preparation is the lesser of its own limit and the remaining request time minus the provider timeout limit for that call. If preparation runs out of time, use the title and abstract in the task snapshot. The provider still follows the overall request deadline.
 
-1. 为提示词、请求封装和模型输出预留额度。使用任务快照中的论文标题和 arXiv 摘要。标题和摘要已超出可用输入额度时，报告输入预算错误并结束任务。
-2. PDF 获取失败、超过字节或页数上限、抽取失败、超时或正文不可用时，输入标题与摘要，来源记为「原始摘要」。完整的可用正文能随标题与摘要一起放入预算时，来源记为「全文」。
-3. 正文可用但超出预算时，按顺序将正文切成段落，过长段落按句分割。剩余正文预算默认均分给前段、方法和结果三处。前段从正文开头选取。方法和结果优先从宽松匹配的章节附近选取，匹配允许编号、大小写和标题附加文字。缺少相应标题时，方法片段从正文中点取段，结果片段从正文四分之三处取段。
-4. 将选中的正文段落去重，按原文位置拼接，并复查完整请求的输入预算。至少包含一处有效正文时，来源记为「全文节选」。只有任务快照的标题与摘要能放入预算时，来源记为「原始摘要」。两种模式复用本地选择流程。
+### Text Selection and Source Labels
 
-## 替代方案
+1. Reserve capacity for the prompt, request envelope, and model output. Use the paper title and arXiv abstract from the task snapshot. If the title and abstract already exceed the available input budget, report an input-budget error and end the task.
+2. Use the title and abstract and label the source “Original abstract” if the PDF cannot be fetched, exceeds the byte or page limits, fails extraction, times out, or yields unusable body text. Label the source “Full text” if all usable body text fits alongside the title and abstract.
+3. If usable body text exceeds the budget, split it into paragraphs in order and split overlong paragraphs into sentences. By default, divide the remaining body-text budget equally among the opening, methods, and results. Take the opening from the start of the body. Prefer text near loosely matched methods and results headings, allowing section numbers, case differences, and additional heading text. When matching headings are absent, take methods passages from the midpoint of the body and results passages from three-quarters of the way through.
+4. Deduplicate selected paragraphs, assemble them in source order, and check the input budget for the full request again. Label the source “Full text excerpt” if it includes at least one usable body passage. Label it “Original abstract” if only the title and abstract from the snapshot fit. Both modes use the same local selection procedure.
 
-- **pdfium-render**：需要随部署分发原生 pdfium 二进制，破坏纯 Rust 约束；仅在 panic 率不可接受时再评估。
-- **自写 lopdf 抽取器**：等于重写会 panic 的字体与 CMap 代码，收益不足。
-- **固定标题词表做章节选择**：实测不可用，放弃。
+## Alternatives
 
-## 后果
+- **pdfium-render** would require shipping a native pdfium binary and violate the pure-Rust constraint. Reconsider it only if the panic rate becomes unacceptable.
+- **An in-house lopdf extractor** would require rewriting the font and CMap code that can panic, with limited benefit.
+- **A fixed vocabulary for selecting sections** failed in the prototype.
 
-- 抽取失败率不为零（实测 1/8），AI 速读必须把"来源"如实呈现给用户，并在失败时保证不产生错误结果。
-- 超过 40 页的 PDF 走原始摘要路径。全文节选来自符合下载和抽取上限的 PDF。
-- 阶段 6 用带章节标题和无标准标题的长论文夹具验证段落选择、输入预算和来源标记，复测超页、超时及抽取失败时的回退。
+## Consequences
 
-## 验证
+- Extraction can fail, as it did for 1 in 8 prototype papers. AI reading must show the actual source and avoid presenting an incorrect result when extraction fails.
+- PDFs longer than 40 pages use the original abstract. Full-text excerpts come from PDFs within the download and extraction limits.
+- In phase 6, use long-paper fixtures with standard section headings and without them to verify passage selection, input budgets, and source labels. Recheck fallbacks when PDFs exceed the page limit, time out, or fail extraction.
 
-原型 `spikes/src/bin/pdf_spike.rs`（`--features pdf`），8 篇真实 arXiv PDF 加 1 个无效 ID：
+## Verification
 
-- 构建：Windows MSVC 下 `pdf-extract` 0.12.1 编译通过；内存与文件两种抽取方式在 7/7 个成功用例上输出逐字节一致。
-- 体积 0.37–5.8 MB，下载 199–1506 ms，抽取 55–666 ms（中位数 165 ms），lopdf 解析 1–6 ms，页数 3–44。
-- 标题在抽取文本中命中 7/7，摘要前 60 字符命中 6/7；非字母数字且非空白的字符占比 4.7%–7.0%。
-- 失败模式：1 篇触发 `extract_panic`（adobe-cmap-parser `bad length of hexstring`，从文件复现），页数仍可从 lopdf 读取；无效 ID 返回 HTTP 404；1 MB 上限探测产生 5 个类型化 `byte_cap_exceeded` 错误且未读取正文。
-- 章节词表策略得到 0/7 个可用节选，原型的判据为同时包含摘要、方法和结果。选出的片段占全文 49%–83%。真实标题包括 `3 Methodology` 和 `6 EXPERIMENTS ON SHIFT CIPHERS`，有 1 篇缺少原型可识别的 Abstract 标题，导致摘要被丢弃。
+The prototype `spikes/src/bin/pdf_spike.rs` with `--features pdf` used 8 real arXiv PDFs and 1 invalid ID.
 
-尚未验证：重定向与跨主机策略（本次未出现重定向）、超时路径、流式字节上限路径、加密 PDF。
+- `pdf-extract` 0.12.1 built with Windows MSVC. Memory-based and file-based extraction produced identical bytes in all 7 successful cases.
+- Files were 0.37–5.8 MB. Downloads took 199–1506 ms, extraction took 55–666 ms (median 165 ms), and lopdf parsing took 1–6 ms. PDFs ranged from 3 to 44 pages.
+- Extracted text contained the title in 7/7 cases and the first 60 abstract characters in 6/7 cases. Characters other than letters, digits, or whitespace made up 4.7%–7.0% of the text.
+- One paper triggered `extract_panic` (adobe-cmap-parser's `bad length of hexstring`), which was reproducible from a file. lopdf could still read the page count. The invalid ID returned HTTP 404. Probing a 1 MB limit produced 5 typed `byte_cap_exceeded` errors before reading the response body.
+- The section vocabulary produced 0 usable excerpts out of 7. The prototype required an excerpt to cover the abstract, methods, and results. Selected passages made up 49%–83% of the full text. Actual headings included `3 Methodology` and `6 EXPERIMENTS ON SHIFT CIPHERS`. One paper had no Abstract heading that the prototype recognized, so the abstract was dropped.
 
-## 阶段 6 实现
+Remaining prototype checks cover redirect and cross-host policies because the run encountered no redirects, timeout behavior, the streaming byte limit, and encrypted PDFs.
 
-- 使用 `Document::load_mem` 解析一次，检查页数后由 `PlainTextOutput` 写入最多 4 MiB 的正文缓冲区。抽取槽为 2 个，抽取超时后由仍在运行的任务持有槽。
-- 将提示词、结构化约束、模型字段与论文文本一起序列化，检查 48 KiB 请求上限。模型输出单独限为 2048 token。回退和选段使用同一份论文版本快照。
+## Phase 6 Implementation
+
+- Parse once with `Document::load_mem`, check the page count, then use `PlainTextOutput` to write up to 4 MiB of body text to a buffer. Two slots are available for extraction. If an extraction times out, the running task retains its slot.
+- Serialize the prompt, structured-output constraints, model field, and paper text together, and enforce a 48 KiB request limit. Model output has a separate limit of 2048 tokens. Fallback and excerpt selection use the same snapshot of the paper version.

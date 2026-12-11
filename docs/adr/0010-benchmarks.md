@@ -1,97 +1,99 @@
-# ADR-0010：基准数据、基准命令与性能阈值
+# ADR-0010 — Benchmark Data, Commands, and Performance Thresholds
 
-- 状态：已决定（阶段 0）
-- 日期：2026-12-10
+[简体中文](../zh-CN/adr/0010-benchmarks.md)
 
-## 上下文
+- Status — Accepted (phase 0)
+- Date — 2026-12-10
 
-开发计划要求建立 30,000 篇基准数据构造方式、100,000 篇增长集和可重复的基准命令，并为各基准记录输入、硬件与阈值。验收标准给出性能门槛表，并要求阶段 0 根据原型与目标部署规格校正数值，变更记录在 ADR。部署方确认按 2 vCPU / 4 GiB RAM / SSD 校准，本机原生结果只作开发对照。
+## Context
 
-## 决定
+The development plan calls for a way to build a 30,000-paper benchmark corpus, a 100,000-paper corpus for scaling tests, and reproducible benchmark commands. Record the inputs, hardware, and thresholds for each benchmark. The acceptance criteria list performance thresholds and require phase 0 to calibrate them against prototypes and the target deployment, recording changes in this ADR. The deployment owner confirmed a reference environment with 2 vCPU, 4 GiB of RAM, and an SSD. Native results on the development machine serve as a comparison only.
 
-- **阈值**：阶段 0 沿用验收标准中的现有阈值，不做调整。
-- **数据集构造**：真实 arXiv 论文，通过时间窗口抓取（见 [ADR-0003](0003-arxiv-ingest-constraints.md)），数据集与 manifest 放在仓库之外，仓库只记录构造命令、参数与 SHA-256。
-  - 30,000 篇：`corpus-30k.jsonl`，sha256 `dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced`，9 个窗口、18 次请求。
-  - 100,000 篇：`corpus-100k.jsonl`，sha256 `0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b`，31 个窗口、65 次请求。
-- **正确性夹具**：`tests/fixtures/tfidf/`（300 篇 + 13 组查询 + 参考输出）随仓库提交，用于词表与数值对齐，不用于性能结论。
-- **基准命令**（release 构建，热缓存，进程内直连 SQLite，不含 HTTP）：
-  - 构造语料：`cargo run --release -p arxide-spikes --bin dataset_build -- --out <path> --count 30000 --page-size 2000 --window-days 7`
-  - FTS：`cargo run --release -p arxide-spikes --bin fts5_spike -- --input <corpus> --db <db> --report <json>`
-  - TF-IDF/SVM：`cargo run --release -p arxide-spikes --bin tfidf_svm_spike -- --input <corpus> --tags <tags> --params <params> --stop-words <words> --reference <ref> --report <json>`
-  - PDF：`cargo run --release -p arxide-spikes --bin pdf_spike --features pdf`
-- **硬件记录**：开发机为 Intel i9-14900HX（24 核 32 线程）、31.7 GiB 内存、NVMe SSD、Windows 11、rustc 1.99.1；目标参考机为 2 vCPU / 4 GiB RAM / SSD 的 Linux 环境。
-- **校准计划**：在分配 2 vCPU、4 GiB 内存的 Linux 虚拟机上复测，数据库与工件放在 SSD。阶段 3 复测 FTS，阶段 5 复测 TF-IDF 构建与 SVM 训练，阶段 8 与发布候选复测完整矩阵。有实测依据需要调整阈值时，在本 ADR 记录原值、新值与原因。
+## Decision
 
-## 替代方案
+- **Thresholds.** Phase 0 keeps the existing acceptance thresholds.
+- **Dataset construction.** Fetch real arXiv papers in time windows. Keep the dataset and manifest outside the repository, and track the construction commands, parameters, and SHA-256 checksums here. [ADR-0003](0003-arxiv-ingest-constraints.md)
+  - 30,000 papers use `corpus-30k.jsonl` with SHA-256 `dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced`, built from 9 windows and 18 requests.
+  - 100,000 papers use `corpus-100k.jsonl` with SHA-256 `0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b`, built from 31 windows and 65 requests.
+- **Correctness fixture.** Track `tests/fixtures/tfidf/` with 300 papers, 13 query sets, and reference output. Use it to verify vocabulary and numerical agreement. Performance measurements use the benchmark corpora.
+- **Benchmark commands** use release builds, warm caches, and in-process SQLite access without HTTP.
+  - Build the corpus with `cargo run --release -p arxide-spikes --bin dataset_build -- --out <path> --count 30000 --page-size 2000 --window-days 7`.
+  - Measure FTS with `cargo run --release -p arxide-spikes --bin fts5_spike -- --input <corpus> --db <db> --report <json>`.
+  - Measure TF-IDF and SVM with `cargo run --release -p arxide-spikes --bin tfidf_svm_spike -- --input <corpus> --tags <tags> --params <params> --stop-words <words> --reference <ref> --report <json>`.
+  - Measure PDF extraction with `cargo run --release -p arxide-spikes --bin pdf_spike --features pdf`.
+- **Hardware.** The development machine uses an Intel i9-14900HX with 24 cores and 32 threads, 31.7 GiB of RAM, an NVMe SSD, Windows 11, and rustc 1.99.1. The reference machine runs Linux with 2 vCPU, 4 GiB of RAM, and an SSD.
+- **Calibration plan.** Retest on a Linux virtual machine with 2 vCPU and 4 GiB of RAM, putting the database and artifacts on the SSD. Retest FTS in phase 3 and TF-IDF build and SVM training in phase 5. Retest the full matrix in phase 8 and for release candidates. If measurements warrant a threshold change, record the previous value, the new value, and the reason in this ADR.
 
-- **合成语料**：构造快，但词项分布与真实摘要差异大，FTS 与 TF-IDF 结论不可靠，放弃。
-- **一次性下载并提交数据集**：体积过大且含大量外部内容，改为只提交构造方式与校验值。
+## Alternatives
 
-## 后果
+- **Synthetic corpora** are quick to build, but their term distributions differ enough from real abstracts to undermine the FTS and TF-IDF measurements.
+- **Downloading and committing a dataset once** would add a large amount of external content to the repository. Track instructions and checksums instead.
 
-- 基准语料不可提交，第三方复现需要重新抓取；抓取结果随时间变化，因此必须以 SHA-256 标识具体数据集版本。
-- 开发机与目标规格差距大，本机数字只能作为上限参考，不能作为发布结论。
+## Consequences
 
-## 验证
+- The benchmark corpora stay outside the repository. Third parties need to fetch the data again to reproduce the benchmarks. Search results change over time, so identify each dataset version by SHA-256.
+- The development machine differs substantially from the target specification. Its results serve as an upper-bound comparison. Release decisions use measurements from the target specification.
 
-开发机实测（release，热缓存，进程内，每条查询重复 20 次，报告 p95）：
+## Verification
 
-| 指标 | 数据规模 | 实测 | 门槛 |
+The development machine used a release build, warm caches, and in-process queries. Each query ran 20 times and the report gives p95.
+
+| Metric | Corpus size | Measured | Threshold |
 | --- | --- | --- | --- |
-| 首屏关键词查询（10 条） | 30,000 | 0.24–11.0 ms | ≤ 300 ms |
-| 首屏关键词查询（10 条） | 100,000 | 1.59–94.0 ms | ≤ 300 ms |
-| 时间排序与翻页 | 100,000 | 0.01 ms | ≤ 150 ms |
-| 论文详情加载 | 100,000 | 0.02 ms | ≤ 100 ms |
-| 全量 TF-IDF 构建 | 30,000 | 3.07–3.50 s，峰值 451.5 MiB | ≤ 60 s，≤ 1.5 GiB |
-| 单标签 SVM 训练 | 30,000 | 0.21–0.31 s | ≤ 10 s，≤ 1.5 GiB |
+| First-page keyword query (10 queries) | 30,000 | 0.24–11.0 ms | ≤ 300 ms |
+| First-page keyword query (10 queries) | 100,000 | 1.59–94.0 ms | ≤ 300 ms |
+| Time sorting and pagination | 100,000 | 0.01 ms | ≤ 150 ms |
+| Paper detail loading | 100,000 | 0.02 ms | ≤ 100 ms |
+| Full TF-IDF build | 30,000 | 3.07–3.50 s, peak 451.5 MiB | ≤ 60 s, ≤ 1.5 GiB |
+| Single-tag SVM training | 30,000 | 0.21–0.31 s | ≤ 10 s, ≤ 1.5 GiB |
 
-补充数据：30,000 篇导入论文、作者、分类与 FTS 文档共 5.46 秒，数据库约 222 MB；100,000 篇导入 40.25 秒，数据库约 857 MB，Rust 侧全量重建 FTS 61.78 秒。两种规模的执行计划均为 `SCAN paper_fts VIRTUAL TABLE INDEX 0:M4`。
+Importing papers, authors, categories, and FTS documents for 30,000 papers took 5.46 seconds, with a database of about 222 MB. Importing 100,000 papers took 40.25 seconds, with a database of about 857 MB. The full FTS rebuild in Rust took 61.78 seconds for 100,000 papers. The execution plan for both sizes was `SCAN paper_fts VIRTUAL TABLE INDEX 0:M4`.
 
-阶段 0 原型记录仅包含开发机实测。目标规格上的阶段 3 实测见下文，并发可靠性（20 读 + 2 写）和完整 HTTP 性能矩阵在阶段 8 与发布候选验证。
+Phase 0 prototype records contain measurements from the development machine only. The following phase 3 results use the target specification. Phase 8 and the release candidate verify concurrency reliability with 20 readers and 2 writers and the full HTTP performance matrix.
 
-## 阶段 3 FTS 基准交付
+## Phase 3 FTS Benchmark Deliverable
 
-1. 提交 `benches/fts.rs`，在 Cargo 中声明 `fts` bench target 和 `harness = false`。分别以 `cargo bench --locked --bench fts -- --input <语料.jsonl> --db <新测试库.db> --report <报告.json>` 运行 30,000 篇和 100,000 篇两组。优先复用上文数据集，重建语料时记录实际 manifest 和 SHA-256。
-2. 用生产迁移初始化测试库，通过共享论文写入接口装载，运行生产索引审计与重建。查询调用 `src/search/` 的生产数据访问入口，计时包括输入编译、受控 `MATCH`、BM25、过滤、分页和返回行的关联加载。查询页为首页，每页 25 条。[开发计划](../DEVELOPMENT_PLAN.md#检索与排序设计)
-3. 复用阶段 0 的 10 条固定查询及筛选场景，截止时间以语料的最大 `updated_at` 减 7 天计算，固定演示标签和用户。每条查询预热后测量至少 20 次，报告 p50、p95、返回条数、错误数和同一生产查询的 `EXPLAIN QUERY PLAN`。通过条件为每条 p95 ≤ 300 ms、至多返回 25 条、无错误且计划包含 FTS5 `MATCH` 索引路径。
-4. 提交命令、查询定义和可复核报告。报告注明目标 Linux 2 vCPU、4 GiB RAM、SSD、代码提交、SQLite 版本、语料 SHA-256、装载及重建耗时、主库与 WAL 大小。索引大小使用 bundled SQLite 的 `dbstat` 汇总 `paper_fts` 及其影子表。原始语料和数据库按现有约定存放在仓库外。开发机测量作为对照，目标规格报告用于阶段验收。[验收标准](../ACCEPTANCE_CRITERIA.md#性能容量与稳定性门槛)
+1. Track `benches/fts.rs`. Declare the `fts` benchmark target in Cargo with `harness = false`. Run `cargo bench --locked --bench fts -- --input <语料.jsonl> --db <新测试库.db> --report <报告.json>` once for 30,000 papers and once for 100,000 papers, supplying the corpus JSONL, a new test database, and the report path. Prefer the datasets above. If rebuilding a corpus, record its actual manifest and SHA-256.
+2. Initialize the test database with production migrations, load it through the shared paper-write API, and run the production index audit and rebuild. Queries use the production data-access entry point in `src/search/`. Timing includes input compilation, constrained `MATCH`, BM25, filters, pagination, and loading associations for returned rows. Query the first page with 25 entries per page. [Development plan](../DEVELOPMENT_PLAN.md#search-and-ranking-design)
+3. Reuse the 10 fixed phase 0 queries and filter scenarios, with the cutoff set to the corpus's maximum `updated_at` minus 7 days and with fixed demo users and tags. Warm up each query and measure it at least 20 times. Report p50, p95, returned row count, error count, and `EXPLAIN QUERY PLAN` for the same production query. Each query passes if p95 is ≤ 300 ms, it returns at most 25 rows without errors, and the plan uses an FTS5 `MATCH` index path.
+4. Track commands, query definitions, and verifiable reports. Record the target environment of Linux with 2 vCPU, 4 GiB of RAM, and an SSD, along with the commit, SQLite version, corpus SHA-256, load and rebuild times, and main database and WAL sizes. Use bundled SQLite's `dbstat` to sum the size of `paper_fts` and its shadow tables. Keep raw corpora and databases outside the repository. Development-machine measurements serve as a comparison, and target-specification reports determine phase acceptance. [Acceptance criteria](../ACCEPTANCE_CRITERIA.md#performance-capacity-and-stability-gates)
 
-### 阶段 3 验收结果
+### Phase 3 Acceptance Results
 
-2026-12-10 UTC 在干净检出的 `f43d2d5b102633b50dcf2c3c9e516cf3e27e15cb` 上运行。验收机为 Ubuntu 24.04.5 WSL2，配置 2 vCPU 和 4 GiB RAM，数据库位于 NVMe SSD 上的 ext4 虚拟磁盘。使用 Rust 1.100.1 和 bundled SQLite 3.54.1。两份语料的 SHA-256 与本 ADR 记录相符。
+The run used a clean checkout of `f43d2d5b102633b50dcf2c3c9e516cf3e27e15cb` on 2026-12-10 UTC. The acceptance machine ran Ubuntu 24.04.5 under WSL2 with 2 vCPU and 4 GiB of RAM. The database resided on an ext4 virtual disk on an NVMe SSD. The run used Rust 1.100.1 and bundled SQLite 3.54.1. Both corpus SHA-256 checksums match this ADR.
 
-| 篇数 | 10 条查询最高 p95 | 导入 | 全量重建 | FTS 索引大小（字节） | 主库大小（字节） | WAL 大小（字节） | 原始结果 |
+| Papers | Highest p95 across 10 queries | Import | Full rebuild | FTS index size (bytes) | Main database size (bytes) | WAL size (bytes) | Raw results |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 30,000 | 6.29 ms | 6.997 s | 6.712 s | 131,592,192 | 212,250,624 | 134,443,872 | [JSON](../benchmarks/phase3-fts-30k.json) |
 | 100,000 | 19.01 ms | 25.961 s | 24.322 s | 427,298,816 | 794,009,600 | 507,909,512 | [JSON](../benchmarks/phase3-fts-100k.json) |
 
-每条查询预热一次后测量 20 次，均在 300 ms 门槛内，返回至多 25 条、错误数为 0，执行计划均包含 FTS5 `MATCH`。两组导入后和重建后审计均为 `clean`，源表与 FTS 行数相同。
+Each query had one warmup and 20 measurements. All queries met the 300 ms threshold, returned at most 25 rows with zero errors, and used FTS5 `MATCH` in their plans. Audits for both sizes reported `clean` after import and rebuild, with matching source-table and FTS row counts.
 
-阶段 3 在 Windows 和 Linux 通过格式、Clippy、构建和 workspace 测试，分别通过 96 和 97 项测试。Linux 额外通过真实进程的 `SIGTERM` 取消测试。目标规格验收还执行 `db migrate`、`db migrate --check` 与 `index audit`，验证空库升级到 schema v4 后可用。用旧版按 CRLF 校验值建库并导入合成数据后，在新版本按 LF 迁移升级，10 篇论文的 FTS 审计通过。Windows 的 502 条导入故障注入和一致快照恢复演练通过。实际 HTTPS 回填 `cs.AI` 的一分钟窗口，第一次新增 1 篇，第二次跳过 1 篇，索引审计为 `clean`。[抓取与迁移契约](../DEVELOPMENT_PLAN.md#arxiv-数据采集与更新)
+Phase 3 passed formatting, Clippy, build, and workspace tests on Windows and Linux, with 96 and 97 passing tests, respectively. Linux also passed a live process cancellation test using `SIGTERM`. Acceptance on the target specification ran `db migrate`, `db migrate --check`, and `index audit` to verify a fresh database after migration to schema v4. An older build initialized a database with CRLF checksums and imported synthetic data. The newer build upgraded it with LF migrations, and the FTS audit passed for all 10 papers. Windows passed the import failure injection with 502 papers and a consistent snapshot recovery drill. A live HTTPS backfill of a one-minute `cs.AI` window inserted 1 paper on the first run and skipped 1 on the second. The index audit reported `clean`. [Ingestion and migration contract](../DEVELOPMENT_PLAN.md#arxiv-ingestion-and-updates)
 
-## 阶段 5 生产推荐基准
+## Phase 5 Production Recommendation Benchmark
 
-在 Linux 2 vCPU、4 GiB RAM、SSD 上复用具有上述 SHA-256 的两组真实语料。用生产 FTS 基准创建库，或使用已经导入该语料的 SQLite 一致快照。取副本并通过 `DATABASE_PATH=<副本.db> cargo run --locked -- db migrate` 升级到当前 schema。在两组数据中为合成用户准备同一 `tag_llm` 及固定的正样本集合。每次发布计时从独立的测试库或未关联有效特征文件的副本开始，先准备一个空的工件目录。
+Reuse both real corpora with the SHA-256 checksums above on Linux with 2 vCPU, 4 GiB of RAM, and an SSD. Create databases using the production FTS benchmark or use consistent SQLite snapshots with the corpora already imported. Make a copy and upgrade it with `DATABASE_PATH=<副本.db> cargo run --locked -- db migrate`, where `副本.db` is the copy. In both databases, give a synthetic account the same `tag_llm` and fixed positive sample set. Measure each publication from an independent test database or a copy with no valid feature file attached, and start with an empty artifact directory.
 
 ```sh
 cargo bench --locked --bench recommend -- --operation build --db <副本.db> --data-dir <工件目录> --report <构建报告.json> --corpus-sha256 <SHA-256> --environment 'Linux 2 vCPU / 4 GiB / SSD'
 cargo bench --locked --bench recommend -- --operation train --db <副本.db> --data-dir <工件目录> --user-id <合成用户ID> --tag tag_llm --report <训练报告.json> --corpus-sha256 <SHA-256> --environment 'Linux 2 vCPU / 4 GiB / SSD'
 ```
 
-- 两次命令分别在新的 release 基准进程执行。`peak_rss_kib` 来自各进程的 Linux `/proc/self/status` `VmHWM`，包含加载的 SQLite 与工件内存。构建报告要求 `built`，`operation_seconds` 包含生产 SQLite 快照读取、特征构建、写入、校验、发布和清理。
-- 训练使用空模型缓存。`load_seconds` 是工件的读取和验证时间，`fit_seconds` 从 SQLite 标签及正样本集合解析后开始，包含 SVM 拟合、全语料打分、排序及权重抽取。`operation_seconds` 包含这些阶段、SQLite 标签解析，以及显式请求分数导出时的结果整理。报告记录收敛状态、迭代次数、语料代次和正样本数。
-- 验收 30,000 篇构建 ≤ 60 秒，单标签训练 ≤ 10 秒，两进程各 ≤ 1.5 GiB。100,000 篇记录扩展数据。对照分数时可加 `--scores <文件.json>`，输出按 arXiv ID 排列的 `[arxiv_id, decision_score]` 原始分数对。单篇对照可用只包含该论文的标签，复用同一训练入口。
-- 固定 300 篇对照运行 `cargo test --locked --lib production_features_and_svm_match_pinned_python -- --nocapture`，检查完整词表、IDF、非零分量和行范数，报告 13 组 Spearman 与 Top 20 Jaccard。[AC-004](../ACCEPTANCE_CRITERIA.md#ac-004-tf-idf-与-svm-推荐)
+- Run the build and train commands in separate new release benchmark processes. Supply the database copy, artifact directory, report paths, corpus checksum, and synthetic user ID. `peak_rss_kib` comes from `VmHWM` in each process's Linux `/proc/self/status` and includes memory used by loaded SQLite data and artifacts. The build report must show `built`. Its `operation_seconds` includes reading the production SQLite snapshot, feature construction, writing, validation, publication, and cleanup.
+- Begin training with an empty model cache. `load_seconds` measures artifact reading and validation. `fit_seconds` starts after resolving SQLite tags and positive samples and includes SVM fitting, scoring the full corpus, sorting, and extracting weights. `operation_seconds` includes these stages and SQLite tag resolution, plus organizing results when scores are explicitly requested. Reports record convergence status, iteration count, corpus generation, and positive sample count.
+- Acceptance requires a 30,000-paper build in ≤ 60 seconds, single-tag training in ≤ 10 seconds, and peak RSS ≤ 1.5 GiB for each process. Record 100,000-paper measurements for scaling. To compare scores, add `--scores <文件.json>` to write raw `[arxiv_id, decision_score]` pairs ordered by arXiv ID to a JSON file. For a single-paper comparison, use a tag containing only that paper through the same training entry point.
+- Run `cargo test --locked --lib production_features_and_svm_match_pinned_python -- --nocapture` with the fixed 300-paper fixture. Check the entire vocabulary, IDF, nonzero components, and row norms, and report Spearman correlation and top-20 Jaccard similarity for all 13 query sets. [AC-004](../ACCEPTANCE_CRITERIA.md#ac-004-tf-idf-and-svm-recommendations)
 
-### 阶段 5 验收结果
+### Phase 5 Acceptance Results
 
-2026-12-10 UTC 在干净检出的 `a3a5118815a99ed1cb91723aa4ebd5e2339063d0` 上复测。验收机为 Ubuntu 24.04.5 WSL2，分配 2 vCPU、4 GiB RAM 与 NVMe SSD 上的 ext4 虚拟磁盘。使用 Rust 1.100.1、bundled SQLite 3.54.1、schema v5 和 TF-IDF 工件格式 v1。两组语料的 SHA-256 与本 ADR 相符，均通过 v4 到 v5 升级和 FTS 索引审计。
+The retest used a clean checkout of `a3a5118815a99ed1cb91723aa4ebd5e2339063d0` on 2026-12-10 UTC. The acceptance machine ran Ubuntu 24.04.5 under WSL2 with 2 vCPU, 4 GiB of RAM, and an ext4 virtual disk on an NVMe SSD. It used Rust 1.100.1, bundled SQLite 3.54.1, schema v5, and TF-IDF artifact format v1. Both corpus SHA-256 checksums match this ADR. Both databases passed the v4-to-v5 upgrade and FTS index audits.
 
-| 论文数 | 语料代次 | 完整构建与发布 | 构建峰值 RSS | 单标签训练 | 训练峰值 RSS | 从工件加载到排序 | 原始报告 |
+| Papers | Corpus generation | Full build and publication | Peak build RSS | Single-tag training | Peak training RSS | Artifact load through ranking | Raw reports |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 30,000 | 60 | 3.092 s | 332.8 MiB | 0.113 s，15 轮收敛 | 32.2 MiB | 0.157 s | [构建](../benchmarks/phase5-30k-build.json) · [训练](../benchmarks/phase5-30k-train.json) |
-| 100,000 | 200 | 11.897 s | 779.2 MiB | 0.646 s，20 轮收敛 | 89.1 MiB | 0.783 s | [构建](../benchmarks/phase5-100k-build.json) · [训练](../benchmarks/phase5-100k-train.json) |
+| 30,000 | 60 | 3.092 s | 332.8 MiB | 0.113 s, converged in 15 iterations | 32.2 MiB | 0.157 s | [Build](../benchmarks/phase5-30k-build.json) · [Training](../benchmarks/phase5-30k-train.json) |
+| 100,000 | 200 | 11.897 s | 779.2 MiB | 0.646 s, converged in 20 iterations | 89.1 MiB | 0.783 s | [Build](../benchmarks/phase5-100k-build.json) · [Training](../benchmarks/phase5-100k-train.json) |
 
-两组单标签训练均使用 `C=0.01` 和同一组 1,500 篇正样本。复现时，在固定 Python 环境用 `tools/reference/make_fixture.py --corpus corpus-30k.jsonl --out-dir <临时目录> --extra-corpus corpus-30k.jsonl --extra-tags tags-30k.json` 生成正样本集合，再按 `positives` 中的 arXiv ID 在两份测试库为合成账号建立 `tag_llm`。`tags-30k.json` 的 SHA-256 为 `21eca1aea0bf85076598c438bb749641e070fef7dafe232e13926ee66d78df74`。
+Both single-tag runs used `C=0.01` and the same 1,500 positive samples. To reproduce, generate the positive sample set in the pinned Python environment with `tools/reference/make_fixture.py --corpus corpus-30k.jsonl --out-dir <临时目录> --extra-corpus corpus-30k.jsonl --extra-tags tags-30k.json`, supplying a temporary output directory. Use the arXiv IDs in `positives` to create `tag_llm` for a synthetic account in both test databases. The SHA-256 of `tags-30k.json` is `21eca1aea0bf85076598c438bb749641e070fef7dafe232e13926ee66d78df74`.
 
-用 `tools/reference/gen_reference.py` 和相同 30,000 篇语料、标签、固定参数生成 Python 参考。将生产决策分数按 arXiv ID 对齐，对相同分数取平均秩计算 Spearman，并取各查询的前 20 篇计算 Jaccard。13 组中最低 Spearman 为 `0.999265`，平均 Top 20 Jaccard 为 `0.964036`。单篇基准使用仅包含该篇的合成测试标签，网页单篇路径另通过 HTTP 和浏览器验证。[30,000 篇排序对照](../benchmarks/phase5-reference-30k.json)
+Generate the Python reference with `tools/reference/gen_reference.py` using the same 30,000 papers, tags, and fixed parameters. Align production decision scores by arXiv ID, calculate Spearman correlation with average ranks for ties, and calculate Jaccard similarity for the first 20 papers in each query. Across 13 query sets, the lowest Spearman was `0.999265` and mean top-20 Jaccard was `0.964036`. The single-paper benchmark used a synthetic test tag containing only that paper. HTTP and browser checks also verified the single-paper web route. [30,000-paper ranking comparison](../benchmarks/phase5-reference-30k.json)

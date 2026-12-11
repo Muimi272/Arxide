@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a native Arxide release candidate from a clean Git commit."""
+"""Build a native Arxide release from a clean Git commit."""
 
 from __future__ import annotations
 
@@ -30,7 +30,6 @@ FONT_LICENSES = {
     "instrument-sans": "instrument-sans-OFL.txt",
     "instrument-serif": "instrument-serif-OFL.txt",
 }
-DOCUMENTS = ("ACCEPTANCE_CRITERIA", "DEVELOPMENT_PLAN", "OPERATIONS", "README", "RELEASE_RECORD", "WORKFLOW")
 
 
 class PackageError(Exception):
@@ -319,8 +318,8 @@ def package(root: Path, commit: str, out: Path, target_dir: Path, work: Path) ->
     root_id = metadata["resolve"]["root"]
     project = next(package for package in metadata["packages"] if package["id"] == root_id)
     version = project["version"]
-    if project["name"] != "arxide" or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+", version):
-        raise PackageError("expected an Arxide release candidate version")
+    if project["name"] != "arxide" or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[0-9]+)?", version):
+        raise PackageError("expected an Arxide release or release candidate version")
     tree = text([
         "cargo", "tree", "--locked", "--package", "arxide", "--target", target,
         "--edges", "normal,build", "--prefix", "depth", "--format", " {p}", "--no-dedupe", "--color", "never",
@@ -328,12 +327,13 @@ def package(root: Path, commit: str, out: Path, target_dir: Path, work: Path) ->
     binary, built = build(source, target_dir, root_id, target)
     binary = Path(shutil.copy2(binary, work / binary.name))
     migrations = verify_binary(binary, version, source, work)
-    files = {relative: source / relative for relative in (".env.example", "Cargo.lock", "LICENSE", "README.md")}
-    files.update({f"docs/{name}.md": source / "docs" / f"{name}.md" for name in DOCUMENTS})
-    for directory in ("adr", "benchmarks", "reference", "verification"):
-        for path in sorted((source / "docs" / directory).iterdir()):
-            if path.suffix in (".md", ".json"):
-                files[path.relative_to(source).as_posix()] = path
+    files = {
+        relative: source / relative
+        for relative in (".env.example", "Cargo.lock", "LICENSE", "README.md", "README.zh-CN.md", "static/arxide.png")
+    }
+    for path in sorted((source / "docs").rglob("*")):
+        if path.is_file() and path.suffix in (".md", ".json"):
+            files[path.relative_to(source).as_posix()] = path
     for migration in migrations["migrations"]:
         files[migration["path"]] = source / migration["path"]
     binary_sha = sha256(binary)
@@ -371,7 +371,7 @@ def main() -> int:
     except (OSError, PackageError, subprocess.CalledProcessError) as error:
         print(f"package failed: {error}", file=sys.stderr)
         return 1
-    print(f"Release candidate: {archive}")
+    print(f"Release archive: {archive}")
     return 0
 
 

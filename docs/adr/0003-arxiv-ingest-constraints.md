@@ -1,46 +1,48 @@
-# ADR-0003：arXiv API 采集约束
+# ADR-0003 — arXiv API Ingestion Constraints
 
-- 状态：已决定（阶段 0）
-- 日期：2026-12-10
+[简体中文](../zh-CN/adr/0003-arxiv-ingest-constraints.md)
 
-## 上下文
+- Status — Accepted (phase 0)
+- Date — 2026-12-10
 
-开发计划要求使用 HTTPS Atom API、按 `lastUpdatedDate` 降序读取、单连接且请求间隔至少 3 秒、遵循 `Retry-After`、用幂等 upsert 去重，并支持显式时间范围的历史回填。阶段 0 需要用真实请求验证分页与窗口行为。
+## Context
 
-## 决定
+The development plan requires the HTTPS Atom API, descending `lastUpdatedDate` order, a single connection, at least 3 seconds between requests, `Retry-After` handling, idempotent upserts for deduplication, and an explicit time range for historical backfills. Phase 0 needs live requests to verify pagination and window behavior.
 
-- 只使用 `https://export.arxiv.org/api/query`，单连接。最小间隔取 `ARXIV_MIN_INTERVAL_MS` 和 3000 毫秒两者中的较大值，默认 3000 毫秒。
-- `Fetch` 锁覆盖增量与回填整轮。需要出站时，首个请求在获取锁满一个最小间隔后发送，后续请求按实际发送时刻节流。这个等待可取消，也覆盖前一持锁进程刚退出的交接情况。没有待处理范围的空跑直接完成。
-- 生产抓取客户端设置 `redirect::Policy::none()` 和 `reqwest::retry::never()`，由抓取层统一节流及重试。每次尝试沿用原型的 120 秒总超时，覆盖连接到响应体读取结束。超时按传输错误退避，3xx 以 `arxiv_request_failed` 结束本轮。
-- **禁止深层分页**：`start >= 10000` 在本阶段稳定返回 HTTP 500。增量抓取与历史回填都必须使用显式时间窗口，窗口内分页的 `start` 上限设为 9000。
-- 窗口查询使用 `(cat:... OR cat:...) AND lastUpdatedDate:[YYYYMMDDHHMM TO YYYYMMDDHHMM]`，对查询参数做 URL 编码，并指定 `sortBy=lastUpdatedDate&sortOrder=descending`。生产每页 1,000 条，原型构造数据集保留可配置页长，上限 2,000 条。
-- `arxide fetch` 以 `arxiv:cat:` 加逗号连接的规范化分类集合作为增量水位键。增量状态为 `running`、`idle`、`failed` 或 `cancelled`。首次范围为截至当前 UTC 整分钟的近 7 天，后续补齐至本轮固定上界。保存未完成窗口的实际边界，下一次从该窗口首页重读。`--from` 与 `--to` 同时提供时回填左闭右开的 UTC 整分钟范围，与增量水位隔离。[窗口与状态契约](../DEVELOPMENT_PLAN.md#增量窗口与历史回填)
-- 相邻窗口回读上一分钟，回填边界以 `from` 为下限。本地按 Atom `updated` 过滤，分页沿用上游原始条目数。`itemsPerPage` 对应请求的 `max_results`。同窗扫描发现重复的规范 arXiv ID 时报告分页矛盾。合法首页报告超过 10,000 条时按整分钟二分逻辑窗口，从较早子窗的首页开始。增量在每个实际分页处理的子窗完成时单独提交水位，之后处理较晚子窗。回读或重跑时按 arXiv ID 比较 `(version, updated)`。[窗口缩分与分页校验](../DEVELOPMENT_PLAN.md#窗口缩分与分页校验)
-- 单页在首次请求后最多重试三次。429 按 `Retry-After` 的秒数或 HTTP 日期计算等待时间，未来的日期向上取整到秒，过去的日期按零秒计算，缺省或无法解析时等待 30 秒。等待超过 300 秒时结束本轮，退出 `1`，报告 `retry_after_too_long` 及等待秒数。5xx 与传输错误按 5、15、45 秒退避。限流等待、退避与网络 I/O 响应 Ctrl+C 或 Unix `SIGTERM`，SQLite 已开始的短事务执行完毕后退出 `130`。[取消契约](../DEVELOPMENT_PLAN.md#抓取取消与恢复)
-- 一轮抓取结束时输出一个版本化 JSON 报告。窗口超限、XML 或条目错误、分页矛盾等运行失败报告 `failed`，退出 `1`。时钟落后于已保存的待处理上界时按 `clock_before_pending_window` 结束本轮，保留窗口边界。[抓取 CLI 报告与退出码](../DEVELOPMENT_PLAN.md#抓取-cli-报告与退出码)
-- Atom 日期按 RFC3339 解析并转换为 UTC。ID 从 `/abs/` 之后完整路径解析并剥离版本后缀，支持四位、五位与含斜杠的历史 ID。摘要页与 PDF 链接均使用规范 HTTPS 地址和 `v<version>` 后缀，与阶段 2 导入一致。单条论文数据校验在过滤和页面写入前完成。[Atom 条目校验](../DEVELOPMENT_PLAN.md#atom-条目校验)
-- 阶段 3 将原型验证过的 quick-xml 0.42 加入根包，按事件解析 Atom。实体引用（`Event::GeneralRef`）按五个预定义实体与数字字符引用解析。HTTPS 请求复用 ADR-0001 的异步 reqwest 0.13 客户端决策。[运行时与 HTTP 依赖](0001-runtime-web-stack.md)
+## Decision
 
-## 替代方案
+- Use a single connection to `https://export.arxiv.org/api/query` only. The minimum request interval is the greater of `ARXIV_MIN_INTERVAL_MS` and 3000 milliseconds. The default is 3000 milliseconds.
+- The `Fetch` lock covers each entire incremental or backfill run. When a run needs outbound requests, it waits one full minimum interval after acquiring the lock before sending the first request. Later requests are throttled using their actual send times. This cancellable wait also covers handoff from a process that has just released the lock. A run with no pending time range completes immediately.
+- Configure the production client with `redirect::Policy::none()` and `reqwest::retry::never()` so the ingestion layer controls throttling and retries. Keep the prototype's 120-second timeout per attempt, from connecting through reading the full response body. Timeouts use the transport-error backoff, and 3xx responses end the run with `arxiv_request_failed`.
+- **Disallow deep pagination.** In phase 0, `start >= 10000` consistently returned HTTP 500. Both incremental runs and historical backfills must use explicit time windows, with a maximum `start` of 9000 within a window.
+- Window queries use `(cat:... OR cat:...) AND lastUpdatedDate:[YYYYMMDDHHMM TO YYYYMMDDHHMM]` with URL-encoded parameters and `sortBy=lastUpdatedDate&sortOrder=descending`. Production requests 1,000 entries per page. The dataset-building prototype keeps a configurable page size with a limit of 2,000 entries.
+- `arxide fetch` keys incremental watermarks by `arxiv:cat:` followed by the comma-separated canonical category set. Incremental states are `running`, `idle`, `failed`, and `cancelled`. The initial range covers the last 7 days up to the current whole UTC minute. Subsequent runs catch up to a fixed upper bound for that run. Save the actual bounds of an unfinished window and restart at its first page on the next run. Providing both `--from` and `--to` performs a backfill for a half-open range at whole-minute UTC precision, independently of the incremental watermark. [Window and state contract](../DEVELOPMENT_PLAN.md#incremental-windows-and-historical-backfill)
+- Adjacent windows re-read the preceding minute, clamped to `from` for backfills. Filter locally by Atom `updated` and advance pagination by the original upstream entry count. `itemsPerPage` corresponds to the requested `max_results`. Duplicate canonical arXiv IDs within a window are a pagination inconsistency. If a valid first page reports more than 10,000 entries, bisect the logical window on a whole-minute boundary and start at the first page of the earlier subwindow. Incremental runs commit each completed, actually paginated subwindow's watermark before continuing to the later subwindow. Re-reading or rerunning a window compares `(version, updated)` for each arXiv ID. [Window subdivision and pagination checks](../DEVELOPMENT_PLAN.md#window-splitting-and-pagination-validation)
+- Retry a page at most three times after the first request. For HTTP 429, calculate the wait from `Retry-After` seconds or an HTTP date. Round future waits up to whole seconds and treat past dates as zero seconds. A missing or unparseable value uses 30 seconds. A wait above 300 seconds ends the run with exit code `1` and reports `retry_after_too_long` and the wait in seconds. Use 5-, 15-, and 45-second backoffs for 5xx and transport errors. Rate-limit waits, backoff, and network I/O respond to Ctrl+C or Unix `SIGTERM`. Once any short SQLite transaction already in progress finishes, exit `130`. [Cancellation contract](../DEVELOPMENT_PLAN.md#fetch-cancellation-and-recovery)
+- Emit one versioned JSON report at the end of a run. Runtime failures such as oversized windows, XML or entry errors, and pagination inconsistencies report `failed` and exit `1`. If the clock is behind the saved pending upper bound, end the run with `clock_before_pending_window` and preserve the window boundaries. [Ingestion CLI reports and exit codes](../DEVELOPMENT_PLAN.md#fetch-cli-report-and-exit-codes)
+- Parse Atom dates as RFC3339 and convert them to UTC. Parse IDs from the complete path after `/abs/` and strip the version suffix. Support four- and five-digit IDs and legacy IDs that contain a slash. Abstract and PDF links both use canonical HTTPS URLs with the `v<version>` suffix, matching the phase 2 importer. Validate each paper entry before filtering or writing its page. [Atom entry validation](../DEVELOPMENT_PLAN.md#atom-entry-validation)
+- Phase 3 adds the prototype-tested quick-xml 0.42 to the root package for event-based Atom parsing. Decode entity references (`Event::GeneralRef`) using the five predefined entities and numeric character references. HTTPS requests use the asynchronous reqwest 0.13 client selected in ADR-0001. [Runtime and HTTP dependencies](0001-runtime-web-stack.md)
 
-- **按 `start` 无限分页**：实测不可用，放弃。
-- **改用 `submittedDate` 窗口**：`lastUpdatedDate` 窗口同样可用且更贴近增量语义，采用 `lastUpdatedDate`。
-- **DOM 解析（roxmltree）**：可行但内存占用更高，放弃。
+## Alternatives
 
-## 后果
+- **Unbounded `start` pagination** failed in live tests.
+- **`submittedDate` windows** work, while `lastUpdatedDate` windows better match incremental ingestion semantics. Use `lastUpdatedDate`.
+- **DOM parsing with roxmltree** is viable at a higher memory cost.
 
-- 回填速度受窗口数量限制：六个分类合计约每周 3,000–5,000 篇。
-- 逻辑跨度为一分钟的窗口仍超限时，报告出错的实际查询范围，保留已完成的增量水位和待处理边界。
+## Consequences
 
-## 验证
+- The number of windows limits backfill throughput. The six categories together yield approximately 3,000–5,000 papers per week.
+- If a one-minute logical window still exceeds the limit, report the actual failing query range and preserve the completed incremental watermark and pending boundaries.
 
-原型 `spikes/src/bin/dataset_build.rs`：
+## Verification
 
-- 探测：`start=10000&max_results=2000`、`start=10000&max_results=100`、`start=20000&max_results=100` 三次均返回 HTTP 500；`lastUpdatedDate` 与 `submittedDate` 范围查询均返回 200。
-- 30,000 篇语料：9 个窗口、18 次请求，sha256 `dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced`。
-- 100,000 篇语料：31 个窗口、65 次请求，sha256 `0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b`。
-- 语料记录含规范 ID、版本、标题、摘要、作者顺序、分类、主分类、UTC 时间与规范 `abs`/`pdf` 链接；标题与摘要折叠空白。
+The prototype ran through `spikes/src/bin/dataset_build.rs`.
 
-阶段 3 用模拟 transport 与测试时钟验证分页、429、`Retry-After`、取消和待处理窗口恢复。真实连通性检查遵循 arXiv 请求间隔。
+- `start=10000&max_results=2000`, `start=10000&max_results=100`, and `start=20000&max_results=100` all returned HTTP 500. Both `lastUpdatedDate` and `submittedDate` range queries returned 200.
+- The 30,000-paper corpus took 9 windows and 18 requests, with SHA-256 `dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced`.
+- The 100,000-paper corpus took 31 windows and 65 requests, with SHA-256 `0134544164eca499bd934167bdfffb3a1ab4d2eb64861265c2d1cd229166bb1b`.
+- Corpus records contain canonical IDs, versions, titles, abstracts, author order, categories, primary categories, UTC times, and canonical `abs` and `pdf` links. Whitespace is collapsed in titles and abstracts.
 
-补充探测均使用 `max_results=1000`。查询两篇已知论文并请求 `start=1` 时，响应为 `totalResults=2`、`startIndex=1`、`itemsPerPage=1000` 和 1 个 `entry`。无匹配的历史分钟窗口在 `start=0` 时返回 `totalResults=0`、`startIndex=0`、`itemsPerPage=1000` 和 0 个 `entry`。[arXiv API 手册](https://info.arxiv.org/help/api/user-manual.html)
+Phase 3 used a mock transport and test clock to verify pagination, 429 handling, `Retry-After`, cancellation, and pending-window recovery. Live connectivity checks follow arXiv's request intervals.
+
+Supplemental probes all used `max_results=1000`. A query for two known papers at `start=1` returned `totalResults=2`, `startIndex=1`, `itemsPerPage=1000`, and one `entry`. A historical minute window with no matches at `start=0` returned `totalResults=0`, `startIndex=0`, `itemsPerPage=1000`, and zero `entry` elements. [arXiv API manual](https://info.arxiv.org/help/api/user-manual.html)

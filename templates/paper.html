@@ -2,7 +2,7 @@
 {% block title %}{{ paper.title }} · Arxide{% endblock %}
 {% block account_label %}{% if viewer.signed_in %}Account{% else %}Sign in{% endif %}{% endblock %}
 {% block content %}
-<a class="action back-link" href="/">Back to papers</a>
+<a class="back-link" href="/">&larr; Back to papers</a>
 <article class="paper-detail" data-paper-id="{{ paper.arxiv_id }}">
   <header class="page-title">
     <p class="arxiv-id">{{ paper.arxiv_id }} · Version {{ paper.version }}</p>
@@ -21,89 +21,109 @@
     {% include "paper-categories.html" %}
   </div>
   <nav class="paper-links" aria-label="Paper actions">
+    {% match paper.pdf %}{% when Some with (url) %}<a class="action primary" href="{{ url }}">Read PDF</a>{% when None %}{% endmatch %}
     {% match paper.arxiv_page %}{% when Some with (url) %}<a href="{{ url }}">View on arXiv</a>{% when None %}{% endmatch %}
-    {% match paper.pdf %}{% when Some with (url) %}<a href="{{ url }}">Read PDF</a>{% when None %}{% endmatch %}
     <a href="{{ paper.similar }}">Similar papers</a>
+    <a href="#ai-summary">AI reading</a>
+    <a class="mobile-tags-link" href="#paper-tags">Save to tags</a>
   </nav>
-  {% if !viewer.signed_in %}<p class="sign-in-hint"><a href="/profile">Sign in</a> to save this paper to a tag.</p>{% endif %}
-  {% include "tag-editor.html" %}
-  {% if paper.thumbnail.is_some() || thumbnail_request %}
-  <section id="paper-thumbnail" class="detail-section" aria-labelledby="thumbnail-heading">
-    <h2 id="thumbnail-heading">PDF thumbnail</h2>
-    {% if let Some(url) = paper.thumbnail %}<img class="paper-thumbnail" src="{{ url }}" alt="" decoding="async">{% endif %}
-    {% if thumbnail_request %}
-      {% if thumbnail_state == "queued" %}<p role="status">Thumbnail queued. Refresh to check its progress.</p>
-      {% else if thumbnail_state == "running" %}<p role="status">Rendering the first page. Refresh to check its progress.</p>
-      {% else %}
-      {% if thumbnail_state == "failed" %}<p role="status">Thumbnail generation failed.</p>{% endif %}
-      <form action="/thumbnails" method="post">
-        <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
-        <input type="hidden" name="paper_id" value="{{ paper.arxiv_id }}">
-        <button type="submit">{% if thumbnail_state == "failed" %}Retry thumbnail{% else if thumbnail_state == "ready" %}Check thumbnail{% else %}Generate thumbnail{% endif %}</button>
-      </form>
-      {% endif %}
-    {% endif %}
-  </section>
-  {% endif %}
-  <section class="detail-section" aria-labelledby="abstract-heading">
-    <h2 id="abstract-heading">Abstract</h2>
-    <p class="paper-abstract">{{ paper.abstract_text }}</p>
-  </section>
-  <section id="weights" class="detail-section" aria-labelledby="weights-heading">
-    <h2 id="weights-heading">Keyword weights</h2>
-    {% match keywords %}
-    {% when Ok with (weights) %}
-    <table class="weights-table">
-      <thead><tr><th scope="col">Term</th><th scope="col">TF-IDF</th><th scope="col">IDF</th></tr></thead>
-      <tbody>
-      {% for term in weights %}
-        <tr><th scope="row">{{ term.text }}</th><td>{{ "{:.5}"|format(term.tfidf) }}</td><td>{{ "{:.5}"|format(term.idf) }}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    {% when Err with (message) %}<p role="status">{{ message }}</p>
-    {% endmatch %}
-  </section>
-  <section id="ai-summary" class="detail-section" aria-labelledby="summary-heading"{% if reading.enabled %} data-paper="{{ paper.arxiv_id }}" data-preview="{{ reading.preview }}" data-csrf="{{ reading.csrf }}"{% endif %}>
-    <h2 id="summary-heading">AI reading</h2>
-    <p id="ai-status" role="status" aria-live="polite">{{ reading.message }}</p>
-    {% if reading.sign_in %}<a class="action" href="/profile">Sign in</a>{% endif %}
-    {% if reading.enabled %}
-    {% if reading.preview %}
-    <fieldset class="ai-fields" aria-describedby="ai-credentials-note">
-      <legend>Provider credentials</legend>
-      <p id="ai-credentials-note">The URL and key stay in this page until you leave or refresh. Arxide receives them for each attempt and sends the key to your selected provider.</p>
-      <label for="ai-base-url">API base URL</label>
-      <input type="url" id="ai-base-url" autocomplete="off" maxlength="2048" spellcheck="false">
-      <label for="ai-api-key">API key</label>
-      <input type="password" id="ai-api-key" autocomplete="off" maxlength="1024">
-      <label for="ai-model">Model</label>
-      <input type="text" id="ai-model" autocomplete="off" maxlength="128" spellcheck="false">
-      <label for="ai-output-mode">Output format</label>
-      <select id="ai-output-mode"><option value="json_schema">Strict JSON Schema</option><option value="json_prompt">JSON prompt</option></select>
-    </fieldset>
-    {% endif %}
-    <div class="ai-controls">
-      <button type="button" class="primary" id="ai-start" disabled>Generate summary</button>
-      <button type="button" id="ai-resume" hidden>Continue attempt</button>
-      <button type="button" id="ai-cancel" hidden>Cancel task</button>
+  <div class="detail-layout">
+    <div class="detail-reading">
+      <section class="detail-section abstract-section" aria-labelledby="abstract-heading">
+        <h2 id="abstract-heading">Abstract</h2>
+        <p class="paper-abstract">{{ paper.abstract_text }}</p>
+      </section>
+      <section id="ai-summary" class="detail-section" aria-labelledby="summary-heading"{% if reading.enabled %} data-paper="{{ paper.arxiv_id }}" data-preview="{{ reading.preview }}" data-csrf="{{ reading.csrf }}"{% endif %}>
+        <h2 id="summary-heading">AI reading</h2>
+        <p id="ai-status" class="muted" role="status" aria-live="polite">{{ reading.message }}</p>
+        {% if reading.sign_in %}<a class="action" href="/profile">Sign in</a>{% endif %}
+        {% if reading.enabled %}
+        {% if reading.preview %}
+        <fieldset class="ai-fields" aria-describedby="ai-credentials-note">
+          <legend>Provider credentials</legend>
+          <p id="ai-credentials-note">The URL and key stay in this page until you leave or refresh. Arxide receives them for each attempt and sends the key to your selected provider.</p>
+          <div class="field-grid">
+            <label for="ai-base-url">API base URL
+              <input type="url" id="ai-base-url" autocomplete="off" maxlength="2048" spellcheck="false">
+            </label>
+            <label for="ai-api-key">API key
+              <input type="password" id="ai-api-key" autocomplete="off" maxlength="1024">
+            </label>
+            <label for="ai-model">Model
+              <input type="text" id="ai-model" autocomplete="off" maxlength="128" spellcheck="false">
+            </label>
+            <label for="ai-output-mode">Output format
+              <select id="ai-output-mode"><option value="json_schema">Strict JSON Schema</option><option value="json_prompt">JSON prompt</option></select>
+            </label>
+          </div>
+        </fieldset>
+        {% endif %}
+        <div class="ai-controls">
+          <button type="button" class="primary" id="ai-start" disabled>Generate summary</button>
+          <button type="button" id="ai-resume" hidden>Continue attempt</button>
+          <button type="button" id="ai-cancel" hidden>Cancel task</button>
+        </div>
+        <label id="ai-history-label" for="ai-history" hidden>Previous tasks</label>
+        <select id="ai-history" hidden></select>
+        <div id="ai-result" hidden></div>
+        {% if reading.can_edit %}
+        <details id="ai-label-editor" hidden>
+          <summary>Edit topic labels</summary>
+          <label for="ai-labels">Topics for this result</label>
+          <select id="ai-labels" multiple size="6">
+            {% for topic in reading.topics %}<option value="{{ topic.id }}">{{ topic.display_name }}</option>{% endfor %}
+          </select>
+          <button type="button" id="ai-save-labels">Save topics</button>
+        </details>
+        {% endif %}
+        <noscript><p>AI reading requires JavaScript.</p></noscript>
+        <script src="/static/ai-reading.js" defer></script>
+        {% endif %}
+      </section>
+      <section id="weights" class="detail-section" aria-labelledby="weights-heading">
+        <h2 id="weights-heading">Keyword weights</h2>
+        {% match keywords %}
+        {% when Ok with (weights) %}
+        <table class="weights-table">
+          <thead><tr><th scope="col">Term</th><th scope="col">TF-IDF</th><th scope="col">IDF</th></tr></thead>
+          <tbody>
+          {% for term in weights %}
+            <tr><th scope="row">{{ term.text }}</th><td>{{ "{:.5}"|format(term.tfidf) }}</td><td>{{ "{:.5}"|format(term.idf) }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% when Err with (message) %}<p role="status">{{ message }}</p>
+        {% endmatch %}
+      </section>
     </div>
-    <label id="ai-history-label" for="ai-history" hidden>Previous tasks</label>
-    <select id="ai-history" hidden></select>
-    <div id="ai-result" hidden></div>
-    {% if reading.can_edit %}
-    <details id="ai-label-editor" hidden>
-      <summary>Edit topic labels</summary>
-      <label for="ai-labels">Topics for this result</label>
-      <select id="ai-labels" multiple size="6">
-        {% for topic in reading.topics %}<option value="{{ topic.id }}">{{ topic.display_name }}</option>{% endfor %}
-      </select>
-      <button type="button" id="ai-save-labels">Save topics</button>
-    </details>
-    {% endif %}
-    <noscript><p>AI reading requires JavaScript.</p></noscript>
-    <script src="/static/ai-reading.js" defer></script>
-    {% endif %}
-  </section>
+    <aside class="detail-sidebar" aria-label="Paper tools">
+      <section id="paper-tags" class="detail-section" aria-labelledby="save-heading">
+        <h2 id="save-heading">Save to tags</h2>
+        {% if viewer.signed_in %}
+        {% include "tag-editor.html" %}
+        {% else %}
+        <a class="action" href="/profile">Sign in to save</a>
+        {% endif %}
+      </section>
+      {% if paper.thumbnail.is_some() || thumbnail_request %}
+      <section id="paper-thumbnail" class="detail-section" aria-labelledby="thumbnail-heading">
+        <h2 id="thumbnail-heading">PDF thumbnail</h2>
+        {% if let Some(url) = paper.thumbnail %}<img class="paper-thumbnail" src="{{ url }}" alt="" decoding="async">{% endif %}
+        {% if thumbnail_request %}
+          {% if thumbnail_state == "queued" %}<p role="status">Thumbnail queued. Refresh to check its progress.</p>
+          {% else if thumbnail_state == "running" %}<p role="status">Rendering the first page. Refresh to check its progress.</p>
+          {% else %}
+          {% if thumbnail_state == "failed" %}<p role="status">Thumbnail generation failed.</p>{% endif %}
+          <form action="/thumbnails" method="post">
+            <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+            <input type="hidden" name="paper_id" value="{{ paper.arxiv_id }}">
+            <button type="submit">{% if thumbnail_state == "failed" %}Retry thumbnail{% else if thumbnail_state == "ready" %}Check thumbnail{% else %}Generate thumbnail{% endif %}</button>
+          </form>
+          {% endif %}
+        {% endif %}
+      </section>
+      {% endif %}
+    </aside>
+  </div>
 </article>
 {% endblock %}

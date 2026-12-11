@@ -1,20 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Papers · Arxide{% endblock %}
+{% block papers_current %} aria-current="page"{% endblock %}
 {% block account_label %}{% if viewer.signed_in %}Account{% else %}Sign in{% endif %}{% endblock %}
 {% block content %}
-<header class="page-title">
-  <h1>Papers</h1>
-</header>
-
-<form class="catalog-form" method="get" action="/" aria-label="Find papers">
-  <div class="search-line">
-    <label class="visually-hidden" for="q">Search papers</label>
-    <input id="q" name="q" type="search" value="{{ query.q }}" maxlength="{{ max_query_chars }}" placeholder="Search titles, authors, or abstracts">
-    <button class="primary" type="submit">Search</button>
-  </div>
+<form class="catalog-form" method="get" action="/" role="search" aria-label="Find papers">
+  <header class="catalog-search">
+    <h1>Papers</h1>
+    <div class="search-line">
+      <label class="visually-hidden" for="q">Search papers</label>
+      <input id="q" name="q" type="search" value="{{ query.q }}" maxlength="{{ max_query_chars }}" placeholder="Title, author, or keyword">
+      <button class="primary" type="submit">Search</button>
+    </div>
+  </header>
   {% if !query.seed.is_empty() %}<input type="hidden" name="seed" value="{{ query.seed }}">{% endif %}
   <details id="filters" class="filters">
-    <summary>Filters and sorting</summary>
+    <summary>
+      <span>Filters and sorting</span>
+      <span class="filter-selection" aria-hidden="true">
+        {% match query.rank.as_str() %}
+        {% when "random" %}Random
+        {% when "search" %}Search relevance
+        {% when "tags" %}Saved tags
+        {% when "pid" %}Similar papers
+        {% else %}Most recent
+        {% endmatch %}
+        {% if !query.time_filter.is_empty() %} · {{ query.time_filter }}d{% endif %}
+      </span>
+    </summary>
     <div class="filter-fields">
       <label for="rank">Sort by
         <select id="rank" name="rank">
@@ -82,7 +94,10 @@
   </details>
   {% endif %}
   {% if cards.is_empty() %}
-    <p class="notice" role="status">{% if query.q.is_empty() %}No papers on this page.{% else %}No papers match this search.{% endif %}</p>
+    <div class="notice empty-state" role="status">
+      <p>{% if query.q.is_empty() %}No papers on this page.{% else %}No papers match this search.{% endif %}</p>
+      {% if !query.q.is_empty() || query.rank != "time" || !query.time_filter.is_empty() || query.skip_have == "yes" %}<a class="action" href="/">Browse all papers</a>{% endif %}
+    </div>
   {% else %}
     <section class="papers" aria-label="Paper results">
       {% for paper in cards %}
@@ -93,13 +108,16 @@
           {% match paper.score %}{% when Some with (score) %}<span class="recommendation-score">Score {{ "{:.2}"|format(score) }}</span>{% when None %}{% endmatch %}
           {% include "paper-categories.html" %}
         </div>
-        <h2><a href="{{ paper.detail }}">{{ paper.title }}</a></h2>
-        {% if let Some(url) = paper.thumbnail %}<img class="paper-thumbnail" src="{{ url }}" alt="" loading="lazy" decoding="async">{% endif %}
-        {% if !paper.authors.is_empty() %}<p class="authors">{{ paper.authors }}</p>{% endif %}
-        <p class="paper-abstract">{{ paper.abstract_text }}</p>
+        <div class="card-reading{% if paper.thumbnail.is_some() %} with-thumbnail{% endif %}">
+          <div>
+            <h2><a href="{{ paper.detail }}">{{ paper.title }}</a></h2>
+            {% if !paper.authors.is_empty() %}<p class="authors">{{ paper.authors }}</p>{% endif %}
+            <p class="paper-abstract">{{ paper.abstract_text }}</p>
+          </div>
+          {% if let Some(url) = paper.thumbnail %}<img class="paper-thumbnail" src="{{ url }}" alt="" loading="lazy" decoding="async">{% endif %}
+        </div>
         <div class="paper-links">
           {% match paper.arxiv_page %}{% when Some with (url) %}<a href="{{ url }}">arXiv</a>{% when None %}{% endmatch %}
-          <a href="{{ paper.detail }}">Details</a>
           <a href="{{ paper.similar }}">Similar papers</a>
           <a href="{{ paper.summary }}">AI reading</a>
         </div>

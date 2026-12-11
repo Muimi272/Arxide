@@ -1,30 +1,32 @@
-# AC-005 真实模型验证与质量抽检
+# AC-005 live model verification and quality spot check
 
-2026-12-11 UTC，在提交 `e42d4b05addab2b76bcb591b0f37f66f7cfdf1f5` 上使用 `https://mdkj.lol/v1` 的 `gpt-6.2-sol` 验证英文提示词 v2、`paper_summary` Schema v1 和主题表 v1。使用 20 次请求，其中 18 次生成速读、2 次验证 Schema 约束。每次独立发送，应用侧自动重试为零。[请求与逐篇结果](ac005-live-prompt-v2.json) · [接口契约](../adr/0006-llm-provider-schema.md)
+[简体中文](../zh-CN/verification/ac005-live-prompt-v2.md)
 
-## 严格 Schema 验证
+On 2026-12-11 UTC, verification at commit `e42d4b05addab2b76bcb591b0f37f66f7cfdf1f5` used `gpt-6.2-sol` at `https://mdkj.lol/v1` with English prompt v2, the `paper_summary` Schema v1, and topic table v1. Of the 20 requests, 18 generated summaries and 2 verified Schema constraints. The test sent each request independently and recorded zero automatic application retries. [Requests and per-paper results](ac005-live-prompt-v2.json) · [API contract](../adr/0006-llm-provider-schema.md)
 
-18 篇论文均使用固定版本的公开标题和摘要。测试调用 Arxide 的 `input::prepare`、`HttpProvider` 和 `provider::interpret`，核对发出的 `response_format.type` 为 `json_schema`、`strict` 为 `true`、七个必填字段和主题枚举符合契约。18 个响应均为 HTTP 200，返回模型字段为 `gpt-6.2-sol`，`finish_reason` 为 `stop`，且通过应用本地校验。
+## Strict Schema verification
 
-另用两次请求发送同一段要求返回 `arxide_prompt_only` 的提示。在 `strict: true` 且字段只允许枚举值 `arxide_schema_only` 时，接口返回 `arxide_schema_only`。省去 `response_format` 后，接口返回 `arxide_prompt_only`。两次均为 HTTP 200。
+All 18 papers used public titles and abstracts from fixed versions. The test called Arxide's `input::prepare`, `HttpProvider`, and `provider::interpret`. It verified that requests set `response_format.type` to `json_schema` and `strict` to `true`, and that the seven required fields and topic enum matched the contract. All 18 responses returned HTTP 200, identified the model as `gpt-6.2-sol`, set `finish_reason` to `stop`, and passed local application validation.
 
-## 质量抽检
+Two further requests sent the same prompt asking for `arxide_prompt_only`. With `strict: true` and `arxide_schema_only` as the sole allowed enum value, the API returned `arxide_schema_only`. With `response_format` omitted, it returned `arxide_prompt_only`. Both requests returned HTTP 200.
 
-从 `arxide-rc-eval-v1` 的忠实度样本中，按评审 ID 对六个主分类各取前三篇。阶段 8 的 30,000 篇源语料及固定样本清单与实测报告的 SHA-256 一致，逐篇核对了论文版本及标题摘要的校验值。两个子代理先独立读取原始摘要和主题定义，16 篇的标签集合一致，其余两篇在发起模型请求前依据摘要复核。忠实度评分逐篇对照实际输入的标题与摘要。
+## Quality spot check
 
-| 项目 | 抽检结果 |
+The test selected the first three papers by review ID in each of the six primary categories from the `arxide-rc-eval-v1` faithfulness sample. The 30,000-paper Phase 8 source corpus and frozen sample manifest matched the SHA-256 values in the test report. Each paper's version and the checksum of its title and abstract were verified. Two subagents independently read the original abstracts and topic definitions and agreed on the label sets for 16 papers. The remaining two were reviewed against their abstracts before any model requests were sent. Reviewers scored faithfulness paper by paper against the titles and abstracts supplied to the model.
+
+| Item | Spot-check results |
 | --- | --- |
-| 事实忠实度 | 13 篇 5 分，5 篇 4 分。关键数字、比较基线和适用范围有原文支持，4 分样本的措辞或遗漏见逐篇记录 |
-| 英文正文和关键词 | 16/18 篇通过语言检查。`2611.14171v1` 的简述句末多出三个西里尔字母，`2612.10774v1` 多出一个阿拉伯字母 |
-| 缺省标记 | 8 个字段使用完整值 `Not stated in the source`。18 篇均未出现旧中文缺省词或把新标记嵌进句子 |
-| 主题分类 | 6/18 篇的标签集合与代理参考完全一致。按固定 25 个主题 ID 计算 macro-F1 为 0.419，零支持 ID 记 0。仅对本次有参考标签的 17 个 ID 计算时为 0.617 |
+| Factual faithfulness | 13 papers scored 5 and 5 papers scored 4. The source supports key figures, comparison baselines, and scope. The per-paper records document wording issues or omissions in the samples that scored 4 |
+| English text and keywords | 16/18 papers passed the language checks. The short description for `2611.14171v1` ended with three stray Cyrillic letters, and the one for `2612.10774v1` ended with one stray Arabic letter |
+| Missing-value marker | 8 fields used `Not stated in the source` as their complete value. Across all 18 papers, the checks found zero uses of the earlier Chinese marker or of the new marker embedded in a sentence |
+| Topic classification | The label sets matched the agents' reference labels exactly for 6/18 papers. Macro-F1 was 0.419 across the fixed set of 25 topic IDs, assigning 0 to IDs with zero support. It was 0.617 across the 17 IDs represented in the reference labels |
 
-本批样本覆盖 17 个参考主题，按全表计分时最高可得 0.680。
+The sample covered 17 reference topics, so the maximum possible score across the full table was 0.680.
 
-分类分歧包括多智能体优化论文 `2612.02477v1` 被标为 `unclassified`，以及跨语言模型迁移可解释性工具的 `2611.12675v1` 只得到优化与泛化标签。图像生成、医用影像分割、语言模型循环层等样本的结果与参考标注逐篇可查。[标签与评分](ac005-live-prompt-v2.json)
+Classification disagreements included the `unclassified` label on the multiagent optimization paper `2612.02477v1` and a single optimization and generalization label on `2611.12675v1`, a paper on transferring interpretability tools across language models. The per-paper records show predictions and reference labels for image generation, medical image segmentation, looped language model layers, and the other topics in the sample. [Labels and scores](ac005-live-prompt-v2.json)
 
-## 发布状态与复核
+## Release status and evidence
 
-指定模型在英文提示词 v2 源码上的严格 Schema 冒烟通过。18/18 篇达到事实忠实度 4–5 分，满足现行 AC-005 的 90% 门槛。逐篇语言结果和分类分歧作为抽检证据登记。JSON 的 `human_quality_gate` 记录了实测当时的验收要求。[现行 AC-005](../ACCEPTANCE_CRITERIA.md#ac-005-llm-速读与分类) · [发布记录](../RELEASE_RECORD.md)
+The specified model passed the strict Schema smoke test with the English prompt v2 source. All 18 papers scored 4 or 5 for factual faithfulness, meeting the 90% threshold in the current AC-005 independent agent spot check. The evidence includes the language results and classification disagreements for each paper. The JSON field `human_quality_gate` records the acceptance requirements in effect when the test ran. [Current AC-005](../ACCEPTANCE_CRITERIA.md#ac-005-llm-ai-reading-and-classification) · [Release record](../RELEASE_RECORD.md)
 
-机器可读报告保留输入哈希、请求与响应哈希、主题预测、代理参考、逐篇评语和原始证据校验值。本地原始摘要、通过校验的输出、独立参考标注、调用流水与复测脚本归档于 `%LOCALAPPDATA%/Arxide/verification/ac005-live-prompt-v2-20261211/`。[机器可读报告](ac005-live-prompt-v2.json)
+The machine-readable report retains hashes for inputs, requests, and responses, predicted topics, agent reference labels, per-paper review notes, and checksums for the original evidence. The local archive at `%LOCALAPPDATA%/Arxide/verification/ac005-live-prompt-v2-20261211/` contains the original abstracts, validated outputs, independent reference labels, call logs, and retest scripts. [Machine-readable report](ac005-live-prompt-v2.json)

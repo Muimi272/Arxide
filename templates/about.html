@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}About · Arxide{% endblock %}
+{% block about_current %} aria-current="page"{% endblock %}
 {% block account_label %}{% if signed_in %}Account{% else %}Sign in{% endif %}{% endblock %}
 {% block content %}
 <header class="page-title"><h1>About Arxide</h1></header>
 <div class="about prose">
-  <p>Arxide is a catalog for finding arXiv papers and organizing them with personal tags.</p>
+  <p class="page-intro">Find arXiv papers, organize a reading list with personal tags, and discover related work.</p>
   <section class="detail-section" aria-labelledby="about-search">
     <h2 id="about-search">Search</h2>
     <p>Search matches terms across titles, authors, abstracts and arXiv categories. Put phrases in double quotes or add a trailing <code>*</code> to search for a prefix.</p>
@@ -17,5 +18,6 @@
     <h2 id="about-ai">AI reading</h2>
     <p>When configured by the deployment, AI reading uses the public arXiv PDF or its abstract. The paper page shows the reading status.</p>
   </section>
+  <a class="action primary" href="/">Browse papers</a>
 </div>
 {% endblock %}

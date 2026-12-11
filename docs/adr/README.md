@@ -1,21 +1,23 @@
-# 架构决策记录
+# Architecture Decision Records
 
-本索引收录各阶段的技术决策与验证结果。新增决策按模板编号并在本索引登记。[ADR 模板](0000-template.md) · [文档导航](../README.md)
+[简体中文](../zh-CN/adr/README.md)
 
-| 编号 | 主题 | 状态 |
+This index lists technical decisions and verification results by phase. Use the template to number new decisions and add them to the index. [ADR template](0000-template.md) · [Documentation index](../README.md)
+
+| Record | Topic | Status |
 | --- | --- | --- |
-| [ADR-0000](0000-template.md) | 模板 | 模板 |
-| [ADR-0001](0001-runtime-web-stack.md) | 运行时与 Web 技术栈 | 已决定 |
-| [ADR-0002](0002-sqlite-fts5.md) | SQLite 构建与 FTS5 检索 | 已决定 |
-| [ADR-0003](0003-arxiv-ingest-constraints.md) | arXiv API 采集约束 | 已决定 |
-| [ADR-0004](0004-tfidf-svm.md) | TF-IDF 与线性 SVM 实现 | 已决定 |
-| [ADR-0005](0005-pdf-extraction.md) | PDF 文本抽取 | 已决定 |
-| [ADR-0006](0006-llm-provider-schema.md) | LLM provider 与结构化输出 | 已决定 |
-| [ADR-0007](0007-preview-credentials.md) | 预览模式凭据处理 | 已决定 |
-| [ADR-0008](0008-aead-credential-storage.md) | 后端 provider 凭据加密存储 | 已决定 |
-| [ADR-0009](0009-identity.md) | 身份与会话 | 已决定 |
-| [ADR-0010](0010-benchmarks.md) | 基准数据、命令与性能阈值 | 已决定 |
-| [ADR-0011](0011-mail-provider.md) | 可选邮件 provider | 已决定 |
-| [ADR-0012](0012-legacy-export-import.md) | 旧版导出包与导入契约 | 已决定 |
+| [ADR-0000](0000-template.md) | Template | Template |
+| [ADR-0001](0001-runtime-web-stack.md) | Runtime and web stack | Accepted |
+| [ADR-0002](0002-sqlite-fts5.md) | SQLite build and FTS5 search | Accepted |
+| [ADR-0003](0003-arxiv-ingest-constraints.md) | arXiv API ingestion constraints | Accepted |
+| [ADR-0004](0004-tfidf-svm.md) | TF-IDF and linear SVM implementation | Accepted |
+| [ADR-0005](0005-pdf-extraction.md) | PDF text extraction | Accepted |
+| [ADR-0006](0006-llm-provider-schema.md) | LLM provider and structured output | Accepted |
+| [ADR-0007](0007-preview-credentials.md) | Preview-mode credential handling | Accepted |
+| [ADR-0008](0008-aead-credential-storage.md) | Encrypted storage for backend provider credentials | Accepted |
+| [ADR-0009](0009-identity.md) | Identity and sessions | Accepted |
+| [ADR-0010](0010-benchmarks.md) | Benchmark data, commands, and performance thresholds | Accepted |
+| [ADR-0011](0011-mail-provider.md) | Optional mail provider | Accepted |
+| [ADR-0012](0012-legacy-export-import.md) | Legacy export format and import contract | Accepted |
 
-旧版功能和数据布局可用于迁移对照。性能结果与阶段验收各有索引。[上游基线](../reference/UPSTREAM_BASELINE.md) · [性能基准](../benchmarks/README.md) · [阶段验收](../verification/README.md)
+Use the upstream baseline to compare legacy features and data layouts during migration. The benchmark and phase acceptance records have their own indexes. [Upstream baseline](../reference/UPSTREAM_BASELINE.md) · [Performance benchmarks](../benchmarks/README.md) · [Phase acceptance records](../verification/README.md)

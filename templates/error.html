@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · Arxide{% endblock %}
 {% block content %}
-<header class="page-title"><h1>{{ title }}</h1></header>
-<p class="notice" role="alert">{{ message }}</p>
-<div class="paper-links"><a href="/">Browse papers</a><a href="/profile">Account</a></div>
+<section class="error-page" aria-labelledby="error-heading">
+  <header class="page-title"><h1 id="error-heading">{{ title }}</h1></header>
+  <p role="alert">{{ message }}</p>
+  <div class="paper-links"><a class="action primary" href="/">Browse papers</a><a class="action" href="/profile">Account</a></div>
+</section>
 {% endblock %}

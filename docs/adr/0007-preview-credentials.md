@@ -1,58 +1,62 @@
-# ADR-0007：预览模式凭据处理
+# ADR-0007 — Preview-Mode Credential Handling
 
-- 状态：已决定（阶段 0）
-- 日期：2026-12-10
+[简体中文](../zh-CN/adr/0007-preview-credentials.md)
 
-## 上下文
+- Status — Accepted (phase 0)
+- Date — 2026-12-10
 
-开发计划规定：预览模式下前端在页面内存中收集 Base URL 与 API key，并在每次推进 AI 任务的轮询 POST 中发送；后端只在当前请求中临时使用，不持久化或记录凭据；缺少 key 时跳过速读；key 被 provider 判定为无效时本次推进直接返回 `invalid_api_key`，浏览器停止自动轮询；公开部署的 Preview 模式必须设置 provider 域名白名单。AC-008 要求预览模式不加载第三方脚本，响应、日志、指标与结果中都不出现 API key 与 Base URL。
+## Context
 
-## 决定
+In preview mode, the development plan requires the frontend to collect the Base URL and API key in page memory and send them with each polling POST that advances an AI task. The backend uses the credentials solely for the current request without storing or logging them. A missing key skips AI reading. If the provider rejects the key, the current advance request returns `invalid_api_key` and the browser stops polling automatically. Public preview deployments must configure a provider hostname allowlist. AC-008 requires preview mode to load no third-party scripts and to omit the API key and Base URL from responses, logs, metrics, and results.
 
-- **凭据是请求作用域**：校验后只用于构造本次 provider 请求，请求结束即丢弃。不写入 SQLite、日志、指标、错误信息或响应体。
-- **校验顺序**：先校验 API key，再校验 Base URL。
-  - API key 缺失、`null`、空串或纯空白：返回固定码 `llm_skipped_no_key`，**不发起任何 provider 调用**。
-  - API key 含 HTTP 头非法字符（空白、控制字符、非 ASCII）：返回 `invalid_api_key`，不发起调用。
-  - Base URL 必须是 HTTPS、主机精确匹配 `PREVIEW_ALLOWED_HOSTS`、不得含 userinfo、查询串、片段或 IP 字面量，否则返回 `invalid_base_url`，不发起调用。
-- **固定错误码与重试语义**：
-  | 场景 | 错误码 | 可重试 |
+## Decision
+
+- **Scope credentials to the request.** Once validated, credentials are used only to construct the current provider request and are discarded when that request ends. Keep them out of SQLite, logs, metrics, error messages, and response bodies.
+- **Validate the API key before the Base URL.**
+  - A missing API key, `null`, an empty string, or whitespace-only content returns the fixed code `llm_skipped_no_key` with **zero provider calls**.
+  - An API key with invalid HTTP header characters (whitespace, control characters, or non-ASCII characters) returns `invalid_api_key` before any provider call.
+  - A valid Base URL uses HTTPS, has a hostname that exactly matches `PREVIEW_ALLOWED_HOSTS`, and contains no userinfo, query string, fragment, or IP literal. Otherwise the request returns `invalid_base_url` before any provider call.
+- **Fixed error codes and retry behavior**
+
+  | Scenario | Error code | Retryable |
   | --- | --- | --- |
-  | 缺少 key | `llm_skipped_no_key` | 否 |
-  | key 含非法字符、provider 返回 401/403 | `invalid_api_key` | 否（浏览器停止轮询） |
-  | Base URL 不合规 | `invalid_base_url` | 否 |
-  | provider 返回 429 | `rate_limited`（携带 `Retry-After`） | 有剩余尝试且等待至多 300 秒 |
-  | provider 返回 5xx | `provider_error` | 否 |
-  | provider 超时 | `provider_timeout` | 否 |
-  | 输出不是合法 JSON | `invalid_output_malformed_json` | 否 |
-  | 输出违反 Schema | `invalid_output_schema` | 否 |
-  | 输出超长 | `invalid_output_length` | 否 |
-  | 输出使用未知主题 ID | `invalid_output_label` | 否 |
-  | 输出回显凭据 | `invalid_output_credential_echo` | 否（持久化前拒绝） |
-- **回显防护**：在模型名、原始响应、解析后的 JSON 和校验后的文本字段中检查本次 API key、Base URL、规范化 URL 和主机。命中时拒绝保存和返回模型结果。
-- **对外响应**：只包含状态、固定错误码、`retryable`、`retry_after` 与固定公开文案，不含 provider 原始报文。
-- **阶段 6 指标**：尝试结束日志记录固定模式、适配器 ID、状态提交结果和错误代码。每分钟只读采集当前模式的队列状态计数和实例 UTC 日调用数。
-- **阶段 6 网络与授权**：DNS 解析后校验全部地址为公网地址、连接到已校验地址并按原始主机校验 TLS。禁用重定向和出站自动重发。已登录用户和匿名会话均需使用签名会话及 CSRF token，实例与所有者有独立的 UTC 日调用上限。`LLM_REQUEST_TIMEOUT_MS` 限制整个预览推进。provider 已派发后超时返回 `provider_timeout`。HTTP 请求先到截止时间时返回 `request_timeout`，浏览器先读取任务状态。
+  | Missing key | `llm_skipped_no_key` | No |
+  | Invalid key characters or provider returns 401/403 | `invalid_api_key` | No (browser polling stops) |
+  | Invalid Base URL | `invalid_base_url` | No |
+  | Provider returns 429 | `rate_limited` (with `Retry-After`) | Yes, if attempts remain and the wait is at most 300 seconds |
+  | Provider returns 5xx | `provider_error` | No |
+  | Provider times out | `provider_timeout` | No |
+  | Malformed JSON output | `invalid_output_malformed_json` | No |
+  | Output violates the Schema | `invalid_output_schema` | No |
+  | Output exceeds length limits | `invalid_output_length` | No |
+  | Output uses unknown topic ID | `invalid_output_label` | No |
+  | Output echoes credentials | `invalid_output_credential_echo` | No (rejected before storage) |
 
-## 替代方案
+- **Credential echo checks.** Check the model name, raw response, parsed JSON, and validated text fields for this request's API key, Base URL, normalized URL, and hostname. If any matches, reject the model result before saving or returning it.
+- **Public responses** contain only the status, fixed error code, `retryable`, `retry_after`, and fixed public text. Provider response bodies stay internal.
+- **Phase 6 metrics.** Logs at the end of each attempt record the fixed mode, adapter ID, state commit outcome, and error code. Once per minute, read queue counts for the active mode and the instance-wide call count for the current UTC day without modifying state.
+- **Phase 6 networking and authorization.** After DNS resolution, require every address to be public, connect to a validated address, and verify TLS against the original hostname. Disable redirects and automatic outbound retries. Signed-in users and anonymous sessions both require signed sessions and CSRF tokens. The instance and each owner have separate limits for the UTC day. `LLM_REQUEST_TIMEOUT_MS` bounds the entire preview advance request. A timeout after dispatch returns `provider_timeout`. If the HTTP request hits its deadline first, it returns `request_timeout`, and the browser checks the task state before proceeding.
 
-- **把预览凭据存进会话或数据库**：违反"只在当前请求中使用"，放弃。
-- **在日志中记录 key 的散列**：文档要求日志与 provider ID 都不得包含 key 的派生值，放弃。
-- **允许 HTTP 或 IP 主机**：破坏 TLS 与 SSRF 防护，放弃。
+## Alternatives
 
-## 后果
+- **Store preview credentials in a session or database.** This violates the requirement to use credentials only for the current request.
+- **Log a hash of the key.** The specification excludes key-derived values from both logs and provider IDs.
+- **Allow HTTP or IP literal hosts.** This undermines TLS and SSRF protections.
 
-- 公开预览部署必须配置 `PREVIEW_ALLOWED_HOSTS`；留空时预览模型入口不可用，其余功能不受影响。
-- 预览模式无法使用后端已保存的实例凭据，两者严格分离。
+## Consequences
 
-## 验证
+- Public preview deployments must configure `PREVIEW_ALLOWED_HOSTS`. An empty allowlist disables the preview model endpoint while other functions remain available.
+- Preview requests and saved backend instance credentials are isolated from each other.
 
-原型 `spikes/src/bin/llm_schema_spike.rs`（进程内 mock，无网络），报告输出到 `C:\Users\lenovo\AppData\Local\Temp\arxide-phase0\llm\llm-report.json`：
+## Verification
 
-- Schema 夹具：`schema_version = 1`、`schema_id = paper_summary`；发送前剥离 Arxide 元数据与 `$schema`，严格模式违规项 0；`labels` 枚举与主题表 v1 完全一致；保留主题恰为 `unclassified`。
-- 请求形状：`POST {base_url}/chat/completions`、`Authorization: Bearer <key>`、`response_format.type = json_schema`、`strict = true`、无 `tools`、`temperature = 0`。
-- 11 个场景全部符合预期：`valid_output` 成功；`malformed_json`、`unknown_label`、`empty_required_field`、`unknown_field`、`http_401`、`http_403`、`http_429`（`retry_after = 7`）、`http_500`、`timeout`、`credential_echo` 分别得到对应错误码，仅 429 可重试。
-- 12 个凭据分支全部符合预期：三种缺 key 形态与两种非法 key 形态、五种非法 Base URL 形态均 **0 次 provider 调用**；合法凭据正常发起 1 次调用。
-- 回显场景：模型输出包含金丝雀 key 与 Base URL，被 `invalid_output_credential_echo` 拒绝，未生成持久化记录。
-- 金丝雀扫描：扫描日志记录、错误字符串、持久化记录、HTTP 响应体、指标标签五类共 92 个字符串，泄漏 0。
+The prototype `spikes/src/bin/llm_schema_spike.rs` used an in-process mock without network access and wrote its report to `C:\Users\lenovo\AppData\Local\Temp\arxide-phase0\llm\llm-report.json`.
 
-尚未验证：真实 provider 的 401/429/超时行为（阶段 6 补验）、DNS 与地址校验（阶段 6 实现）。
+- The Schema fixture used `schema_version = 1` and `schema_id = paper_summary`. The prototype stripped Arxide metadata and `$schema` before sending the request and found 0 strict-mode violations. The `labels` enumeration matched topic table v1 exactly, with `unclassified` as the sole reserved topic.
+- The request used `POST {base_url}/chat/completions`, `Authorization: Bearer <key>`, `response_format.type = json_schema`, `strict = true`, and `temperature = 0`. It omitted `tools`.
+- All 11 scenarios behaved as expected. `valid_output` succeeded. `malformed_json`, `unknown_label`, `empty_required_field`, `unknown_field`, `http_401`, `http_403`, `http_429` (`retry_after = 7`), `http_500`, `timeout`, and `credential_echo` returned their corresponding error codes. Only 429 was retryable.
+- All 12 credential branches behaved as expected. Three missing-key cases, two invalid-key cases, and five invalid Base URL cases made **0 provider calls**. Valid credentials made 1 call.
+- `invalid_output_credential_echo` rejected output containing the canary key and Base URL before a record was stored.
+- The canary scan checked 92 strings across logs, error strings, persisted records, HTTP response bodies, and metric labels. It found 0 leaks.
+
+The phase 0 prototype left live-provider 401, 429, and timeout checks for phase 6. DNS and address validation were also scheduled for phase 6 implementation.

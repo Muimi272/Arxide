@@ -1,13 +1,17 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Arxide paper recommendations</title></head>
-<body style="color:#242424;font-family:system-ui,sans-serif;line-height:1.5">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arxide paper recommendations</title>
+</head>
+<body style="margin:0;background:#f4f6f1;color:#192d26;font-family:system-ui,sans-serif;line-height:1.55;overflow-wrap:anywhere">
   <main style="max-width:40rem;margin:1.5rem auto;padding:0 1rem">
-    <h1 style="font-family:Georgia,serif;font-weight:normal">Arxide paper recommendations</h1>
-    <p><time datetime="{{ from }}">{{ from }}</time> to <time datetime="{{ to }}">{{ to }}</time></p>
-    <ol>
+    <h1 style="margin:0;font-family:Georgia,serif;font-weight:normal">Arxide paper recommendations</h1>
+    <p style="color:#4b5f56"><time datetime="{{ from }}">{{ from }}</time> to <time datetime="{{ to }}">{{ to }}</time></p>
+    <ol style="margin:1rem 0;padding:0 0 0 1.5rem;border-top:1px solid #bfcac1">
       {% for paper in papers %}
-      <li style="margin:0.65rem 0"><a href="https://arxiv.org/abs/{{ paper.arxiv_id }}" style="color:#1b5670">{{ paper.title }}</a></li>
+      <li style="padding:0.7rem 0;border-bottom:1px solid #bfcac1"><a href="https://arxiv.org/abs/{{ paper.arxiv_id }}" style="color:#19533e">{{ paper.title }}</a></li>
       {% endfor %}
     </ol>
   </main>

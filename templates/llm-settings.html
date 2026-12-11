@@ -1,33 +1,39 @@
 {% extends "base.html" %}
 {% block title %}Provider settings · Arxide{% endblock %}
 {% block content %}
+<a class="back-link" href="/profile">&larr; Back to account</a>
 <header class="page-title"><h1>AI provider settings</h1></header>
-<section class="account-section" aria-labelledby="llm-config-heading">
-  <h2 id="llm-config-heading">Current configuration</h2>
-  <p role="status">{{ state }}</p>
-  {% if let Some(current) = settings %}
-  <dl class="provider-config">
-    <div><dt>Model</dt><dd>{{ current.model }}</dd></div>
-    <div><dt>Version</dt><dd>{{ current.version }}</dd></div>
-    <div><dt>Output format</dt><dd>{{ current.output_mode.as_str() }}</dd></div>
-    {% if let Some(time) = updated %}
-    <div><dt>Updated</dt><dd><time datetime="{{ time.datetime }}">{{ time.timestamp() }}</time></dd></div>
+<div class="settings-layout">
+  <section class="account-section" aria-labelledby="llm-config-heading">
+    <h2 id="llm-config-heading">Current configuration</h2>
+    <p class="notice" role="status">{{ state }}</p>
+    {% if let Some(current) = settings %}
+    <dl class="provider-config">
+      <div><dt>Model</dt><dd>{{ current.model }}</dd></div>
+      <div><dt>Version</dt><dd>{{ current.version }}</dd></div>
+      <div><dt>Output format</dt><dd>{{ current.output_mode.as_str() }}</dd></div>
+      {% if let Some(time) = updated %}
+      <div><dt>Updated</dt><dd><time datetime="{{ time.datetime }}">{{ time.timestamp() }}</time></dd></div>
+      {% endif %}
+    </dl>
     {% endif %}
-  </dl>
-  {% endif %}
+  </section>
   {% if writable %}
-  <form action="/settings/llm" method="post" class="ai-settings-form" autocomplete="off">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label for="setting-base-url">API base URL</label>
-    <input id="setting-base-url" type="url" name="base_url" required maxlength="2048" spellcheck="false">
-    <label for="setting-api-key">API key</label>
-    <input id="setting-api-key" type="password" name="api_key" autocomplete="new-password" required maxlength="1024">
-    <label for="setting-model">Model</label>
-    <input id="setting-model" name="model" required maxlength="128" spellcheck="false">
-    <label for="setting-output-mode">Output format</label>
-    <select id="setting-output-mode" name="output_mode"><option value="json_schema">Strict JSON Schema</option><option value="json_prompt">JSON prompt</option></select>
-    <button class="primary" type="submit">Save new configuration</button>
-  </form>
+  <section class="account-section" aria-labelledby="llm-form-heading">
+    <h2 id="llm-form-heading">Update provider</h2>
+    <form action="/settings/llm" method="post" class="ai-settings-form" autocomplete="off">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="setting-base-url">API base URL</label>
+      <input id="setting-base-url" type="url" name="base_url" required maxlength="2048" spellcheck="false">
+      <label for="setting-api-key">API key</label>
+      <input id="setting-api-key" type="password" name="api_key" autocomplete="new-password" required maxlength="1024">
+      <label for="setting-model">Model</label>
+      <input id="setting-model" name="model" required maxlength="128" spellcheck="false">
+      <label for="setting-output-mode">Output format</label>
+      <select id="setting-output-mode" name="output_mode"><option value="json_schema">Strict JSON Schema</option><option value="json_prompt">JSON prompt</option></select>
+      <button class="primary" type="submit">Save new configuration</button>
+    </form>
+  </section>
   {% endif %}
-</section>
+</div>
 {% endblock %}

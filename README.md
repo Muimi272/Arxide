@@ -1,24 +1,30 @@
 # Arxide
 
-Arxide 是一个可自托管的 arXiv 论文发现与推荐服务。用它追踪研究方向、检索论文、管理个人标签，并根据读过的论文发现相似工作。服务使用 Rust 和内置 FTS5 的 SQLite，网页适配桌面与手机。
+[简体中文](README.zh-CN.md)
 
-- **采集与检索**支持按 arXiv 分类增量更新、回填历史论文，以及按标题、作者和摘要全文检索。
-- **标签与推荐**支持按时间或随机浏览，使用个人标签或单篇论文生成 TF-IDF + 线性 SVM 推荐，并查看影响排序的词项权重。
-- **AI 速读**按需生成结构化摘要与主题分类，显示使用的论文版本及输入来源，支持保存个人主题修订。
-- **部署与运维**提供健康探针与管理员诊断，可按需启用推荐邮件和 PDF 首页缩略图。
+![Arxide logo](static/arxide.png)
 
-## 快速开始
+Arxide is a self-hosted service for discovering arXiv papers and getting recommendations. Use it to follow research areas, search for papers, manage personal tags, and find work similar to papers you have read. Arxide is written in Rust and uses SQLite with built-in FTS5. Its web interface works on desktop and mobile.
 
-### 1. 准备源码和配置
+- **Ingestion and search** support incremental updates by arXiv category, backfills of older papers, and full-text search across titles, authors, and abstracts.
+- **Tags and recommendations** let you browse papers by time or at random, get recommendations from personal tags or a single paper using TF-IDF and a linear SVM, and inspect the term weights that drive the ranking.
+- **AI reading** generates structured summaries and topic labels on demand, shows the paper version and input source, and lets you save your own topic corrections.
+- **Deployment and operations** include health probes and admin diagnostics, with optional recommendation emails and first-page PDF thumbnails.
 
-安装 Git、通过 Rustup 安装稳定版 Rust，并准备本机 C 编译工具链。Windows 可用带 C++ 桌面开发组件的 Visual Studio Build Tools，Linux 可用发行版的标准构建工具（例如 Debian 和 Ubuntu 的 `build-essential`）。
+## Quick start
+
+For a prebuilt Windows or Linux x64 executable, download a release archive and follow the package setup steps. [GitHub Releases](https://github.com/Muimi272/Arxide/releases) · [Start from a release package](docs/OPERATIONS.md#start-from-a-release-package)
+
+### 1. Get the source and configure Arxide
+
+Install Git, use Rustup to install stable Rust, and install a native C build toolchain. On Windows, use Visual Studio Build Tools with the Desktop development with C++ workload. On Linux, use the standard build tools for your distribution, such as `build-essential` on Debian or Ubuntu.
 
 ```sh
 git clone https://github.com/Muimi272/Arxide.git
 cd Arxide
 ```
 
-在仓库根目录复制配置并创建数据目录。
+Copy the configuration and create the data directory from the repository root.
 
 Windows PowerShell
 
@@ -34,7 +40,7 @@ cp .env.example .env
 mkdir -p data
 ```
 
-### 2. 初始化数据并启动
+### 2. Initialize the database and start the service
 
 ```sh
 cargo run --locked -- db migrate
@@ -43,63 +49,62 @@ cargo run --locked -- features build
 cargo run --locked -- serve
 ```
 
-打开 [http://127.0.0.1:8080](http://127.0.0.1:8080) 浏览论文。`/health/ready` 可检查数据库和索引是否就绪。初次 `fetch` 通过 arXiv API 拉取所选分类近 7 天的更新，后续执行会从已保存的进度继续。定期更新可交给系统调度器。`features build` 用于提前生成推荐工件，省略时服务会按需构建，构建期间仍可浏览和搜索。
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080) to browse papers. Use `/health/ready` to check that the database and index are ready. The first `fetch` retrieves seven days of updates for the selected categories from the arXiv API. Later runs resume from the saved checkpoint. Use your system scheduler for regular updates. Run `features build` to prepare recommendation artifacts in advance. If you skip it, the service builds them on demand, and browsing and search remain available during the build.
 
-Cargo 依赖已下载时，可用 `cargo run --locked -- db import --input tests/fixtures/legacy/baseline/export` 代替 `fetch`，导入仓库自带的 10 篇合成论文来离线体验浏览和搜索。体验推荐时，先用 `fetch` 采集论文，扩充语料以满足推荐的词频阈值。
+Once Cargo has downloaded the dependencies, you can import the repository's 10 synthetic papers with `cargo run --locked -- db import --input tests/fixtures/legacy/baseline/export` to try browsing and search offline. To try recommendations, run `fetch` to grow the corpus enough to meet the recommender's term-frequency thresholds.
 
-已有二进制包时可直接从解包目录运行 `arxide` 命令。[候选包启动步骤](docs/OPERATIONS.md#使用候选包)
+## Use the web interface
 
-## 使用网页
-
-| 页面 | 功能 |
+| Page | What you can do |
 | --- | --- |
-| `/` | 浏览与搜索，按更新时间筛选，切换排序或查看推荐 |
-| `/inspect?pid=…` | 查看论文详情、原文和 PDF 链接、推荐词项，以及已启用的 AI 速读和缩略图入口 |
-| `/profile` | 登录、管理邮箱和个人标签 |
-| `/stats` | 查看论文库统计 |
+| `/` | Browse and search papers, filter by update time, change the sort order, or view recommendations |
+| `/inspect?pid=…` | View paper details, links to the original paper and PDF, recommendation terms, and AI reading and thumbnail controls when enabled |
+| `/profile` | Sign in and manage your email address and personal tags |
+| `/stats` | View statistics for the paper collection |
+| `/about` | Learn how to use search, recommendations, and AI reading |
 
-本地体验标签功能时，在 `.env` 设置 `ENABLE_DEV_LOGIN=true`，重启后到 `/profile` 用开发用户名登录。给论文加标签后，在首页 **Filters and sorting** 中选择 **Saved tags**，填入标签名、用逗号分隔的多个标签或 `all`。也可以从任意论文的 **Similar papers** 查看单篇相似推荐。**SVM term weights** 展示推荐模型的词项权重。
+To try tagging locally, set `ENABLE_DEV_LOGIN=true` in `.env`, restart the service, and sign in with a development username at `/profile`. After tagging papers, select **Saved tags** under **Filters and sorting** on the home page. Enter one tag, several comma-separated tags, or `all`. Select **Similar papers** on any paper to get recommendations based on that paper. **SVM term weights** shows the recommendation model's term weights.
 
-## 常用配置
+## Common settings
 
-| 配置 | 用途 |
+| Setting | Purpose |
 | --- | --- |
-| `BIND_ADDR` | HTTP 监听地址，默认 `127.0.0.1:8080` |
-| `DATA_DIR`、`DATABASE_PATH` | 数据目录和 SQLite 文件，样例为 `./data` 与 `./data/arxide.db` |
-| `ARXIV_CATEGORIES` | 逗号分隔的 arXiv 分类，样例为 `cs.CV,cs.LG,cs.CL,cs.AI,cs.NE,cs.RO` |
-| `ARXIDE_ENV`、`SESSION_SECRET` | 本地使用 `development`。生产使用 `production`，并配置会话签名密钥 |
-| `TRUSTED_PROXY_CIDRS`、`TRUSTED_PROXY_ISSUER` | 配置生产登录使用的认证代理 |
-| `LLM_ENABLED`、`ENABLE_PREVIEW_MODE` | 控制 AI 入口和凭据模式。设 `LLM_ENABLED=false` 可关闭 AI，浏览、标签、搜索与推荐仍可用 |
-| `MAIL_ENABLED`、`MAIL_SMTP_*`、`MAIL_FROM` | 启用选填的 SMTP STARTTLS 推荐邮件 |
-| `THUMBS_ENABLED`、`THUMBS_PDFTOPPM` | 启用按需缩略图，并指定本机 Poppler `pdftoppm` 的绝对路径 |
+| `BIND_ADDR` | HTTP listen address. Defaults to `127.0.0.1:8080` |
+| `DATA_DIR`, `DATABASE_PATH` | Data directory and SQLite file. The example uses `./data` and `./data/arxide.db` |
+| `ARXIV_CATEGORIES` | Comma-separated arXiv categories. The example uses `cs.CV,cs.LG,cs.CL,cs.AI,cs.NE,cs.RO` |
+| `ARXIDE_ENV`, `SESSION_SECRET` | Use `development` locally. Set `production` and configure a session signing key for production |
+| `TRUSTED_PROXY_CIDRS`, `TRUSTED_PROXY_ISSUER` | Configure the authentication proxy for production sign-in |
+| `LLM_ENABLED`, `ENABLE_PREVIEW_MODE` | Control AI features and the credential mode. Set `LLM_ENABLED=false` to disable AI while keeping browsing, tagging, search, and recommendations available |
+| `MAIL_ENABLED`, `MAIL_SMTP_*`, `MAIL_FROM` | Enable optional recommendation emails over SMTP with STARTTLS |
+| `THUMBS_ENABLED`, `THUMBS_PDFTOPPM` | Enable on-demand thumbnails and set the absolute path to the local Poppler `pdftoppm` binary |
 
-配置优先级为命令行参数、环境变量、配置文件、内置默认值。完整变量、代理登录要求和 `/health/live`、`/health/ready`、`/health/diagnostics` 的用途见配置和运维文档。[配置样例](.env.example) · [部署配置](docs/OPERATIONS.md#部署配置) · [诊断](docs/OPERATIONS.md#诊断日志与故障排查)
+In descending order of precedence, Arxide uses command-line arguments, environment variables, the configuration file, and built-in defaults. See the example configuration and operations guide for the full list of variables, proxy sign-in requirements, and details on `/health/live`, `/health/ready`, and `/health/diagnostics`. [Example configuration](.env.example) · [Deployment configuration](docs/OPERATIONS.md#deployment-configuration) · [Diagnostics](docs/OPERATIONS.md#diagnostics-logs-and-troubleshooting)
 
-### 启用 AI 速读
+### Enable AI reading
 
-两种模式均使用 OpenAI 兼容的 Chat Completions 接口，默认要求严格 JSON Schema，也可选 **JSON prompt**。提示词要求生成英文速读，字段缺少原文依据时使用固定值 `Not stated in the source`。论文详情的 **AI reading** 会标明使用的是全文、节选还是原始摘要。
+Both modes use an OpenAI-compatible Chat Completions API. Strict JSON Schema is the default, with **JSON prompt** available as an alternative. The prompt requests an English summary and uses the exact value `Not stated in the source` for fields the source does not support. The **AI reading** section of the paper detail page shows whether the input was the full text, an excerpt, or the original abstract.
 
-- **后端模式**使用默认的 `ENABLE_PREVIEW_MODE=false`。部署方设置 `LLM_MASTER_KEY` 与 `LLM_ALLOWED_HOSTS`。管理员登录后在 `/settings/llm` 保存 Base URL、API key 和模型，登录用户可在论文详情发起速读。[凭据存储与轮换](docs/adr/0008-aead-credential-storage.md)
-- **预览模式**设置 `ENABLE_PREVIEW_MODE=true` 和 `PREVIEW_ALLOWED_HOSTS`。访客或登录用户可在论文详情填写允许的 HTTPS Base URL、API key 和模型。刷新后可查看历史任务，继续推进时需重新填写凭据。[预览模式](docs/adr/0007-preview-credentials.md)
+- **Backend mode** uses the default `ENABLE_PREVIEW_MODE=false`. The operator sets `LLM_MASTER_KEY` and `LLM_ALLOWED_HOSTS`. An administrator signs in and saves the base URL, API key, and model in `/settings/llm`. Signed-in users can then request summaries from the paper detail page. [Credential storage and rotation](docs/adr/0008-aead-credential-storage.md)
+- **Preview mode** uses `ENABLE_PREVIEW_MODE=true` and `PREVIEW_ALLOWED_HOSTS`. Guests and signed-in users can enter an allowed HTTPS base URL, API key, and model on the paper detail page. After a reload, users can view previous jobs and re-enter credentials to advance a job. [Preview mode](docs/adr/0007-preview-credentials.md)
 
-## 常用命令
+## Common commands
 
-表中是 `arxide` 的子命令。从源码运行时，在子命令前加 `cargo run --locked --`。
+The table lists `arxide` subcommands. When running from source, prefix each subcommand with `cargo run --locked --`.
 
-| 子命令 | 用途 |
+| Subcommand | Purpose |
 | --- | --- |
-| `serve` | 启动 Web 服务和进程内 worker |
-| `db migrate` / `db migrate --check` | 应用迁移 / 核对 schema 版本和校验值 |
-| `db import --input <目录> --dry-run` | 预审旧库 JSONL 导出包及对账结果 |
-| `fetch` / `fetch --from <UTC> --to <UTC>` | 增量抓取 / 回填指定的 UTC 整分钟范围 |
-| `index audit` / `index rebuild` | 审计 / 重建 FTS 索引。可用 `index rebuild --paper <无版本 arXiv ID>` 修复单篇 |
-| `features build` | 从当前语料构建 TF-IDF 推荐工件 |
-| `mail digest --dry-run` | 在本地生成推荐邮件预览，无需 SMTP |
-| `thumbs build --paper <ID>` / `thumbs rebuild --paper <ID>` / `thumbs clean --paper <ID>` | 为无版本 arXiv ID 排队生成、重建或清理缩略图 |
+| `serve` | Start the web service and its in-process workers |
+| `db migrate` / `db migrate --check` | Apply migrations or verify the schema version and checksums |
+| `db import --input <directory> --dry-run` | Preview a legacy JSONL export import and review reconciliation results |
+| `fetch` / `fetch --from <UTC> --to <UTC>` | Fetch incremental updates or backfill a specified UTC interval aligned to whole minutes |
+| `index audit` / `index rebuild` | Audit or rebuild the FTS index. Use `index rebuild --paper <versionless arXiv ID>` to repair a single paper |
+| `features build` | Build TF-IDF recommendation artifacts from the current corpus |
+| `mail digest --dry-run` | Generate a local email digest preview without SMTP |
+| `thumbs build --paper <ID>` / `thumbs rebuild --paper <ID>` / `thumbs clean --paper <ID>` | Queue thumbnail generation or regeneration, or remove thumbnails for a versionless arXiv ID |
 
-升级或导入前用 SQLite Backup API 创建一致快照。恢复后核对 schema、外键与 FTS，并按需重建索引和推荐工件。[数据、迁移与恢复](docs/OPERATIONS.md#数据迁移与恢复) · [导入和快照步骤](docs/WORKFLOW.md#7-sqlite-migration-与数据导入)
+Before upgrading or importing, take a consistent snapshot with the SQLite Backup API. After restoring, check the schema, foreign keys, and FTS index, and rebuild the index and recommendation artifacts as needed. [Data, migration, and recovery](docs/OPERATIONS.md#data-migration-and-recovery) · [Import and snapshot procedure](docs/WORKFLOW.md#7-sqlite-migrations-and-data-import)
 
-## 开发与文档
+## Development and documentation
 
 ```sh
 cargo build --workspace --locked
@@ -108,9 +113,9 @@ cargo clippy --workspace --locked --all-targets -- -D warnings
 cargo test --workspace --locked
 ```
 
-- 本地开发、接口契约及架构决策见文档索引。[文档导航](docs/README.md)
-- 发布候选 `0.1.0-rc.1` 已通过工程验收。后续英文提示词 v2 已完成指定模型的严格 Schema 验证和独立代理质量抽检。[发布记录](docs/RELEASE_RECORD.md) · [阶段验收](docs/verification/README.md) · [性能基准](docs/benchmarks/README.md)
+- Find local development instructions, interface contracts, and architecture decisions in the documentation index. [Documentation index](docs/README.md)
+- Release candidate `0.1.0-rc.1` passed engineering acceptance. The subsequent English prompt v2 passed strict Schema verification with the specified model and an independent agent quality spot check. [Release record](docs/RELEASE_RECORD.md) · [Phase verification](docs/verification/README.md) · [Benchmarks](docs/benchmarks/README.md)
 
-## 许可证
+## License
 
-Arxide 使用 MIT 许可证。[LICENSE](LICENSE)
+Arxide is licensed under the MIT License. [LICENSE](LICENSE)

@@ -1,42 +1,44 @@
-# Arxide 开发与发布工作流
+# Arxide Development and Release Workflow
 
-本流程用于个人开发、多人协作和公开部署。路线图阶段与具体 issue 关联，验收以 [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md) 为准。PR 和发布记录必须指出执行过的验收项及尚未通过的门槛。
+[简体中文](zh-CN/WORKFLOW.md)
 
-查找配置、运维命令或某个阶段的实测结果，可从文档索引进入。[文档导航](README.md)
+This workflow supports individual development, team collaboration, and public deployments. Link roadmap stages to specific issues. Use the acceptance criteria to verify each stage. PRs and release records must identify which checks were run and which gates are pending. [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md)
 
-## 1. 项目初始化
+The documentation index lists configuration, operational commands, and measured results for each stage. [Documentation index](README.md)
 
-### 首次检出
+## 1. Project Setup
 
-1. 按快速开始安装系统构建依赖，复制配置、建立可丢弃的本地数据库并启动服务。`rust-toolchain.toml` 声明稳定 Rust、`rustfmt` 和 `clippy`。[快速开始](../README.md#快速开始)
-2. 执行 `cargo build --workspace --locked` 和 `cargo test --workspace --locked`。运行 `cargo run --locked -- serve --help` 查看服务参数。后台 worker 随 Web 进程启动，使用同一运行模式。
-3. 确认 `/health/ready` 成功、列表可以打开、已抓取或导入的论文可以通过 FTS 查到。
+### First Checkout
 
-### 本地配置约定
+1. Follow the quick start to install system build dependencies, copy the configuration, create a disposable local database, and start the service. `rust-toolchain.toml` specifies stable Rust, `rustfmt`, and `clippy`. [Quick start](../README.md#quick-start)
+2. Run `cargo build --workspace --locked` and `cargo test --workspace --locked`. Run `cargo run --locked -- serve --help` to view service parameters. The background worker starts with the Web process and shares its run mode.
+3. Confirm that `/health/ready` succeeds, the list page opens, and FTS finds fetched or imported papers.
 
-- 应用模式默认为 `EnablePreviewMode=false`。本地需要验证前端凭据轮询时，通过 CLI 或环境变量显式启用 preview，不修改共享配置文件。
-- CI 使用进程内模拟 provider、合成凭据和可丢弃的 SQLite 库。
-- 连接真实 provider 前，核对 provider host 命中开发允许名单，并在测试结束后移除本地临时密钥。
-- 运行模式、SQLite 文件路径、外部 host 白名单、LLM 限额、加密主密钥和 session secret 都来自配置层。启动日志只显示是否已设置，不显示值。
+### Local Configuration Conventions
 
-## 2. 需求拆分与计划更新
+- The application defaults to `EnablePreviewMode=false`. To test browser polling with credentials locally, enable preview explicitly through the CLI or environment and leave the shared configuration file in place.
+- CI uses an in-process mock provider, synthetic credentials, and disposable SQLite databases.
+- Before connecting to a live provider, check that its host is on the development allowlist. Remove temporary local keys after testing.
+- The configuration layer supplies the run mode, SQLite path, external host allowlist, LLM limits, encryption master key, and session secret. Startup logs indicate only whether each setting is present.
 
-1. 每个功能 issue 关联路线图阶段和一个或多个验收编号，例如 `AC-003`、`AC-008`。
-2. 描述用户行为、存储影响、失败状态、权限边界和可复现验证方法。
-3. 实施中发现模式语义、SQLite schema、API 契约、缓存键、部署配置或性能门槛需要调整时，向规划负责人报告对应条款、复现证据和影响。开发计划与对应验收标准由规划负责人修订，相关实现按修订版执行。
-4. 需要更换关键 crate、数据库策略、模式行为、加密格式或迁移方式时，添加 ADR，写明上下文、决定、替代方案和后续影响。
-5. issue 范围应能在一个 PR 内独立验收。跨阶段功能先定义模块契约与可合并的垂直切片。
+## 2. Requirements and Plan Updates
 
-## 3. 分支与提交
+1. Link each feature issue to a roadmap stage and one or more acceptance checks, such as `AC-003` and `AC-008`.
+2. Describe user behavior, storage impact, failure states, permission boundaries, and reproducible verification.
+3. If implementation calls for a change to mode semantics, the SQLite schema, API contracts, cache keys, deployment configuration, or performance gates, report the relevant requirement, reproduction evidence, and impact to the planning lead. The planning lead updates the development plan and related acceptance criteria. Implement against the revised version.
+4. Add an ADR when changing a key crate, database strategy, mode behavior, encryption format, or migration approach. Record the context, decision, alternatives, and consequences.
+5. Scope each issue so it can be verified independently within one PR. For features spanning multiple stages, define module contracts and mergeable vertical slices first.
 
-- 从默认主分支创建短期分支，命名使用 `feat/`、`fix/`、`docs/`、`refactor/` 或 `test/` 加简短主题。
-- 提交聚焦单一变化，使用可读的命令式摘要。schema migration、Rust 代码、测试夹具与用户文档在同一逻辑变化中提交。
-- 不提交真实数据目录、生成的个人论文数据库、secret、API payload、真实邮箱清单或模型响应中的敏感内容。
-- 不在功能实现中混入与任务无关的格式化、依赖升级或 UI 改版。
+## 3. Branches and Commits
 
-## 4. 每个改动的本地验证
+- Create short-lived branches from the default main branch. Use `feat/`, `fix/`, `docs/`, `refactor/`, or `test/` followed by a short subject.
+- Focus each commit on one change and write a readable imperative summary. Commit schema migrations, Rust code, test fixtures, and user documentation together when they form one logical change.
+- Keep real data directories, generated personal paper databases, secrets, API payloads, real email address lists, and sensitive model response content out of commits.
+- Keep unrelated formatting, dependency upgrades, and UI redesigns out of feature implementations.
 
-按变更适用项运行以下检查，并把实际命令与结果附在 PR 描述中。
+## 4. Local Verification for Each Change
+
+Run the applicable checks and include the exact commands and results in the PR description.
 
 ```text
 cargo fmt --all -- --check
@@ -45,88 +47,88 @@ cargo test --workspace --locked
 cargo run --locked -- db migrate --check
 ```
 
-按受影响的模块执行专项验证。
+Run targeted verification for the affected modules.
 
-| 改动 | 必须执行的专项验证 |
+| Change | Required targeted verification |
 | --- | --- |
-| SQL 或数据模型 | 从空库迁移、从当前 release 数据库升级、语料与代次原子提交及失败回滚、外键和约束测试 |
-| arXiv 抓取 | 用模拟 transport 和固定时钟测试分类水位、回填、分页与缩窗、限流及取消后恢复，核对 CLI 的 JSON、退出码和已提交统计。见 [AC-101](ACCEPTANCE_CRITERIA.md#ac-101-arxiv-数据更新) |
-| FTS 查询 | 文本解析单元测试、Unicode/短语/前缀集成测试、`EXPLAIN QUERY PLAN`、审计和重建 CLI 的 JSON、退出码与事务回滚 |
-| TF-IDF 或 SVM | 固定参考语料测试、旧版输出对照、正负样本和空语料边界测试、30k 数据基准 |
-| Web/API | handler 集成测试、权限/CSRF/输入校验测试、错误响应、分页与过滤组合测试 |
-| 身份/会话 | 受信任代理接入、客户端身份头清理、登录、会话撤销及跨用户隔离 |
-| 前端/CSS | 浏览器 smoke test、360/390/768/1280 视口截图、键盘焦点与无水平溢出检查 |
-| LLM/provider/任务 | provider mock 测试、Schema 与主题表 ID 一致性、PDF 全文与节选和摘要回退、任务恢复、限流与去重测试 |
-| `EnablePreviewMode` | 两种启动模式独立运行、后端加密往返与篡改检测、canary secret 泄漏扫描、缺 key 跳过和错误 key 快速失败测试 |
-| 邮件 | 只用 dry-run 或 fake sender 测试，不连接生产发送服务 |
+| SQL or data model | Migrate an empty database and upgrade a current release database. Test atomic corpus and generation commits, rollback on failure, foreign keys, and constraints |
+| arXiv ingestion | Use a mock transport and fixed clock to test category watermarks, backfill, pagination and window splitting, rate limits, and recovery after cancellation. Check CLI JSON, exit codes, and committed statistics. [AC-101](ACCEPTANCE_CRITERIA.md#ac-101-arxiv-data-updates) |
+| FTS queries | Text parsing unit tests, Unicode/phrase/prefix integration tests, `EXPLAIN QUERY PLAN`, and JSON, exit codes, and transaction rollback for the audit and rebuild CLI |
+| TF-IDF or SVM | Fixed reference corpus tests, comparisons against legacy output, edge cases for positive and negative samples and empty corpora, and the 30k benchmark |
+| Web/API | Handler integration tests, authorization/CSRF/input validation tests, error responses, and combinations of paging and filtering |
+| Identity/sessions | Trusted proxy integration, client identity header stripping, login, session revocation, and cross-user isolation |
+| Frontend/CSS | Browser smoke tests, 360/390/768/1280 viewport screenshots, keyboard focus, and horizontal overflow checks |
+| LLM/provider/jobs | Provider mock tests, agreement between Schema and taxonomy IDs, PDF full text, excerpts, and original abstract fallback, job recovery, rate limits, and deduplication |
+| `EnablePreviewMode` | Independent runs of both startup modes, backend encryption round trips and tamper detection, canary secret scans, skipping missing keys, and failing fast on invalid keys |
+| Email | Test with dry-run or a fake sender only, with no connection to the production sending service |
 
-变更涉及持久化、网络请求或失败恢复时，检查现有集成测试是否覆盖成功路径和受影响的失败路径，按缺口补充用例。
+When a change affects persistence, network requests, or recovery, check that existing integration tests cover success and the affected failure paths. Add cases for any gaps.
 
-## 5. PR 审查与合并
+## 5. PR Review and Merge
 
-PR 描述记录交付范围和验证证据。
+Record the delivery scope and verification evidence in the PR description.
 
-- 关联 issue、路线图阶段和验收编号。
-- 用户可观察的行为及需要的配置变化。
-- SQLite migration、数据兼容和回滚影响。
-- 实际执行的检查与测试结果。
-- UI 变更的桌面/手机截图或 Playwright 结果。
-- LLM 变更的 provider mock、任务状态和敏感值扫描结果。
-- 未完成验收项、已知限制和后续 issue。
+- Related issues, roadmap stages, and acceptance IDs.
+- User-visible behavior and required configuration changes.
+- SQLite migrations, data compatibility, and rollback impact.
+- Which checks were run and their results.
+- Desktop and phone screenshots or Playwright results for UI changes.
+- Provider mock, job state, and sensitive-value scan results for LLM changes.
+- Pending acceptance checks, known limitations, and follow-up issues.
 
-合并前核对变更适用的 CI 门禁和验收证据。数据库变更提供升级测试，模型、提示词或 AI Schema 改动记录版本变更。审查涉及权限、凭据或跨用户隔离时核对请求和存储边界。
+Before merging, verify applicable CI gates and acceptance evidence. Include upgrade tests for database changes and record version changes for models, prompts, or AI Schema. Check request and storage boundaries for changes involving permissions, credentials, or cross-user isolation.
 
-## 6. 两种 LLM 模式的验证
+## 6. Verification of Both LLM Modes
 
-### 启动隔离
+### Startup Isolation
 
-使用可丢弃数据库分别启动两个模式。进程内注入 DNS 解析器和模拟 transport，校验白名单、目标地址和请求组装，并通过模拟响应验证 provider 行为。测试替身仅在测试编译中注入。真实网络验证使用白名单内的 HTTPS 测试 provider。
+Start each mode with a disposable database. Inject a DNS resolver and mock transport in-process to verify allowlists, destination addresses, and request construction. Verify provider behavior with mock responses. Test doubles are injected only in test builds. Use an allowlisted HTTPS test provider for live network verification.
 
-### 预览轮询检查
+### Preview Polling Checks
 
-1. 用合成凭据在浏览器验证 `POST /api/ai/preview/advance`。首次 POST 提交 `paper_id` 和 `Idempotency-Key`。后续 POST 提交 `job_id`，把最近响应中的 `next_attempt` 作为 `expected_attempt`。每次推进都在请求体中提交 Base URL、key 和模型。状态 GET 只读取当前会话或用户的任务。
-2. 分别在界面和推进 API 测试缺失、`null`、空字符串和全空白 key。确认浏览、标签、FTS 检索和 TF-IDF + SVM 仍可用。直接请求返回 HTTP 200 与 `llm_skipped_no_key`。用任务表、下载和模拟调用计数验证跳过行为。
-3. 让模拟 provider 返回 401 或 403，检查本次推进返回 HTTP 502 与 `invalid_api_key`，并终止自动轮询。用非法认证头值验证 HTTP 400 分支。修正输入后显式发起任务并验证成功路径。
-4. 模拟并发推进、网络重发和 429，核对调用次数、所有者隔离、`next_attempt` 与 `Retry-After`。分别在派发前和派发后模拟中断，验证启动和定期维护回收过期租约。用只读 GET 读取可重试状态或 `result_unknown`，验证读请求和维护的外部调用计数为零。
-5. 模拟 provider 5xx 和派发后超时，分别检查本次推进返回 HTTP 502 与 `provider_error`、HTTP 504 与 `provider_timeout`。两种情况均验证任务处于 `result_unknown` 且自动轮询结束。人工再次发起时使用新的幂等键。
-6. 用响应回显测试和合成值扫描检查 SQLite 主库、WAL、应用与代理日志、tracing、指标、浏览器存储、HTML 和错误响应。检查测试报告只保留断言结果。
-7. 在模拟解析器中验证 HTTPS、规范化主机、DNS 公网限制和 TLS 目标选择。分别验证超长输入、配额与重定向的错误结果，重定向用例应只看到一次出站请求。网络限制仍使用生产规则。
+1. Verify `POST /api/ai/preview/advance` in a browser using synthetic credentials. The first POST submits `paper_id` and `Idempotency-Key`. Later POST requests submit `job_id` and use `next_attempt` from the latest response as `expected_attempt`. Every advance sends the Base URL, key, and model in the body. Status GET reads only jobs for the current session or user.
+2. Test missing, `null`, empty, and whitespace-only keys in both the UI and advance API. Confirm that browsing, tags, FTS search, and TF-IDF + SVM remain available. A direct request returns HTTP 200 with `llm_skipped_no_key`. Verify the skip using the job table and download and mock call counts.
+3. Have the mock provider return 401 or 403. Verify that the advance returns HTTP 502 with `invalid_api_key` and automatic polling stops. Verify the HTTP 400 branch using an invalid authentication header value. Correct the input, explicitly start a new job, and verify success.
+4. Simulate concurrent advances, network retries, and 429 responses. Check call counts, owner isolation, `next_attempt`, and `Retry-After`. Simulate interruptions before and after dispatch and verify that startup and periodic maintenance reclaim expired leases. Use a read-only GET to read the retryable state or `result_unknown`. Verify zero external calls from reads and maintenance.
+5. Simulate provider 5xx and post-dispatch timeouts. Check that the current advance returns HTTP 502 with `provider_error` and HTTP 504 with `provider_timeout`, respectively. Verify in both cases that the job is in `result_unknown` and automatic polling stops. Use a new idempotency key for a manual resubmission.
+6. Use echo tests and scans for synthetic values to check the SQLite database, WAL, application and proxy logs, tracing, metrics, browser storage, HTML, and error responses. Verify that test reports retain only assertion results.
+7. Use the mock resolver to verify HTTPS, canonical hosts, public DNS address restrictions, and TLS target selection. Verify errors for oversized inputs, quota violations, and redirects. Redirect cases should make exactly one outbound request. Apply the production network rules throughout.
 
-### 后端配置模式检查
+### Backend Configuration Checks
 
-1. 用测试管理员配置 Base URL、key 和模型，核对持久化密文、字段级 nonce 与权限。用合成的错误主密钥或缺失历史密钥版本的配置启动，确认 AI 设置报告 `llm_config_error`，核心功能可用。[ADR-0008](adr/0008-aead-credential-storage.md)
-2. 用普通用户发起任务并附带不同的凭据，验证 worker 使用 SQLite 生效配置。请求预览推进路由应返回 404。用状态 GET 验证调用计数保持稳定。
-3. 更新设置，确认未领取的任务使用新版本，已发出的调用可完成，旧配置待重试的任务报告 `config_changed`。模拟 401/403 后验证状态 GET 返回 `invalid_api_key`，管理员页面显示出错的配置版本。
-4. 模拟 provider 5xx 和派发后超时，检查 GET 报告 `result_unknown` 和对应错误码。验证 worker 不再领取该任务。
-5. 用未配置 provider 的数据库复测 `llm_skipped_no_key` 与 SVM。对同一数据库执行两次模式切换，检查后端密文和运行模式隔离。
+1. Configure the Base URL, key, and model as a test administrator. Check persisted ciphertext, per-field nonces, and permissions. Start with a synthetic incorrect master key or a missing historical key version. Verify that AI settings report `llm_config_error` and core features are available. [ADR-0008](adr/0008-aead-credential-storage.md)
+2. Submit a job as an ordinary user with different credentials and verify that the worker uses the active SQLite settings. The preview advance route should return 404. Use status GET and verify stable call counts.
+3. Update the settings. Verify that unclaimed jobs use the new version, dispatched calls can complete, and jobs waiting to retry against the old configuration report `config_changed`. Simulate 401/403 and verify that status GET returns `invalid_api_key` and the administrator page identifies the affected configuration version.
+4. Simulate provider 5xx and post-dispatch timeouts. Verify that GET reports `result_unknown` and the corresponding error code and that the worker stops claiming the job.
+5. Retest `llm_skipped_no_key` and SVM using a database with no provider configured. Switch modes twice on the same database and check backend ciphertext and mode isolation.
 
-在两种模式中各暂停一次派发前的文本准备，推进测试时钟并执行过期租约回收。继续旧尝试，确认状态更新被拒绝，模拟 provider 的调用计数保持原值。随后按该模式发起合法的新尝试，验证任务可继续。
+In each mode, pause text preparation before dispatch, advance the test clock, and run expired lease recovery. Resume the old attempt and verify that its status update is rejected and the mock provider's call count stays at its previous value. Start a valid new attempt in that mode and verify that the job can continue.
 
-## 7. SQLite Migration 与数据导入
+## 7. SQLite Migrations and Data Import
 
-### 生成夹具与导入
+### Generate Fixtures and Import Data
 
-1. 每项 schema 变化新增单调递增 migration，不修改已发布 migration 文件。
-2. 在空库和上一可用 schema 的备份副本测试升级。全新部署在临时目录离线生成合成旧库，用 `papers.db` 和 `dict.db` 测试完整链路。将合成 JSONL 与 `manifest.json` 连同测试映射和预期结果提交到 `tests/fixtures/legacy/`。日常 `cargo test --workspace --locked` 只读取提交的夹具，更新生成器、导出器或合成输入时另用 Python 重生成并核对。接管旧实例时，暂停旧服务和后台写入后，为两份源库分别创建一致快照并记录校验值。[阶段 2 开发计划](DEVELOPMENT_PLAN.md#阶段-2--数据导入与兼容迁移)
-3. 只读导出器读取可信的合成夹具或源库快照，输出 JSONL 和校验清单。部署管理员另行准备 UTF-8 的 `identity-map.jsonl`，每行填写一组旧用户名与外部身份。以下示例使用测试代理的 issuer 和稳定 subject。
+1. Add a new monotonically increasing migration for each schema change. Keep released migration files intact.
+2. Test upgrades on an empty database and a backup of the previous working schema. For a fresh deployment, generate synthetic legacy databases offline in a temporary directory and test the complete flow with `papers.db` and `dict.db`. Commit the synthetic JSONL and `manifest.json` together with test mappings and expected results to `tests/fixtures/legacy/`. Routine `cargo test --workspace --locked` reads the committed fixtures. If the generator, exporter, or synthetic input changes, regenerate with Python and verify the results. When taking over a legacy instance, stop the old service and background writes, create a consistent snapshot of each source database, and record the checksums. [Stage 2 development plan](DEVELOPMENT_PLAN.md#stage-2--data-import-and-compatibility-migration)
+3. The read-only exporter reads trusted synthetic fixtures or source snapshots and emits JSONL and a checksum manifest. The deployment administrator separately prepares a UTF-8 `identity-map.jsonl` with one legacy username and external identity per line. This example uses the issuer and stable subject of the test proxy.
 
    ```json
    {"legacy_username":"legacy-alice","issuer":"arxide-test-proxy","subject":"alice-stable-id"}
    ```
 
-4. 用 `arxide db import --input ./data/legacy-export --identity-map ./data/identity-map.jsonl --dry-run` 预审论文、账号归属、未映射账号与异常记录。省略 `--identity-map` 时只导入论文与公共元数据。
-5. 停止目标库的 Web 与后台写入后，按下文为已初始化的目标库创建一致快照。去掉 `--dry-run` 执行导入，按 AC-102 核对 ID、版本、时间、作者顺序、分类和个人数据归属。计划补迁时，先用原导出包和更新后的映射重新 dry-run，再走同样的快照及导入流程。
-6. 用 `arxide index audit` 核对 FTS，发现差异时执行 `arxide index rebuild` 后再审计。用固定词验证 `MATCH` 和语料代次，再运行 `arxide features build` 从已导入论文重建 TF-IDF 特征。
+4. Use `arxide db import --input ./data/legacy-export --identity-map ./data/identity-map.jsonl --dry-run` to review papers, account ownership, unmapped accounts, and anomalous records. Omitting `--identity-map` imports only papers and public metadata.
+5. Stop the Web process and background writes for the target database, then create a consistent snapshot of the initialized target as described below. Remove `--dry-run` to import. Check IDs, versions, timestamps, author order, categories, and ownership of personal data according to AC-102. Before a follow-up import, rerun dry-run with the original export package and updated mapping, then follow the same snapshot and import steps.
+6. Check FTS with `arxide index audit`. If there are discrepancies, run `arxide index rebuild` and audit again. Verify `MATCH` with fixed terms and check the corpus generation, then run `arxide features build` to rebuild TF-IDF features from the imported papers.
 
-### 复现第二批写入失败
+### Reproduce a Second-Batch Write Failure
 
-1. 在 Rust 测试的临时目录中生成 502 条合法且未入库的论文 JSONL 记录，按行排列。例如第 501 条和第 502 条为 `2401.00501` 与 `2401.00502`。包含至少一个有效映射用户，并更新临时包的记录数及 SHA-256。用 dry-run 确认预检通过。
-2. 用 `rusqlite` 在临时目标库建立一个跨连接可见的 `BEFORE INSERT ON papers` 触发器，仅匹配第 502 条的 `NEW.arxiv_id`，执行 `RAISE(ABORT, 'injected import failure')`。从正常 CLI 入口正式导入。默认批大小为 500，第二批写到第二条时收到 SQLite 错误。
-3. 断言退出码 1，报告指出论文批次 2。确认前 500 条已提交，语料代次只增加 1，第 501、502 条的论文、关联与 FTS 均未写入，用户批次未开始。移除测试触发器后用原包重跑，核对前批保留、后批补齐。再重跑验证无变更，测试过程只用 Rust 与临时 SQLite。
+1. In the Rust test's temporary directory, generate 502 valid JSONL paper records absent from the target database, one per line. For example, records 501 and 502 can be `2401.00501` and `2401.00502`. Include at least one valid mapped user and update the temporary package's record counts and SHA-256. Confirm preflight passes with dry-run.
+2. With `rusqlite`, create a `BEFORE INSERT ON papers` trigger in the temporary target database, visible across connections. Match only record 502's `NEW.arxiv_id` and execute `RAISE(ABORT, 'injected import failure')`. Import through the normal CLI entry point. The default batch size is 500, so the second write in the second batch receives the SQLite error.
+3. Assert exit code 1 and a report identifying paper batch 2. Verify that the first 500 records committed, the corpus generation increased by 1, records 501 and 502 wrote no papers, associations, or FTS documents, and the user phase did not start. Remove the test trigger and rerun the original package. Verify that the first batch was retained and the later batch was filled. Rerun again to verify no changes. Use only Rust and temporary SQLite databases for the test.
 
-### 创建和恢复一致快照
+### Create and Restore Consistent Snapshots
 
-SQLite Backup API 将主库和 WAL 中已提交的数据读入同一个快照。阶段 2 使用 Python 标准库 `sqlite3.Connection.backup()`，安装了 SQLite 命令行时也可用 `.backup`。下面的 PowerShell 示例以默认目标库路径为例。实际部署将源路径替换为 `DATABASE_PATH`，每次使用新的快照文件。
+The SQLite Backup API reads the main database and committed WAL data into one snapshot. Stage 2 uses Python's standard library `sqlite3.Connection.backup()`. The SQLite CLI can also use `.backup` when installed. The PowerShell example below uses the default target database path. In a deployment, use `DATABASE_PATH` for the source and a fresh snapshot file every time.
 
 ```powershell
 $arxideSnapshotSource = './data/arxide.db'
@@ -164,78 +166,78 @@ print(f"SHA-256 {sha256.hexdigest()}  {snapshot}")
 if ($LASTEXITCODE -ne 0) { throw 'SQLite snapshot failed' }
 ```
 
-1. 在安装测试触发器之前创建快照，记录 SHA-256 和 schema 版本。阶段 2 演练在含有导入前记录的临时库上执行，额外验证 WAL 中已提交的记录能被快照恢复。
-2. 在同一临时目标库按上一节完成首次故障运行与失败断言。确认当前批回滚和第一批提交。保留原故障库用于对账，在下文恢复出的独立库中重新导入。
-3. 复核快照 SHA-256 后，将快照复制为新数据目录中的 `arxide.db`。在独立终端设置 `DATA_DIR` 和 `DATABASE_PATH` 指向该目录及数据库。运行 `arxide db migrate --check` 确认 schema，并核对外键、论文、用户、标签、FTS 和语料代次均等同导入前。原库保留用于故障对账。
-4. 在恢复库重新导入并验证 AC-102。实际发布回滚按第 10 节处理已开放的用户写入，使用恢复库时一并恢复匹配版本的部署主密钥，并在派生功能交付后重建索引或特征。
+1. Create the snapshot before installing the test trigger and record the SHA-256 and schema version. Run the Stage 2 drill in a temporary database containing pre-import records and verify that the snapshot restores records committed in the WAL.
+2. Run the failure and assertions from the previous section against the same temporary target. Confirm that the current batch rolled back and the first batch committed. Retain the failed database for reconciliation and reimport into the independent restored database below.
+3. Check the snapshot SHA-256, then copy it to `arxide.db` in a new data directory. In a separate terminal, point `DATA_DIR` and `DATABASE_PATH` at that directory and database. Run `arxide db migrate --check` to verify the schema. Verify that foreign keys, papers, users, tags, FTS, and the corpus generation match their pre-import values. Keep the original database for failure reconciliation.
+4. Reimport into the restored database and verify AC-102. For an actual release rollback, follow Section 10 for user writes already allowed after cutover. When using a restored database, also restore the matching deployment master key version. Rebuild indexes or features once the corresponding derived functionality is available.
 
-导入和发布操作使用互斥锁防止两个管理员并发执行。可恢复步骤记录应用级进度或使用幂等键。无法安全重试时先按已验证的快照恢复。
+Use locks for import and release operations to prevent concurrent execution by multiple administrators. Record application-level progress for recoverable steps or use idempotency keys. If a step cannot be safely retried, restore from a verified snapshot first.
 
-## 8. FTS 基准与发布候选验收
+## 8. FTS Benchmarks and Release Candidate Acceptance
 
-### 阶段 3 数据访问层基准
+### Stage 3 Data Access Benchmarks
 
-在 Linux 2 vCPU、4 GiB RAM、SSD 上，对 30,000 篇和 100,000 篇语料各执行一次 `cargo bench --locked --bench fts`。沿用 ADR-0010 的语料与固定用例，结果附 JSON 报告、实际命令、环境及数据集校验。逐条核对 10 个首屏查询的 p95、错误数和 FTS5 执行计划，同时检查导入、索引重建与审计结果。小型正确性夹具继续通过 `cargo test --workspace --locked` 执行。[基准命令与报告字段](adr/0010-benchmarks.md#阶段-3-fts-基准交付)
+On Linux with 2 vCPU, 4 GiB RAM, and SSD storage, run `cargo bench --locked --bench fts` once each for the 30,000-paper and 100,000-paper corpora. Use the corpora and fixed cases from ADR-0010. Attach JSON reports, exact commands, environment details, and dataset checksums. Check p95, error counts, and the FTS5 query plan for each of the 10 first-page queries, along with import, index rebuild, and audit results. Continue running the small correctness fixtures through `cargo test --workspace --locked`. [Benchmark commands and report fields](adr/0010-benchmarks.md#phase-3-fts-benchmark-deliverable)
 
-### 发布候选验收
+### Release Candidate Acceptance
 
-发布负责人从目标提交创建候选版本，在干净环境完成：
+The release lead creates a candidate from the target commit and runs the following in a clean environment.
 
-1. 确认所有 P0、P1 验收项对应状态和证据，启用的 P2 功能也已通过。
-2. 从干净检出用 `python tools/release/package.py --commit <完整Git-SHA> --out <输出目录>` 分别构建 Windows x64 和 Linux x64 候选包。核对版本、配置样例、包与 migration 校验值和 CycloneDX 依赖图。 [候选构建与验证](OPERATIONS.md#候选构建与验证)
-3. 执行验收标准中的完整性能矩阵。按各行的数据规模运行检索、列表、详情、推荐、AI 请求和并发基准。
-4. 执行 desktop/phone 页面回归、身份与 CSRF 回归、依赖检查及敏感信息扫描。
-5. 使用合成旧版夹具进行数据迁移 dry-run、正式导入、对账、索引与特征重建和回滚演练。接管旧实例时，再对该实例的脱敏快照复验。
-6. 执行一次 LLM provider mock 的限流、无 key、无效 key、超时、无效 Schema 和恢复测试。
-7. 用真实 provider 和公开论文摘要验证严格 `json_schema` 请求及本地校验，按下文的流程执行质量抽检。 [AC-005](ACCEPTANCE_CRITERIA.md#ac-005-llm-速读与分类)
-8. 在发布、迁移和回滚记录模板中填写运行模式、数据库备份位置及校验值、加密主密钥恢复方式、preview host 白名单、健康检查、回滚步骤和当班责任人。 [发布记录模板](RELEASE_RECORD.md#发布迁移与回滚模板)
+1. Confirm statuses and evidence for all P0 and P1 checks and verify that enabled P2 features have passed.
+2. From a clean checkout, build Windows x64 and Linux x64 candidate packages with `python tools/release/package.py --commit <full Git SHA> --out <output directory>`. Verify the version, configuration samples, package and migration checksums, and CycloneDX dependency graph. [Build and verify candidates](OPERATIONS.md#build-and-verify-a-release)
+3. Run the full performance matrix from the acceptance criteria. Benchmark search, lists, details, recommendations, AI requests, and concurrency at the scale specified in each row.
+4. Run desktop and phone page regression tests, identity and CSRF regression tests, dependency checks, and sensitive information scans.
+5. Use synthetic legacy fixtures to dry-run migration, import, reconcile, rebuild the index and features, and rehearse rollback. When taking over a legacy instance, repeat verification on a sanitized snapshot of that instance.
+6. Run LLM provider mock tests for rate limiting, missing and invalid keys, timeout, invalid Schema, and recovery.
+7. Use a live provider and public paper abstracts to verify strict `json_schema` requests and local validation. Run the quality sampling procedure below. [AC-005](ACCEPTANCE_CRITERIA.md#ac-005-llm-ai-reading-and-classification)
+8. In the release, migration, and rollback record template, record the run mode, database backup locations and checksums, how to recover the encryption master key, preview host allowlist, health checks, rollback steps, and on-call owner. [Release record template](RELEASE_RECORD.md#release-migration-and-rollback-template)
 
-验收报告注明代码提交、数据库 schema 版本、运行模式、基准硬件、测试数据代次、测试时间和未解决问题。未满足 P0/P1 的 release candidate 不可切换生产流量。
+The acceptance report includes the commit, database schema version, run mode, benchmark hardware, test data generation, test time, and open issues. A release candidate must pass P0 and P1 before it can receive production traffic.
 
-### LLM 质量抽检
+### LLM Quality Sampling
 
-1. 在生成前固定样本，记录样本版本、选择规则、各主分类的篇数、论文 ID 与版本以及模型输入的哈希。可选用 `arxide-rc-eval-v1` 中六个主分类各三篇的既有回归样本。[样本与输入校验值](verification/ac005-live-prompt-v2.json)
-2. 让独立评审代理依据实际输入的论文文本和主题定义给出参考标签，再提供模型输出逐篇对照。按 AC-005 记录忠实度评分与原文依据、语言及缺省标记检查、主题标签分歧。汇总分类指标时注明纳入的主题 ID 范围和零支持主题的计分方式。[逐篇记录示例](verification/ac005-live-prompt-v2.md)
-3. 在发布记录登记实测提交、provider 适配器 ID、模型、提示词、Schema、主题表和样本版本，以及原始输入、输出、评分和标签记录的归档位置与校验值。引用既有结果时，核对 provider 与模型组合及实测生成链路与拟部署候选相符。
+1. Fix the sample before generation and record its version and selection rules, paper count per primary category, paper IDs and versions, and hashes of the actual model inputs. You can use the existing `arxide-rc-eval-v1` regression sample, which contains three papers from each of the six primary categories. [Sample and input checksums](verification/ac005-live-prompt-v2.json)
+2. Have an independent reviewer agent assign reference labels from the actual paper text supplied to the model and the topic definitions. Then show the model output for per-paper comparison. Follow AC-005 to record fidelity scores and source evidence, language and missing-evidence marker checks, and topic label disagreements. When summarizing classification metrics, state which topic IDs are included and how topics with zero support are scored. [Example per-paper records](verification/ac005-live-prompt-v2.md)
+3. Record the tested commit, provider adapter ID, model, prompt, Schema, taxonomy, and sample versions in the release record. Include archive locations and checksums for original inputs, outputs, scores, and label records. When citing existing results, verify that the provider and model combination and the tested generation pipeline match the candidate planned for deployment.
 
-## 9. 部署与模式切换
+## 9. Deployment and Mode Switching
 
-两种模式的首版生产登录均使用受信任前置认证。由代理清除客户端身份头并写入认证结果，只允许受信任代理访问应用端口。上线前核对应用用实际 TCP 对端校验代理地址，验证匿名浏览、受信任代理登录、登出及旧会话撤销。公开预览保留匿名浏览与按会话授权的速读入口。[ADR-0009](adr/0009-identity.md)
+Both modes use trusted proxy authentication for production login in the first release. The proxy clears client identity headers and writes its authentication result. Allow only trusted proxies to reach the application port. Before launch, verify that the application checks the proxy address against the actual TCP peer. Test anonymous browsing, trusted-proxy login, logout, and revocation of old sessions. The public preview supports anonymous browsing and session-authorized AI reading. [ADR-0009](adr/0009-identity.md)
 
-### 部署后端配置模式
+### Deploy Backend Configuration Mode
 
-1. 将 `EnablePreviewMode=false` 明确写入部署配置。
-2. 配置会话密钥。启用后端 AI 时从部署密钥系统注入加密主密钥，确认已有密文可恢复。
-3. 备份并完成需要的 migration，启动 `arxide serve --enable-preview-mode false`。检查 readiness、FTS 查询和 provider 设置页。
-4. 管理员通过设置页保存 provider 配置，用一篇测试论文确认提交、worker 调用和状态读取。检查脱敏的错误率、队列和数据库锁等待指标。
+1. Set `EnablePreviewMode=false` explicitly in the deployment configuration.
+2. Configure the session secret. When enabling backend AI, inject the encryption master key from the deployment secret system and verify that existing ciphertext can be recovered.
+3. Back up the database, complete required migrations, and start `arxide serve --enable-preview-mode false`. Check readiness, FTS queries, and the provider settings page.
+4. Have an administrator save the provider settings on the settings page. Use one test paper to verify submission, worker invocation, and status reads. Check sanitized error-rate, queue, and database lock-wait metrics.
 
-### 从旧版切换
+### Cut Over from the Legacy Version
 
-1. 用快照建立候选实例和可写的隔离数据库，访问仅开放给核对人员。设置 `LLM_ENABLED=false`，暂停候选的抓取与邮件调度。对照旧版论文详情、用户标签、链接与推荐结果，搜索使用 Arxide 的 FTS 验收规则检查查询能力和相关性。
-2. 暂停旧服务写入及其抓取、邮件等后台作业，留存最终一致快照。在干净的候选库上执行导出、导入、对账和特征构建。保留旧库及候选库的独立备份与校验值。
-3. 确认 readiness、对账与核心流程后切换流量。先以只读流量验证公开页面，再开启标签和设置写入，按部署设置恢复抓取、邮件和 AI。记录开放写入的时间点。
+1. Create a candidate instance with an isolated writable database from a snapshot and grant access only to reviewers. Set `LLM_ENABLED=false` and pause candidate ingestion and email schedules. Compare legacy paper details, user tags, links, and recommendation results. Use the Arxide FTS acceptance rules to verify search features and relevance.
+2. Pause writes to the legacy service and stop background jobs such as ingestion and email. Save the final consistent snapshot. Export, import, reconcile, and build features on a clean candidate database. Retain independent backups and checksums of both the legacy and candidate databases.
+3. Verify readiness, reconciliation, and core workflows before switching traffic. Start with read-only traffic to verify public pages, then allow tag and settings writes and resume ingestion, email, and AI according to the deployment configuration. Record when writes were opened.
 
-### 部署公开预览模式
+### Deploy Public Preview Mode
 
-1. 为对外展示实例准备独立的数据目录，导入公开论文和需要的演示标签。复用原实例时先停止 `serve`，留存数据库备份，再调整启动配置。
-2. 用 `arxide serve --enable-preview-mode true` 启动，设置会话密钥与实际需要的 `PREVIEW_ALLOWED_HOSTS`。已有后端配置密文留在原 SQLite 中，预览实例使用请求中的凭据。
-3. 核对 HTTPS、请求体日志、缓存与限流配置。代理与客户端的请求超时应留出完成服务端推进响应的余量。
-4. 按预览测试流程验证无 key、有效 key、无效 key 和限流。发布候选使用进程内模拟验证，部署后使用白名单内的测试 provider 做连通性检查，然后开放公开访问。
+1. Prepare a separate data directory for the public demo instance and import public papers and any needed demo tags. When reusing an instance, stop `serve` and back up the database before changing startup configuration.
+2. Start with `arxide serve --enable-preview-mode true`. Configure the session secret and the needed `PREVIEW_ALLOWED_HOSTS`. Existing backend ciphertext remains in the original SQLite database. The preview instance uses credentials from requests.
+3. Check HTTPS, request-body logging, caching, and rate limits. Proxy and client request timeouts should allow enough time for the server to finish an advance response.
+4. Follow the preview test procedure to check missing, valid, and invalid keys and rate limiting. Verify release candidates using in-process mocks. After deployment, check connectivity with an allowlisted test provider, then open public access.
 
-### 从预览切回后端配置模式
+### Switch from Preview to Backend Configuration Mode
 
-1. 停止 `serve` 并备份 SQLite，然后以 `EnablePreviewMode=false` 重启。检查属于另一模式的未完成任务已取消。
-2. 使用原主密钥恢复已保存的后端配置，或由管理员保存新的配置。暂缺配置时验证 SVM 模式可用。
-3. 核对预览推进入口返回 404、后台任务使用 SQLite 配置、用户只能读取当前模式授权的数据，然后恢复访问。
+1. Stop `serve` and back up SQLite, then restart with `EnablePreviewMode=false`. Verify that unfinished jobs from the other mode were cancelled.
+2. Restore saved backend settings with the original master key or have an administrator save new settings. Verify that SVM remains available if configuration is temporarily absent.
+3. Verify that the preview advance endpoint returns 404, background jobs use SQLite settings, and users can read only data authorized for the current mode. Then reopen access.
 
-迁移失败时按下节恢复。配置错误先停用相应的 AI 入口，核心浏览、检索与推荐仍可提供。
+If migration fails, follow the recovery steps below. For configuration errors, disable the affected AI endpoint first. Core browsing, search, and recommendations can continue.
 
-## 10. 回滚、监控与事件处理
+## 10. Rollback, Monitoring, and Incident Handling
 
-- 回滚前暂停流量写入与后台写任务，记录停写点并创建当前库的一致快照。旧构建只有在副本上验证当前 schema 的读取、写入和约束兼容后，才可直接接管当前库。其余情况恢复该构建支持的发布前快照。
-- 回滚涉及快照恢复时，从当前库快照对账并转移切换后新增、更新或删除的标签、邮箱和设置。用原论文及用户映射验证转移结果，记录需要人工处理的差异。验证恢复实例的核心流程及写入一致性后再开放流量。
-- 保留当前 release artifact、migration 清单、数据备份校验值、索引和模型工件代次。
-- 告警覆盖 arXiv 抓取错误、FTS 审计差异、SQLite busy 超时、job 堆积、worker 心跳、provider 错误率、无效 key 数、任务重试数和邮件失败。
-- 指标使用状态码、错误类别和脱敏模式作为标签。不得用用户输入、Base URL、key、邮箱或完整 arXiv 文本作为指标维度。
-- 发生凭据泄露疑似事件时，先关闭对应 LLM 调用入口，轮换受影响密钥，保存脱敏日志与数据库检查报告，再评估通知和清理范围。
-- 发生论文库或标签数据异常时，冻结写入，生成数据库副本和诊断报告，按最近验证过的备份恢复，再运行外键、计数、FTS 和派生工件审计。
+- Before rollback, pause traffic that writes and background write jobs, record when writes stopped, and create a consistent snapshot of the current database. An old build can take over the current database only after its read, write, and constraint compatibility with the current schema is verified on a copy. Otherwise restore a pre-release snapshot supported by that build.
+- If rollback restores a snapshot, reconcile against the current database snapshot and transfer tags, email addresses, and settings added, updated, or deleted after cutover. Verify the transfer using the original paper and user mappings. Record differences that need manual handling. Verify core workflows and write consistency in the restored instance before reopening traffic.
+- Retain current release artifacts, the migration manifest, backup checksums, and index and model artifact generations.
+- Alert on arXiv ingestion errors, FTS audit discrepancies, SQLite busy timeouts, job backlog, worker heartbeats, provider error rates, invalid keys, job retries, and email failures.
+- Use status codes, error categories, and sanitized modes as metric labels. Exclude user input, Base URLs, keys, email addresses, and complete arXiv text from metric dimensions.
+- If a credential leak is suspected, first disable the affected LLM endpoints, rotate affected keys, and retain sanitized logs and database inspection reports. Then assess the scope of notification and cleanup.
+- If paper or tag data is inconsistent, freeze writes and create a database copy and diagnostic report. Restore from the latest verified backup, then audit foreign keys, counts, FTS, and derived artifacts.

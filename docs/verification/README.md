@@ -1,14 +1,16 @@
-# 阶段验收
+# Phase verification
 
-报告按交付阶段记录候选、测试范围与结果。发布候选的完整功能门槛和发布决定分别记录在验收标准和发布记录中。[验收标准](../ACCEPTANCE_CRITERIA.md) · [发布记录](../RELEASE_RECORD.md)
+[简体中文](../zh-CN/verification/README.md)
 
-| 阶段 | 验证范围 | 报告 |
+Each phase report identifies the candidate, test coverage, and results. The acceptance criteria define the release candidate's full set of feature requirements. The release record documents the release decision. [Acceptance criteria](../ACCEPTANCE_CRITERIA.md) · [Release record](../RELEASE_RECORD.md)
+
+| Phase | Verification coverage | Report |
 | --- | --- | --- |
-| 4 | 论文浏览、搜索、分页、个人标签、身份与响应式布局 | [浏览器结果](phase4-browser.json) · [验收说明](../adr/0009-identity.md#阶段-4-验收结果) |
-| 5 | 标签推荐、单篇推荐、词项权重与推荐工件恢复 | [浏览器结果](phase5-browser.json) · [验收说明](../adr/0004-tfidf-svm.md#阶段-5-验收结果) |
-| 6 | 持久任务、速读与分类、PDF 回退、两种 AI 模式与凭据隔离 | [验收说明](phase6.md) · [JSON](phase6.json) |
-| 7 | 邮件、PDF 缩略图、管理员诊断与 v6 至 v7 升级 | [验收说明](phase7.md) · [JSON](phase7.json) |
-| 8 | 原生候选包、SBOM、浏览器回归、性能与容量、迁移与回滚 | [验收说明](phase8.md) · [JSON](phase8.json) |
-| 8 后续 | AC-005 指定模型严格 Schema 验证、英文提示词 v2 与 18 篇质量抽检 | [验证结果](ac005-live-prompt-v2.md) · [JSON](ac005-live-prompt-v2.json) |
+| 4 | Paper browsing, search, pagination, personal tags, identity, and responsive layout | [Browser results](phase4-browser.json) · [Verification notes](../adr/0009-identity.md#phase-4-acceptance-results) |
+| 5 | Tag-based and single-paper recommendations, term weights, and recommendation artifact recovery | [Browser results](phase5-browser.json) · [Verification notes](../adr/0004-tfidf-svm.md#phase-5-acceptance-results) |
+| 6 | Persistent jobs, AI reading and topic classification, PDF fallback, both AI modes, and credential isolation | [Verification notes](phase6.md) · [JSON](phase6.json) |
+| 7 | Email, PDF thumbnails, admin diagnostics, and the v6 to v7 upgrade | [Verification notes](phase7.md) · [JSON](phase7.json) |
+| 8 | Native release packages, SBOM, browser regression, performance and capacity, migration, and rollback | [Verification notes](phase8.md) · [JSON](phase8.json) |
+| 8 follow-up | AC-005 strict Schema verification with the specified model, English prompt v2, and an 18-paper quality spot check | [Verification results](ac005-live-prompt-v2.md) · [JSON](ac005-live-prompt-v2.json) |
 
-报告中的候选提交、版本、命令和校验值用于复核。阶段 6 至 8 的验收说明也记录了原始日志、截图和归档的位置。阶段 3 和阶段 5 的生产性能结果可从基准索引查阅。[性能基准](../benchmarks/README.md)
+Use the candidate commits, versions, commands, and checksums in the reports to verify the results. The verification notes for phases 6 through 8 also list the locations of the original logs, screenshots, and archives. The benchmark index contains production performance results for phases 3 and 5. [Benchmarks](../benchmarks/README.md)

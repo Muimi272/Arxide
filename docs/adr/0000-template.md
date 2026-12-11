@@ -1,24 +1,26 @@
-# ADR-0000：架构决策记录模板
+# ADR-0000 — Architecture Decision Record Template
 
-- 状态：模板
-- 日期：2026-12-10
+[简体中文](../zh-CN/adr/0000-template.md)
 
-## 上下文
+- Status — Template
+- Date — 2026-12-10
 
-需要记录决策的问题、约束和触发条件。引用开发计划、验收标准或工作流中的相关条款。
+## Context
 
-## 决定
+Describe the problem, constraints, and conditions that call for a decision. Cite the applicable sections of the development plan, acceptance criteria, or workflow.
 
-明确、可执行的决定。包含版本、格式、接口形状等必须落地的细节。
+## Decision
 
-## 替代方案
+State a concrete, actionable decision and specify the required versions, formats, and interfaces.
 
-列出被放弃的方案及放弃原因。
+## Alternatives
 
-## 后果
+List the alternatives considered and explain why each was rejected.
 
-正面影响、引入的风险、需要后续阶段完成的事项。
+## Consequences
 
-## 验证
+Describe the benefits, risks, and work left for later phases.
 
-阶段 0 的可运行原型、命令、输入与实测结果，以及尚未验证的部分。
+## Verification
+
+Record the runnable phase 0 prototypes, commands, inputs, measured results, and remaining verification work.

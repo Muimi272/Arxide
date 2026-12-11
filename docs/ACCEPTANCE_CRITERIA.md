@@ -1,229 +1,231 @@
-# Arxide 验收标准
+# Arxide Acceptance Criteria
 
-本清单作为 Arxide 开发完成、发布切换和回归测试的共同门槛。P0 是重写目标和数据正确性的发布门槛。P1 是上游主要能力与可维护性的发布门槛。P2 是可选运营能力的验收门槛。最终发布要求所有 P0、P1 通过，P2 对应功能启用时通过。
+[简体中文](zh-CN/ACCEPTANCE_CRITERIA.md)
 
-各阶段的实际结果和当前发布决定分别登记在验收报告与发布记录中。[阶段验收](verification/README.md) · [发布记录](RELEASE_RECORD.md)
+This checklist defines the common gates for completing development, cutting over to a release, and running regression tests. P0 covers the rewrite goals and data correctness. P1 covers major upstream capabilities and maintainability. P2 covers optional operations features. The final release requires all P0 and P1 checks and the P2 checks for any enabled features to pass.
 
-## P0 — 必须通过
+Stage acceptance reports record actual results. The release record tracks the current release decision. [Stage acceptance reports](verification/README.md) · [Release record](RELEASE_RECORD.md)
 
-### AC-001 Rust 构建与服务启动
+## P0 — Required
 
-- [ ] 干净检出后使用项目文档中的 Rust 工具链可构建、测试和启动。
-- [ ] 启动时检查配置、SQLite schema 版本、FTS5、外键、写权限和必需目录，并给出明确错误。
-- [ ] 缺少可选 LLM、邮件或缩略图配置时，服务和非依赖功能正常启动。
-- [ ] 生产配置没有默认 session secret，日志不输出密钥、Cookie 或完整用户输入。
+### AC-001 Rust Build and Service Startup
 
-### AC-002 规范化 SQLite 数据
+- [ ] A clean checkout builds, tests, and starts with the Rust toolchain specified in the project documentation.
+- [ ] Startup checks the configuration, SQLite schema version, FTS5, foreign keys, write permissions, and required directories, with clear error messages.
+- [ ] The service and independent features start normally when optional LLM, email, or thumbnail configuration is missing.
+- [ ] Production configuration has no default session secret. Logs exclude secrets, cookies, and full user input.
 
-- [ ] 论文、作者、论文作者顺序、论文分类、用户、标签、标签论文关系和邮箱使用具名关系表与明确列类型。
-- [ ] 用户标签有外键约束和唯一约束，重复添加不会形成重复关系。
-- [ ] 论文更新时间、抓取元数据、用户活动时间通过具名列查询，不依赖 SqliteDict 式序列化键值表。
-- [ ] 抓取、导入和删除的论文、关联数据、FTS 文档和所需的语料代次递增原子提交。用故障注入验证回滚时四者保持原值，提交后即使进程退出，旧特征工件也与新代次失配。
-- [ ] migration 从空库可建库，从每个已发布 schema 版本可连续升级，失败可回滚到事务边界。
-- [ ] 可重建的 TF-IDF 文件包含格式版本、语料代次和校验值，损坏或不匹配时被拒绝并能重建。
+### AC-002 Normalized SQLite Data
 
-### AC-003 倒排索引检索
+- [ ] Papers, authors, author order, paper categories, users, tags, tag-paper associations, and email addresses use named relational tables with explicit column types.
+- [ ] User tags have foreign key and uniqueness constraints. Repeated additions produce a single association.
+- [ ] Paper update times, ingestion metadata, and user activity times are queried through named columns without relying on SqliteDict-style serialized key-value tables.
+- [ ] Ingestion, import, and deletion atomically commit papers, associations, FTS documents, and any required corpus generation increment. Use fault injection to verify that rollback preserves the original values of all four and that old feature artifacts fail to match the new generation after commit even if the process exits.
+- [ ] Migrations initialize an empty database, upgrade sequentially from every released schema version, and roll back to a transaction boundary on failure.
+- [ ] Rebuildable TF-IDF files include a format version, corpus generation, and checksum. Reject corrupt or mismatched files and support rebuilding them.
 
-- [ ] FTS5 索引覆盖标题、作者、摘要和分类文本，支持多词、短语、前缀、大小写与 Unicode accent 输入。
-- [ ] 搜索词经解析和参数绑定，FTS 运算符、引号和特殊字符输入不会注入 SQL 或导致 500 错误。
-- [ ] `EXPLAIN QUERY PLAN` 显示搜索通过 FTS5 虚拟表索引执行，Rust handler 不读取全体论文后逐篇匹配。
-- [ ] 结果可按 BM25 排序，并可与时间过滤、用户标签排除条件和页面大小组合。
-- [ ] 新增论文、论文版本更新、作者变更和删除操作正确同步 FTS 文档。索引审计能发现人为制造的缺行并重建修复。
-- [ ] `index audit` 输出 JSON。正常索引退出 `0`，人为制造缺行、多余行与内容不符时退出 `7`，三类计数和样本符合实际。`integrity-check` 检出 `SQLITE_CORRUPT_VTAB` 时报告 `failed` 并退出 `7`。审计事务回滚后核对索引、关系表和语料代次。模拟操作故障时退出 `1`。
-- [ ] `index rebuild` 全量与 `--paper` 单篇重建均输出成功 JSON 和准确的 `rebuilt_rows`。单篇重建仅变更目标文档。分别验证非法 ID 退出 `2`、不存在的规范 ID 退出 `3`、写入或校验故障退出 `1` 并整笔回滚。全量重建后审计退出 `0`，语料代次保持原值。[索引 CLI 契约](DEVELOPMENT_PLAN.md#索引审计与重建)
-- [ ] 无匹配词、空查询、超长查询和无效页码都有稳定响应与合理空态。
+### AC-003 Inverted-Index Search
 
-### AC-004 TF-IDF 与 SVM 推荐
+- [ ] The FTS5 index covers titles, authors, abstracts, and category text, and supports multiword queries, phrases, prefixes, case variants, and Unicode accents.
+- [ ] Parse search terms and bind parameters. FTS operators, quotes, and special characters cannot inject SQL or produce a 500 error.
+- [ ] `EXPLAIN QUERY PLAN` shows search running through the FTS5 virtual table index. The Rust handler avoids loading the full corpus and matching papers individually.
+- [ ] BM25 ranking can be combined with time filters, user-tag exclusions, and page size.
+- [ ] Paper additions, version updates, author changes, and deletions synchronize FTS documents. An index audit detects deliberately missing rows, and a rebuild repairs them.
+- [ ] `index audit` emits JSON. It exits `0` for a clean index and `7` for deliberately missing, extra, or mismatched rows. Counts and samples for all three types match the actual discrepancies. If `integrity-check` finds `SQLITE_CORRUPT_VTAB`, report `failed` and exit `7`. Verify the index, relational tables, and corpus generation after the audit transaction rolls back. Simulated operational failures exit `1`.
+- [ ] Full and `--paper` single-paper `index rebuild` both return success JSON with accurate `rebuilt_rows`. A single-paper rebuild changes only the target document. Verify that an invalid ID exits `2`, an absent canonical ID exits `3`, and write or validation failures exit `1` and roll back the whole transaction. After a full rebuild, the audit exits `0` and the corpus generation retains its original value. [Index CLI contract](DEVELOPMENT_PLAN.md#index-audit-and-rebuild)
+- [ ] Searches with no matches, empty or oversized queries, and invalid page numbers all return stable responses and appropriate empty states.
 
-- [ ] Rust 特征管线测试覆盖标题、摘要、作者、停用词、Unicode accent、单词和二元词组、`min_df`、`max_df`、`max_features`、次线性 TF、平滑 IDF 和 L2 归一化。
-- [ ] 支持根据一个或多个用户标签训练线性 SVM，也支持将单篇论文作为正样本查找相似论文。
-- [ ] 支持类别平衡、`C` 调节、稳定分数降序排序以及 SVM 正负词权重解释。
-- [ ] 正样本为空、标签已删除、单正样本、无特征语料、损坏工件和训练不收敛均有显式状态，不造成服务崩溃。
-- [ ] 固定参考语料的词项映射一致，IDF 和非零分量与 Python 参考值的绝对误差 ≤ `1e-5`，非零向量的 L2 范数与 1 的误差 ≤ `1e-5`。比较至少 10 组有区分度的标签或论文查询，每组分数的 Spearman 相关系数 ≥ `0.90`，Top 20 结果平均 Jaccard ≥ `0.75`。
-- [ ] 标签变更使对应推荐缓存失效。构建过程中写入新代次时，旧构建无法发布为当前工件。重启后的计划任务能发现新代次并重建。
+### AC-004 TF-IDF and SVM Recommendations
 
-### AC-005 LLM 速读与分类
+- [ ] Rust feature pipeline tests cover titles, abstracts, authors, stop words, Unicode accents, unigrams and bigrams, `min_df`, `max_df`, `max_features`, sublinear TF, smoothed IDF, and L2 normalization.
+- [ ] Train a linear SVM from one or more user tags or use a single paper as a positive sample to find similar papers.
+- [ ] Support class balancing, `C` adjustment, stable descending score order, and explanations of positive and negative SVM term weights.
+- [ ] Return explicit statuses for empty positive sets, deleted tags, a single positive sample, a corpus without features, corrupt artifacts, and nonconverging training, with the service still running.
+- [ ] Term mappings match for the fixed reference corpus. IDF and nonzero components have absolute error ≤ `1e-5` against Python reference values. Nonzero vectors have L2 norms within `1e-5` of 1. Compare at least 10 discriminating tag or paper queries. Each query has Spearman score correlation ≥ `0.90`, and the average Top 20 Jaccard similarity is ≥ `0.75`.
+- [ ] Tag changes invalidate the corresponding recommendation cache. When a new generation is written during a build, the old build cannot become the active artifact. The scheduled task detects and builds the new generation after restart.
 
-- [ ] 每篇论文可由用户显式触发速读。后端模式相同论文版本、输入来源和哈希、配置版本、模型、提示词、Schema 与主题表版本只产生一次成功结果。预览模式每次主动发起独立生成，同一操作网络重发时幂等。
-- [ ] 全文能放入模型预算时使用任务对应版本的完整可用正文，结果页标为「全文」。PDF 获取失败、超过字节或页数上限、抽取超时、panic 或正文不可用时，使用任务快照的标题与摘要，标为「原始摘要」。两种路径均显示论文版本。
-- [ ] 用带章节标题及无标准标题的长论文验证「全文节选」。输入包含原始摘要、正文前段及从方法、结果附近或按位置补选的段落，正文按原文顺序去重，完整请求符合输入预算。相同文本与预算产生相同输入。预算只容纳标题和摘要时标为「原始摘要」，两者也无法容纳时报告输入预算错误且无模型调用。[ADR-0005](adr/0005-pdf-extraction.md)
-- [ ] 成功结果包含简述、研究问题、方法、主要结果、局限、关键词和受控主题标签。缺少证据时明确标注，未匹配主题时使用保留的 `unclassified`。
-- [ ] Schema v1 和主题表 v1 使用现有夹具。主题表包含 24 个主题与保留 ID `unclassified`，提示词、Schema 枚举和服务端校验使用同一组 ID。未知类别、空必填字段或结构错误进入失败状态。启用参考模型前，用公开论文摘要验证 `json_schema` 严格请求与返回内容的本地校验。[ADR-0006](adr/0006-llm-provider-schema.md)
-- [ ] 数据库保留输入哈希、文本来源、服务端定义的非敏感 provider 适配器 ID、模型、prompt 版本、schema 版本、主题表版本和生成时间。不得以 Base URL、host 或 key 的散列值充当 provider ID。用户手动修订与模型原始结果分别存储。
-- [ ] 429 和确认未发送的瞬时故障按有界退避重试。无效 JSON 进入失败状态。provider 5xx 和派发后超时进入终态 `result_unknown`，错误码分别为 `provider_error` 和 `provider_timeout`。预览分别在同一次推进中返回 HTTP 502 和 504。后端模式通过状态 GET 报告对应错误码。两种模式都验证调用计数停止增长。
-- [ ] 启动和定期维护处理过期租约。有剩余尝试次数的未派发任务进入 `retry_wait`。已派发但无确定结果的任务进入 `result_unknown`。恢复扫描和状态 GET 的 provider 调用计数均为零。暂停文本准备直至租约被回收，再恢复该旧尝试，验证 provider 调用计数无新增，旧尝试也无法覆盖状态或结果。后端待执行任务由 worker 领取，预览待执行任务由带凭据的推进 POST 领取。
-- [ ] 没有 LLM 配置、`LLM_ENABLED=false` 或 provider 完全故障时，抓取、浏览、标签、搜索和 SVM 推荐继续工作。
-- [ ] 默认只向 provider 发送论文公开文本。请求负载不包含用户邮箱、用户标签或会话字段。每日调用数和并发数遵循实例配置的上限。
-- [ ] Provider mock 的集成测试覆盖成功、超时、429、500、无效输出、超长输入、重复任务和取消任务。
-- [ ] 用覆盖采集主分类的固定公开论文小样本，对真实模型输出做独立代理抽检。评审代理逐篇对照实际送入模型的文本，按下列量表给出评分及依据。至少 90% 的样本须达到事实忠实度 4 分或 5 分。
-- [ ] 在同一批样本上核对输出语言与缺省标记。评审代理先依据论文输入和主题表给出参考标签，再对照模型标签并记录逐篇分歧。报告记录参考主题覆盖、标签集合完全匹配率和注明计分范围的 macro-F1。分类统计用于诊断与回归对照。语言、缺省标记和标签问题按缺陷等级处置。[抽检步骤与证据](WORKFLOW.md#llm-质量抽检)
+### AC-005 LLM AI Reading and Classification
 
-#### 事实忠实度量表
+- [ ] Users can explicitly start AI reading for each paper. Backend mode produces only one successful result for the same paper version, input source and hash, configuration version, model, prompt, Schema, and taxonomy versions. In preview mode, each explicit start generates independently, and network retries of the same operation are idempotent.
+- [ ] If the full text fits the model budget, use the complete usable body text for the job's paper version and label the result **Full text**. If PDF retrieval fails, the byte or page limit is exceeded, extraction times out or panics, or body text is unavailable, use the title and abstract from the job snapshot and label the result **Original abstract**. Both paths display the paper version.
+- [ ] Verify **Full text excerpt** with long papers both with and without standard section headings. The input includes the original abstract, opening body text, and paragraphs selected from around the methods and results or supplemented by position. Deduplicate the body text in source order and fit the complete request within the input budget. Identical text and budget yield identical input. If the budget fits only the title and abstract, label the source **Original abstract**. If even those do not fit, report an input budget error with zero model calls. [ADR-0005](adr/0005-pdf-extraction.md)
+- [ ] A successful result contains a short summary, research question, method, key findings, limitations, keywords, and controlled topic labels. Mark fields where evidence is missing. Use reserved `unclassified` if no topic matches.
+- [ ] Schema v1 and taxonomy v1 use the existing fixtures. The taxonomy has 24 topics and reserved ID `unclassified`. The prompt, Schema enum, and server-side validation use the same IDs. Unknown categories, empty required fields, or structural errors enter a failure state. Before enabling the reference model, use public paper abstracts to verify strict `json_schema` requests and local validation of responses. [ADR-0006](adr/0006-llm-provider-schema.md)
+- [ ] The database retains the input hash, text source, server-defined non-sensitive provider adapter ID, model, prompt version, schema version, taxonomy version, and generation time. A hash of the Base URL, host, or key is forbidden as a provider ID. Store manual user edits separately from the original model output.
+- [ ] Retry 429 responses and transient failures confirmed to occur before sending with bounded backoff. Invalid JSON enters a failure state. Provider 5xx and post-dispatch timeouts enter terminal `result_unknown` with `provider_error` and `provider_timeout`, respectively. Preview returns HTTP 502 and 504, respectively, from the same advance request. Backend mode reports the corresponding codes through status GET. Verify that call counts stop increasing in both modes.
+- [ ] Handle expired leases at startup and during periodic maintenance. Undispatched jobs with attempts left enter `retry_wait`, and dispatched jobs with no definite outcome enter `result_unknown`. Recovery scans and status GET requests make zero provider calls. Pause text preparation until its lease expires and is reclaimed, then resume the old attempt. Verify that it makes no additional provider calls and cannot overwrite state or results. The worker claims ready backend jobs, and an advance POST with credentials claims ready preview jobs.
+- [ ] Ingestion, browsing, tags, search, and SVM recommendations keep working with no LLM configuration, `LLM_ENABLED=false`, or a complete provider outage.
+- [ ] By default send only public paper text to the provider. Exclude user emails, user tags, and session fields from request payloads. Daily calls and concurrency stay within instance limits.
+- [ ] Provider mock integration tests cover success, timeout, 429, 500, invalid output, oversized input, duplicate jobs, and cancellation.
+- [ ] Have an independent agent review live model outputs on a fixed small sample of public papers covering the primary ingestion categories. For each paper, the reviewer scores the output against the actual model input using the rubric below and records the evidence. At least 90% of the sample must score 4 or 5 for factual fidelity.
+- [ ] Check the output language and missing-evidence markers on the same sample. The reviewer first assigns reference labels from the paper input and taxonomy, then compares them with the model labels and records disagreements for each paper. Report reference topic coverage, label-set exact match, and macro-F1 with its scoring scope. Classification statistics support diagnosis and regression comparisons. Evaluate language, missing-evidence markers, and label issues according to defect severity. [Sampling procedure and evidence](WORKFLOW.md#llm-quality-sampling)
 
-| 分数 | 判定 |
+#### Factual Fidelity Rubric
+
+| Score | Assessment |
 | --- | --- |
-| 5 | 所有关键事实和限定条件均有来源，表述准确 |
-| 4 | 有轻微遗漏或措辞瑕疵，关键事实及结论准确 |
-| 3 | 有一项会改变理解的错误或无依据推断 |
-| 2 | 多项关键主张无依据，或结论方向错误 |
-| 1 | 主要内容为错误或虚构主张 |
+| 5 | All key facts and caveats are grounded in the source and stated accurately |
+| 4 | Minor omissions or wording issues occur, with key facts and conclusions accurate |
+| 3 | One error or unsupported inference changes the reader's understanding |
+| 2 | Multiple key claims lack support or the conclusion goes in the wrong direction |
+| 1 | The main content consists of incorrect or fabricated claims |
 
-### AC-008 `EnablePreviewMode` 凭据与轮询行为
+### AC-008 `EnablePreviewMode` Credentials and Polling
 
-#### 启动配置
+#### Startup Configuration
 
-- [ ] `EnablePreviewMode` 默认为 `false`。CLI 的 `--enable-preview-mode true|false` 与 `ENABLE_PREVIEW_MODE=true|false` 可显式设置，配置优先级为 CLI、环境变量、配置文件、默认值。
-- [ ] 该值在进程启动时确定。运行过程中不能通过用户请求或前端参数切换模式。
-- [ ] Web 与进程内 worker 共享同一个启动配置。第二个 `serve` 进程打开同一数据库时无法获取实例锁。配置不同的两个实例使用独立数据文件时可分别运行。
-- [ ] 启动页和健康诊断可验证当前模式，且凭据值不出现在响应内容中。
+- [ ] `EnablePreviewMode` defaults to `false`. Set it explicitly with `--enable-preview-mode true|false` or `ENABLE_PREVIEW_MODE=true|false`. Configuration precedence is CLI, environment, configuration file, then defaults.
+- [ ] The process sets the mode at startup. User requests and frontend parameters cannot switch it at runtime.
+- [ ] The Web server and in-process worker share one startup configuration. A second `serve` process opening the same database cannot acquire the instance lock. Instances with different configurations can run on separate data files.
+- [ ] The landing page and health diagnostics show the current mode, with credential values excluded from responses.
 
-#### 默认后端模式
+#### Default Backend Mode
 
-- [ ] `EnablePreviewMode=false` 时，管理设置表单接收 Base URL、API key 和模型，服务端用 RustCrypto `aes-gcm` 0.11 的 AES-256-GCM 分别加密 Base URL 和 key 后保存到 SQLite。验证每个字段每次保存使用新的 nonce，解密校验实例 ID、字段名和密钥版本。覆盖往返解密、字段互换、实例不符、密文篡改、错误密钥及缺失密钥版本。[ADR-0008](adr/0008-aead-credential-storage.md)
-- [ ] 只有实例管理员可读取配置状态或更新后端 provider 设置。设置写入使用 POST、CSRF 防护和不含敏感值的审计事件。
-- [ ] 管理页面显示模型、配置状态、最后更新时间和配置版本。没有加密主密钥时保留原有配置并拒绝写入。
-- [ ] 普通任务提交忽略客户端附带的 Base URL、key 和模型。后端模式的预览推进 API 返回 404。纯状态 GET 不产生任何 provider 请求。
-- [ ] 在进程内模拟 provider 检查外发 URL 和认证头，确认 worker 使用 SQLite 当前生效的配置。测试记录只包含布尔断言。
-- [ ] worker 任务通过配置版本引用设置。设置审计仅保存配置版本、密钥版本、操作者与变更时间。扫描确认任务、日志与审计记录中无 Base URL、API key 或密文副本。
-- [ ] provider 参数更新后，新领取任务使用新配置版本，已发出的请求保留原配置版本。待重试的旧任务转为 `config_changed`。
-- [ ] 后端没有配置 key 时返回 HTTP 200 与 `llm_skipped_no_key`，任务条数与调用计数均不变。配置无法解密时返回 `llm_config_error`，TF-IDF + SVM 仍可用。
-- [ ] provider 对后端配置的 key 返回 401 或 403 时，worker 立即将任务置为认证失败并停止后续阶段。任务状态 GET 返回结构化 `invalid_api_key`，管理员配置页显示该配置版本认证失败，不自动重试或静默降级。
+- [ ] With `EnablePreviewMode=false`, the administrator settings form accepts the Base URL, API key, and model. The server encrypts the Base URL and key separately using AES-256-GCM from RustCrypto `aes-gcm` 0.11 before saving them to SQLite. Verify that every save uses a fresh nonce per field and decryption checks the instance ID, field name, and key version. Cover round-trip decryption, swapped fields, instance mismatch, ciphertext tampering, incorrect keys, and missing key versions. [ADR-0008](adr/0008-aead-credential-storage.md)
+- [ ] Only instance administrators can read configuration status or update backend provider settings. Writes use POST, CSRF protection, and audit events free of sensitive values.
+- [ ] The administrator page displays the model, configuration status, last update time, and configuration version. With no encryption master key, reject writes and retain the existing configuration.
+- [ ] Ordinary job submissions ignore the client-supplied Base URL, key, and model. In backend mode, the preview advance API returns 404. Read-only status GET requests make zero provider calls.
+- [ ] Check the outbound URL and authentication header using an in-process mock provider and verify that the worker uses the active SQLite configuration. Test records contain only boolean assertions.
+- [ ] Worker jobs reference settings by configuration version. Settings audits store only the configuration version, key version, actor, and change time. Scan jobs, logs, and audits for absence of Base URLs, API keys, and ciphertext copies.
+- [ ] After provider settings change, newly claimed jobs use the new configuration version. Dispatched calls keep their original version. Old jobs awaiting retries transition to `config_changed`.
+- [ ] A missing backend key returns HTTP 200 with `llm_skipped_no_key` and leaves job and call counts at their prior values. An undecryptable configuration returns `llm_config_error`, and TF-IDF + SVM remains available.
+- [ ] If the provider returns 401 or 403 for the backend key, the worker marks the job as an authentication failure immediately and stops further processing. Status GET returns structured `invalid_api_key`, and the administrator page shows authentication failure for that configuration version. There is no automatic retry or silent fallback.
 
-#### 预览模式
+#### Preview Mode
 
-- [ ] `EnablePreviewMode=true` 时，前端显示 Base URL、API key 和模型输入。输入只在内存中保留，刷新页面后必须重新输入。
-- [ ] 浏览器仅在 key 非空时启动推进。首次 `POST /api/ai/preview/advance` 携带 `paper_id`、`Idempotency-Key`、`base_url`、`api_key` 与 `model`。可继续尝试的任务在推进与状态响应中返回 `next_attempt`，下一次推进携带 `job_id`、对应的 `expected_attempt` 与当前 provider 字段。状态 GET 无需凭据且只读。
-- [ ] 分别测试 key 缺失、`null`、空字符串和全空白。页面显示需要 key 并停止推进。直接请求推进端点返回 HTTP 200 与 `llm_skipped_no_key`，任务、PDF 下载、provider 调用和 AI 结果均无新增，已有任务状态保持原值。浏览、标签、FTS 检索和 TF-IDF + SVM 推荐照常可用。
-- [ ] 推进请求最多执行一次 provider 调用。重复首请求、过时尝试编号和并发推进不会重复调用。等待重试时客户端遵循 `Retry-After`。
-- [ ] 进程内模拟 provider 验证后端使用本次请求的 Base URL 与 key。预置后端加密配置后，以预览模式启动也可完成运行，用例确认后台 worker 的 LLM 调用计数为零，预览入口没有读取、解密或改写后端配置。
-- [ ] 非法认证头值返回 HTTP 400 与 `invalid_api_key`。provider 返回 401 或 403 时，本次推进直接返回 HTTP 502 与 `invalid_api_key`，任务标记 `failed_invalid_credentials`。响应使用安全文案及上游状态码，`retryable=false`，前端停止轮询。等待或继续使用旧任务的请求不会再次触发调用，修正 key 后可显式发起新任务。
-- [ ] Base URL 仅接受白名单的精确主机、HTTPS 默认端口和 API 路径，拒绝 userinfo、query、fragment 与 IP 字面量，返回 HTTP 400。DNS 结果必须全部是公网地址，连接使用校验过的地址并按原始主机验证 TLS。上游重定向返回受控错误，后端不跟随。
-- [ ] 合成 Base URL、host 和 key 的凭据回显测试覆盖成功与失败。扫描 SQLite 主库、WAL、任务数据、日志、tracing、错误响应、指标标签与 HTML，结果均无凭据值。错误路径至少覆盖 401、403、429、超时、无效 JSON 和响应试图回显凭据。
-- [ ] Base URL 不出现在 Arxide 的 URL、响应页面、Cookie、LocalStorage、SessionStorage、分析事件、前端错误上报和页面源代码中。它作为推进请求体的一部分传给 Arxide。API key 仅在推进请求体中传给 Arxide，并在出站认证头中传给 provider。代理、应用和 APM 不记录推进请求体、出站 URL 或敏感请求头。
-- [ ] 预览任务的可恢复进度与阶段结果可以写入 SQLite，但其中不含 Base URL、host、API key、原始凭据请求体或带凭据错误文本。
-- [ ] `preview` 任务与结果仅在预览模式由创建者读取。分别以不同登录用户、两个匿名会话和跨模式查询验证隔离。相同论文的独立任务各自生成，重复网络请求复用同一次操作。超期任务和结果可联动清理。
-- [ ] 关闭或刷新页面后可查询自己的任务。输入凭据后可按状态响应的 `next_attempt` 继续符合重试条件的任务。启动或定期维护完成后，用只读 GET 读取回收后的状态。用户可以在查看重复计费提示后为 `result_unknown` 的任务主动发起新任务。
-- [ ] 超大 URL、key、请求体和超过配额的推进请求在模型调用前被拒绝。超限 PDF 按原始摘要路径处理，超出模型预算的可用文本按节选路径处理，界面显示对应来源。
+- [ ] With `EnablePreviewMode=true`, the frontend shows Base URL, API key, and model inputs. The values are retained only in memory and must be re-entered after refresh.
+- [ ] The browser starts advancing only with a nonempty key. The initial `POST /api/ai/preview/advance` carries `paper_id`, `Idempotency-Key`, `base_url`, `api_key`, and `model`. Advance and status responses include `next_attempt` for jobs eligible to continue. The next advance carries `job_id`, the corresponding `expected_attempt`, and the current provider fields. Status GET is read-only and requires no credentials.
+- [ ] Test a missing, `null`, empty, and whitespace-only key separately. The page requests a key and stops advancing. Direct advance requests return HTTP 200 with `llm_skipped_no_key`, create no jobs or AI results, and perform no PDF downloads or provider calls. Existing jobs retain their status. Browsing, tags, FTS search, and TF-IDF + SVM recommendations remain available.
+- [ ] An advance request makes at most one provider call. Duplicate initial requests, stale attempt numbers, and concurrent advances do not duplicate calls. The client follows `Retry-After` while waiting to retry.
+- [ ] Use an in-process mock provider to verify that the server uses the current request's Base URL and key. Start preview mode with an encrypted backend configuration already present and run through the flow. Verify that the worker's LLM call count is zero and the preview endpoint performed no reads, decryptions, or writes of the backend configuration.
+- [ ] An invalid authentication header value returns HTTP 400 with `invalid_api_key`. A provider 401 or 403 returns HTTP 502 with `invalid_api_key` directly from the advance request and marks the job `failed_invalid_credentials`. The response uses safe wording and the upstream status code, with `retryable=false`, and the frontend stops polling. Requests that wait for or continue the old job make no further calls. After correcting the key, the user can explicitly start a new job.
+- [ ] The Base URL accepts only exact allowlisted hosts, the default HTTPS port, and an API path. It rejects userinfo, query, fragment, and IP literals with HTTP 400. All DNS results must be public addresses. Connect to a validated address and verify TLS against the original host. An upstream redirect produces a controlled error and is left unfollowed.
+- [ ] Test credential echoes of synthetic Base URLs, hosts, and keys on success and failure. Scan the SQLite database, WAL, job data, logs, tracing, error responses, metric labels, and HTML, and verify they contain no credential values. Cover at least 401, 403, 429, timeout, invalid JSON, and an attempted credential echo in responses on error paths.
+- [ ] Exclude the Base URL from Arxide URLs, response pages, cookies, LocalStorage, SessionStorage, analytics events, frontend error reports, and page source. It goes to Arxide as part of the advance request body. The API key goes to Arxide only in the advance request body and to the provider in the outbound authentication header. The proxy, application, and APM omit advance request bodies, outbound URLs, and sensitive request headers from logs.
+- [ ] SQLite may store recoverable progress and intermediate results for preview jobs. Exclude Base URLs, hosts, API keys, raw credential request bodies, and error text containing credentials.
+- [ ] Only the creator can read `preview` jobs and results, and only in preview mode. Verify isolation with different signed-in users, two anonymous sessions, and cross-mode queries. Independent jobs for the same paper generate separately. Duplicate network requests reuse the same operation. Expired jobs and results can be cleaned up together.
+- [ ] Users can query their jobs after closing or refreshing the page. After entering credentials, they can resume eligible jobs with `next_attempt` from the status response. Once startup or periodic maintenance is complete, read the reclaimed state with a read-only GET. Users can explicitly start a new job for a `result_unknown` task after seeing the warning about duplicate charges.
+- [ ] Reject oversized URLs, keys, request bodies, and over-quota advance requests before model calls. PDFs that exceed the limits use the original abstract path. Usable text that exceeds the model budget uses the excerpt path. The UI displays the corresponding source.
 
-#### 模式切换
+#### Mode Switching
 
-- [ ] 在同一数据库上执行 `false → true → false` 重启测试。后端设置密文保持原值，预览请求使用客户端凭据，切回后使用服务器已保存的配置。跨模式的未完成任务被取消，已有结果遵循原模式和所有者的权限。
-- [ ] 用未配置 provider 的新数据库启动任一模式，普通搜索和 SVM 可用。预览白名单为空时，页面显示模型入口未启用。
+- [ ] Run a `false → true → false` restart test on the same database. Backend configuration ciphertext retains its original value. Preview requests use client credentials, and switching back uses the saved server configuration. Cancel unfinished jobs from another mode. Existing results retain access controls for their original mode and owner.
+- [ ] Start either mode with a new database and no provider configuration. Ordinary search and SVM work. With an empty preview allowlist, the page shows the model endpoint as disabled.
 
-### AC-006 移动端与无障碍
+### AC-006 Mobile Support and Accessibility
 
-- [ ] 主列表、搜索与过滤、论文详情、标签管理、登录资料、统计和关于页面适配 360×800、390×844、768×1024、1280×800 视口。
-- [ ] 上述视口下没有由主内容造成的水平滚动条。论文标题、作者、摘要、按钮和筛选字段不会互相覆盖。
-- [ ] 360px 窄屏下搜索可用，筛选项可展开收起，标签操作与分页可触控，交互目标至少 44×44 CSS px 或提供等价间距。
-- [ ] 所有交互可由键盘完成，焦点可见，表单字段有可访问名称，状态反馈使用语义化 HTML。
-- [ ] Chromium 与 WebKit 浏览器测试覆盖搜索、筛选、翻页、标签、详情和速读状态，另做人工窄屏截图检查及桌面 200% 缩放检查。
+- [ ] The main list, search and filters, paper details, tag management, login/profile, statistics, and About pages fit 360×800, 390×844, 768×1024, and 1280×800 viewports.
+- [ ] Main content causes no horizontal scrollbar at those viewports. Paper titles, authors, abstracts, buttons, and filter fields do not overlap.
+- [ ] Search works at 360px, filters expand and collapse, and tag actions and pagination work by touch. Interactive targets measure at least 44×44 CSS px or provide equivalent spacing.
+- [ ] All interactions work by keyboard, focus is visible, form fields have accessible names, and status feedback uses semantic HTML.
+- [ ] Chromium and WebKit browser tests cover search, filters, pagination, tags, details, and AI reading status. Also review narrow-screen screenshots and check desktop at 200% zoom manually.
 
-### AC-007 用户数据安全
+### AC-007 User Data Security
 
-- [ ] Cookie 设置 `HttpOnly`、`SameSite=Lax` 和生产环境 `Secure`，会话签名密钥从部署密钥中读取并支持轮换。登出后，由原 Cookie 访问私有资源时会话验证失败。
-- [ ] 添加、移除、删除标签和修改邮箱使用 POST，并校验当前用户、CSRF token、输入长度和受保护标签名称。
-- [ ] 用户只能读取或修改自己的标签、邮箱和用户设置。论文公开数据可被所有已登录或匿名用户检索。
-- [ ] SQL 使用参数绑定，模板默认转义用户可编辑文本，外部 URL 只允许合法 arXiv 地址或配置的站点链接。
-- [ ] 首版生产身份适配器使用受信任前置认证。应用以实际 TCP 对端验证受信任代理 CIDR，代理清除客户端身份头后写入认证结果。分别验证受信任代理登录、客户端伪造身份头时保持匿名、同一外部主体使用稳定的 `(issuer, subject)`，以及旧用户只能通过管理员提供的受信任映射认领。[ADR-0009](adr/0009-identity.md)
-- [ ] 匿名访客可查看公开论文。提交实例付费凭据的后端速读任务需要登录和可用配额。预览模式可按匿名会话授权和限流。
-- [ ] 密钥扫描和依赖漏洞检查没有未处置的严重问题，数据目录与密钥文件权限符合部署要求。
-- [ ] 预览模式界面用明确文案说明 key 只在页面运行期间保留，且会发送到 Arxide 后端并由后端临时转发给所选 provider。
+- [ ] Cookies use `HttpOnly`, `SameSite=Lax`, and `Secure` in production. Load the session signing key from deployment secrets and support rotation. After logout, session validation fails for private resources accessed with the original cookie.
+- [ ] Adding, removing, or deleting tags and changing email addresses use POST and validate the current user, CSRF token, input lengths, and protected tag names.
+- [ ] Users can read or change only their own tags, email, and settings. Signed-in and anonymous users can search public paper data.
+- [ ] SQL uses bound parameters. Templates escape user-editable text by default. External URLs are restricted to valid arXiv addresses or configured site links.
+- [ ] The first production identity adapter uses trusted proxy authentication. The application validates the trusted proxy CIDR against the actual TCP peer. The proxy clears client identity headers and sets the authentication result. Verify login through a trusted proxy, that forged identity headers leave a client anonymous, that the same external identity uses a stable `(issuer, subject)`, and that legacy users can only be claimed through trusted administrator-supplied mappings. [ADR-0009](adr/0009-identity.md)
+- [ ] Anonymous visitors can view public papers. Backend AI reading jobs that use instance-funded credentials require login and available quota. Preview mode can authorize and rate-limit by anonymous session.
+- [ ] Secret scans and dependency vulnerability checks find no unaddressed serious issues. Data directory and key file permissions meet deployment requirements.
+- [ ] The preview interface explicitly explains that the key is retained only while the page is running, and that it is sent to the Arxide server, which temporarily forwards it to the selected provider.
 
-## P1 — 上游能力与数据生命周期
+## P1 — Upstream Features and Data Lifecycle
 
-### AC-101 arXiv 数据更新
+### AC-101 arXiv Data Updates
 
-- [ ] 抓取器按配置的 query 和批次从 arXiv 拉取，解析 ID 与版本，遇到更新版本时更新论文内容与时间。
-- [ ] 固定时钟验证首次增量近 7 天、后续从完成水位补齐、本轮 UTC 整分钟上界与相邻窗口回读一分钟。分类集合的顺序、重复项和首尾空白变化共用一个 `source`，不同集合使用独立水位。验证 `running`、`idle`、`failed`、`cancelled` 及强制终止后遗留 `running` 的恢复。待处理窗口从 `start=0` 重读，已提交论文去重。覆盖四位、五位及带斜杠的 arXiv ID，论文升版后原有标签关联仍可读。
-- [ ] 回填要求成对提供合法的 UTC 整分钟 `--from` 和 `--to`，只写入 `lastUpdatedDate` 位于 `[from, to)` 的记录，重跑幂等，增量状态保持原值。模拟恰好 10,000 条、首页超过 10,000 条、奇数分钟二分、跨缩分点的回读、最小窗口仍超限。核对每页请求 1,000 条、`start` 最大 9000、较早子窗优先、余下范围覆盖完整、探测页零写入且零计数。
-- [ ] 模拟较早子窗全部落库、较晚子窗首个请求失败。确认较晚子窗请求前持久化了中点水位，随后保留较晚子窗的待处理边界，续跑从其首页开始。分别验证两次窗口操作间被强制终止、嵌套二分和较早子窗为空时的水位。
-- [ ] 模拟缺失、重复与非法 OpenSearch 值、错误偏移、错误请求页长、窗口中途变化的总数、提前空页或短页、实际条目越界，以及经校验的空首页和短末页。用边界外条目和已存在论文验证分页按原始条目推进。同窗同页或跨页重复的 arXiv ID 导致失败，相邻窗口的回读正常完成。
-- [ ] 用有效 XML 模拟缺失或重复的必填元素、空白标题或摘要、非法 ID 或版本、无效日期或时间次序、错误的作者名或分类，验证退出 `1` 和 `invalid_atom_entry`。用合法旧 ID、缺省版本、带时区偏移的时间与缺省主分类验证归一化。另模拟坏 XML 核对 `invalid_atom_xml`。失败页零论文或 FTS 写入，增量保留完成水位和待处理边界。[Atom 条目校验](DEVELOPMENT_PLAN.md#atom-条目校验)
-- [ ] 用模拟 transport 和时钟验证节流、429 与退避，覆盖配置低于 3000 毫秒时的间隔下限及 `Retry-After` 恰好 300 秒与超过 300 秒的差异。无 `Retry-After` 的 429 耗尽重试时报 `arxiv_request_failed` 和 `retry_after_seconds=30`。分别在网络读取、重试等待和 SQLite 批次期间触发取消，验证 CLI 退出 `130`，保留已提交数据和未完成窗口。核对末页提交后、水位提交前的取消仍从该窗口首页恢复，以及水位已提交时按新水位恢复。
-- [ ] 验证实际抓取客户端遇到 3xx 只发出原请求并报告 `arxiv_request_failed`。模拟响应体读取超时，核对按传输错误计入重试和退避。[采集约束](adr/0003-arxiv-ingest-constraints.md)
-- [ ] 完成、空跑、回填、失败与取消均验证 stdout 唯一 JSON 对象的全部字段、`null` 值、已提交计数和 stderr 日志。分别验证窗口超限、坏 XML、无效条目、分页矛盾和限流等待超限均退出 `1`，且报告 `failed`、对应错误码、窗口和页偏移。回填报告的增量水位与待处理字段均为 `null`。参数、配置、锁及迁移预检失败遵循各自退出码。[抓取 CLI 报告与退出码](DEVELOPMENT_PLAN.md#抓取-cli-报告与退出码)
-- [ ] 已保存的待处理上界晚于本轮上界时，验证 `clock_before_pending_window`、退出 `1`、零网络请求、零计数、`requested_range=null`，以及 `error.window` 与 `pending_window` 一致。分别用已有水位和无水位的数据库验证其余字段与 SQLite 状态。两者上界相等时，验证从待处理窗口首页恢复。
+- [ ] The fetcher uses the configured queries and batches to pull from arXiv, parses IDs and versions, and updates paper content and timestamps when it encounters a newer version.
+- [ ] Use a fixed clock to verify the first 7 days of incremental ingestion, catch-up from the completed watermark, the current run's whole-minute UTC upper bound, and the one-minute overlap between adjacent windows. Set ordering, duplicates, and surrounding whitespace in category inputs share one `source`. Different sets have separate watermarks. Verify `running`, `idle`, `failed`, `cancelled`, and recovery from `running` after forced termination. Reread pending windows from `start=0` and deduplicate committed papers. Cover four-digit and five-digit arXiv sequence numbers and IDs with slashes. Existing tags remain associated after paper version updates.
+- [ ] Backfill requires valid whole-minute UTC `--from` and `--to` as a pair. Write only records with `lastUpdatedDate` in `[from, to)`, rerun idempotently, and preserve incremental state. Simulate exactly 10,000 entries, a first page reporting over 10,000 total entries, splitting a window with an odd number of minutes, overlap across the split, and a minimum window still above capacity. Verify 1,000 requested entries per page, maximum `start` of 9000, earlier subwindows first, complete remaining coverage, and zero probe page writes and counts.
+- [ ] Simulate completing the earlier subwindow and failing the later subwindow's first request. Verify that the midpoint watermark was persisted before requesting the later subwindow, its pending bounds were retained, and recovery starts with its first page. Check the watermark after forced termination between window operations, with nested splits, and when the earlier subwindow is empty.
+- [ ] Simulate missing, duplicate, and invalid OpenSearch values, incorrect offsets and page sizes, a total that changes mid-window, premature empty or short pages, and out-of-range entry counts. Cover a verified empty first page and short final page. Use out-of-range entries and existing papers to verify pagination advances by raw entries. Duplicate arXiv IDs within or across pages of the same window cause failure. Overlap between adjacent windows succeeds.
+- [ ] Use valid XML to simulate missing or duplicate required elements, blank titles or abstracts, invalid IDs or versions, invalid dates or timestamp order, and invalid author names or categories. Verify exit `1` with `invalid_atom_entry`. Verify normalization with valid legacy IDs, an omitted version, timestamps with offsets, and an omitted primary category. Simulate malformed XML and check `invalid_atom_xml`. A failed page writes zero papers or FTS documents. Incremental ingestion retains the completed watermark and pending bounds. [Atom entry validation](DEVELOPMENT_PLAN.md#atom-entry-validation)
+- [ ] Use a mock transport and clock to verify throttling, 429 responses, and backoff. Cover the 3000 millisecond minimum interval when configuration is lower and the difference between a `Retry-After` of exactly 300 seconds and one over 300 seconds. When a 429 without `Retry-After` exhausts retries, report `arxiv_request_failed` and `retry_after_seconds=30`. Cancel during a network read, retry wait, and SQLite batch. Verify CLI exit `130` and preservation of committed data and the unfinished window. After cancellation between final-page commit and watermark commit, resume from the window's first page. If the watermark committed, resume from the new watermark.
+- [ ] Verify that the actual fetch client sends only the original request on 3xx and reports `arxiv_request_failed`. Simulate a response-body read timeout and verify that retries and backoff treat it as a transport error. [Ingestion constraints](adr/0003-arxiv-ingest-constraints.md)
+- [ ] For completion, no-op runs, backfill, failure, and cancellation, verify all fields and `null` values of the single stdout JSON object, committed counts, and stderr logs. Verify that window capacity errors, malformed XML, invalid entries, pagination inconsistencies, and rate-limit waits over the limit each exit `1` and report `failed`, the corresponding error code, window, and page offset. The backfill report has `null` incremental watermark and pending fields. Argument, configuration, lock, and migration preflight failures use their respective exit codes. [Fetch CLI report and exit codes](DEVELOPMENT_PLAN.md#fetch-cli-report-and-exit-codes)
+- [ ] When the saved pending upper bound is later than the current run's upper bound, verify `clock_before_pending_window`, exit `1`, zero network requests, zero counts, `requested_range=null`, and matching `error.window` and `pending_window`. Verify the other fields and SQLite state in databases with and without an existing watermark. When the two upper bounds are equal, verify recovery from the pending window's first page.
 
-### AC-102 旧数据迁移
+### AC-102 Legacy Data Migration
 
-- [ ] 阶段 2 从固定合成数据离线生成 `papers.db` 和 `dict.db`，经只读导出器生成 JSONL。校验两份源库内容，覆盖正常记录、历史 ID、作者顺序、孤立关系、损坏记录与时区差异。`tests/fixtures/legacy/` 下提交合成导出包、校验清单、测试映射和预期结果。无 Python 的环境用 `cargo test --workspace --locked` 跑 importer 集成测试。
-- [ ] 对账报告含旧、新论文数，论文 ID、版本、时间、作者和分类差异，已映射与未映射用户数，标签、收藏、邮箱和损坏记录计数。每个跳过的旧用户在私有报告中有 `skipped_unmapped` 记录及跳过数量。
-- [ ] `db import --identity-map` 支持 UTF-8 JSONL。非法映射、未知旧用户、重复源或重复目标以及试图改绑已认领账号均返回非零，目标库数据保持原状。分别验证映射到新账号、合并至正确的已有 `(issuer, subject)`、省略映射文件、部分映射及后来追加映射。未映射账号及其个人数据均留在源快照与导出包，目标库没有相应用户、标签、邮箱或认领记录。补迁后按 `user_id` 验证数据归属，阶段 4 验证登录后只能读取本人数据。
-- [ ] dry-run 前后目标库数据、FTS、语料代次与版本一致。篡改哈希、记录数、JSONL 或身份映射时，预检失败、退出码 2、零批次提交。源数据问题、正常跳过的账号及孤立收藏均进入对账，完成时退出码 0。旧 `features.p` 排除在迁移范围之外。
-- [ ] 用 502 条合法新论文在 CLI 测试中复现两批写入。触发器在第 502 条报错，CLI 退出码 1。核对前 500 条论文、关联和 FTS 已提交，语料代次只增加一次，第 501、502 条与后续用户阶段均无写入。移除触发器后重跑，补齐缺失批次。再重跑时论文、FTS 和语料代次无变更，已认领用户的个人数据不被重复迁移。
-- [ ] 阶段 2 导入前为已初始化的目标库创建包含已提交 WAL 写入的一致快照并校验 SHA-256。用第二批失败的演练恢复至新目录，核对 schema、外键、导入前的业务数据、FTS 文档与语料代次，然后重新导入并对账。接管旧实例时，另验证两份源库的停写快照。[故障复现与快照步骤](WORKFLOW.md#7-sqlite-migration-与数据导入)
-- [ ] 阶段 8 用导入后的新库重建特征并完成 FTS 审计。接管旧实例时，回滚演练另核对切换后用户写入的转移结果。
+- [ ] In Stage 2, generate `papers.db` and `dict.db` offline from fixed synthetic data and use the read-only exporter to produce JSONL. Verify the two source databases, covering valid records, legacy IDs, author order, orphaned associations, corrupt records, and time-zone differences. Commit the synthetic export package, checksum manifest, test mappings, and expected results under `tests/fixtures/legacy/`. Run importer integration tests with `cargo test --workspace --locked` in a Python-free environment.
+- [ ] The reconciliation report includes old and new paper counts, differences in paper IDs, versions, timestamps, authors, and categories, mapped and unmapped user counts, and counts for tags, bookmarks, email addresses, and corrupt records. Each skipped legacy user has a `skipped_unmapped` entry with skipped counts in the private report.
+- [ ] `db import --identity-map` supports UTF-8 JSONL. Invalid mappings, unknown legacy users, duplicate sources or targets, and attempts to rebind a claimed account return a nonzero status and leave target data intact. Verify mapping to a new account, merging into the correct existing `(issuer, subject)`, omitting the mapping file, partial mapping, and adding mappings later. Unmapped accounts and personal data remain in the source snapshot and export package. The target contains no corresponding users, tags, email addresses, or claims. Verify data ownership by `user_id` after a follow-up import. In Stage 4, verify users can read only their own data after login.
+- [ ] Target data, FTS, corpus generation, and version match before and after dry-run. Tampered hashes, counts, JSONL, or identity mappings fail preflight, exit code 2, with zero committed batches. Include source issues, normally skipped accounts, and orphaned bookmarks in reconciliation. Exit code 0 on completion. Legacy `features.p` is outside the migration scope.
+- [ ] Use 502 valid new papers in a CLI test to reproduce two write batches. A trigger fails on record 502 and the CLI exits with code 1. Verify that papers, associations, and FTS for the first 500 records committed and the corpus generation increased once. Records 501 and 502 and the subsequent user phase produce no writes. Remove the trigger and rerun to fill the missing batch. Rerun again to verify no changes to papers, FTS, or generation and no repeated migration of personal data for claimed users.
+- [ ] Before importing in Stage 2, create a consistent snapshot of the initialized target database that includes committed WAL writes and verify its SHA-256. Use the second-batch failure drill to restore to a new directory. Verify schema, foreign keys, pre-import application data, FTS documents, and corpus generation, then reimport and reconcile. When taking over an existing instance, also verify quiesced snapshots of both source databases. [Failure reproduction and snapshot steps](WORKFLOW.md#7-sqlite-migrations-and-data-import)
+- [ ] In Stage 8, rebuild features from the imported database and complete an FTS audit. When taking over an existing instance, the rollback drill also verifies transfer of user writes made after cutover.
 
-### AC-103 原有排序、筛选与用户标签
+### AC-103 Existing Sorting, Filters, and User Tags
 
-- [ ] 时间、随机、搜索、标签 SVM、论文 ID SVM 五类排序均可选。
-- [ ] 时间窗口、`skip_have`、分页、`svm_c`、多个标签与 `all` 标签按旧 URL 语义生效。
-- [ ] 用户可添加论文到已有或新标签，从标签移除单篇论文，删除空标签与整个标签。
-- [ ] 用户登出后不能使用旧会话修改个人标签。未登录页面可浏览公开论文并收到清楚的登录状态反馈。
+- [ ] All five ranking options are available, covering time, random, search, tag SVM, and paper ID SVM.
+- [ ] Time windows, `skip_have`, pagination, `svm_c`, multiple tags, and the `all` tag follow the legacy URL semantics.
+- [ ] Users can add papers to existing or new tags, remove individual papers from tags, and delete empty and populated tags.
+- [ ] After logout, the old session cannot modify personal tags. Signed-out users can browse public papers and see clear login status feedback.
 
-### AC-104 页面与论文信息
+### AC-104 Pages and Paper Information
 
-- [ ] 论文列表展示标题、作者、日期、摘要、原始分类、用户标签和 arXiv 链接。
-- [ ] 论文详情展示完整元数据、关键词权重、IDF 或等价 TF-IDF 解释以及 AI 速读状态。
-- [ ] 统计页报告总论文数、最早和最新论文日期以及配置时间窗口计数。
-- [ ] profile 支持登出和邮箱设置，about 页面说明搜索、推荐、AI 来源与配置方式。
+- [ ] The paper list shows titles, authors, dates, abstracts, original categories, user tags, and arXiv links.
+- [ ] Paper details show complete metadata, keyword weights, IDF or an equivalent TF-IDF explanation, and AI reading status.
+- [ ] Statistics report the total paper count, the earliest and latest paper dates, and counts for configured time windows.
+- [ ] The profile supports logout and email settings. The About page explains search, recommendations, AI input sources, and configuration.
 
-## P2 — 可选运营能力
+## P2 — Optional Operations Features
 
-### AC-201 邮件推荐
+### AC-201 Email Recommendations
 
-- [ ] `arxide mail digest --dry-run` 不需要 SMTP 配置，使用现有只读特征工件、生产 SVM 与 Askama 模板生成预览。命令不修改数据库、不建立网络连接、不将邮箱写进标准输出或错误日志。
-- [ ] 命令接受成对的 whole-second RFC3339 UTC `--from/--to`，选择 `[from,to)`。省略时窗使用最近三个完整 UTC 日，并用固定 UTC 边界形成每日幂等任务。
-- [ ] 只处理有效邮箱及至少一篇不同已标记论文的用户，每个非空标签独立以 `C=0.01`、类别平衡 SVM 训练。先按时窗过滤并排除当前用户任一标签已标记的论文，多标签得分按论文最大值合并，再用生产排序稳定取前 20。特征缺失/损坏与各种 SVM 未就绪状态有固定诊断。
-- [ ] SMTP 使用 lettre Tokio rustls STARTTLS required 与认证，连接与传输有界超时和限制并发。不完整配置或 `MAIL_ENABLED=false` 时核心服务正常启动，CLI 显示固定状态。测试使用 `cfg(test)` fake sender，不投递真实邮件。
-- [ ] 投递任务按 `(user_id, window_start, window_end)` 唯一，由 Web worker 领取。只有最终 SMTP `250` 响应记为 `sent`。构造、连接、TLS 或认证阶段的确定失败才可用 `--retry <job_id>` 重新排队。传输错误、意外响应、传输超时和失效发送租约进入 `unknown`。旧尝试不能覆盖状态，未知、成功和活动任务拒绝定向重试。
-- [ ] 日志和 CLI 汇总不包含邮箱、正文、SMTP 原始错误或密钥。邮件使用 canonical HTTPS arXiv 链接，预览与送达不依赖站点 host。
+- [ ] `arxide mail digest --dry-run` works without SMTP configuration and produces a preview using existing read-only feature artifacts, the production SVM, and Askama templates. The command makes no database changes or network connections and excludes email addresses from stdout and error logs.
+- [ ] The command accepts paired whole-second RFC3339 UTC `--from/--to` and selects `[from,to)`. Without a window, it uses the last three complete UTC days and creates idempotent daily jobs with fixed UTC bounds.
+- [ ] Process only users with a valid email address and at least one distinct tagged paper. Train each nonempty tag separately using class-balanced SVM with `C=0.01`. Filter by time window and exclude any paper tagged by the current user before ranking. Merge scores across tags by taking each paper's maximum score, then select the Top 20 with stable production ordering. Missing or corrupt features and SVM readiness failures have fixed diagnostics.
+- [ ] SMTP uses lettre with Tokio rustls, required STARTTLS, and authentication. Connections and transmission have bounded timeouts and limited concurrency. Core services start normally with incomplete configuration or `MAIL_ENABLED=false`, and the CLI shows a fixed status. Tests use a `cfg(test)` fake sender without delivering real email.
+- [ ] Delivery jobs are unique by `(user_id, window_start, window_end)` and claimed by the Web worker. Only a final SMTP `250` marks the job `sent`. Only definite failures during message construction, connection, TLS, or authentication can be requeued with `--retry <job_id>`. Transmission errors, unexpected responses, transmission timeouts, and expired sending leases enter `unknown`. Old attempts cannot overwrite status. Unknown, successful, and active jobs reject targeted retries.
+- [ ] Logs and CLI summaries exclude email addresses, message bodies, raw SMTP errors, and secrets. Email uses canonical HTTPS arXiv links, and previews and delivery are independent of the site host.
 
-### AC-202 缩略图与派生缓存
+### AC-202 Thumbnails and Derived Cache
 
-- [ ] `THUMBS_ENABLED=false` 或 `THUMBS_PDFTOPPM` 缺少可执行绝对路径时核心服务正常运行且明确报告停用。启用后，Web 入口为已登录用户在详情页明确发起的 CSRF 保护操作。任务以当前公开论文版本为单位，两个 LLM 模式共享队列和缓存。
-- [ ] 下载上限为 25 MiB。与 AI 正文抽取共享有界 PDF 解析，只有成功读出 1 至 40 页的 PDF 才交由 renderer。随后以固定参数直接启动子进程渲染第一页，清除继承环境并限制到 10 秒、并发 1 和最长边 320 px、大小 1 MiB 的 PNG。任务有租约、固定错误码、失败重试以及清理和重建 CLI。
-- [ ] 缓存键由无版本规范 arXiv ID 的 SHA-256 及正版本组成。`DATA_DIR` 内的缩略图缓存目录、论文子目录和文件拒绝 symlink/reparse point，发布校验 PNG 完整数据与边界后原子替换。陈旧尝试或变化后的论文版本不发布图像。
-- [ ] 缺图与坏图只返回固定未找到响应，不暴露本地路径、缓存内容或数据库主键，并允许详情页明确重排队。列表只批量查询当前版本已有图，缓存缺失时论文标题、摘要、链接、搜索和筛选仍正常显示。
-- [ ] fake renderer 覆盖成功、无效 PNG、失败、超时及租约过期，验证正常图片、坏缓存修复与旧尝试不能覆盖。
+- [ ] With `THUMBS_ENABLED=false` or without an absolute executable path in `THUMBS_PDFTOPPM`, the core service runs normally and clearly reports that thumbnails are disabled. When enabled, a signed-in user explicitly starts the CSRF-protected Web action on the detail page. Jobs apply to the current public paper version, and both LLM modes share the queue and cache.
+- [ ] The download limit is 25 MiB. Use the same bounded PDF parsing as AI body-text extraction. Only successfully parsed PDFs with 1 to 40 pages reach the renderer. Start the renderer directly as a subprocess with fixed arguments to render the first page, clear its inherited environment, and limit it to 10 seconds and concurrency of 1. Output a PNG with a longest side of at most 320 px and a size of at most 1 MiB. Jobs support leases, fixed error codes, failure retries, and cleanup and rebuild CLI commands.
+- [ ] The cache key consists of the SHA-256 of the canonical versionless arXiv ID and a positive version. Reject symlinks and reparse points for the thumbnail cache directory, paper subdirectories, and files within `DATA_DIR`. Verify the complete PNG and its bounds before atomic replacement. Stale attempts and jobs for changed paper versions cannot publish images.
+- [ ] Missing or invalid images return only a fixed not-found response, with local paths, cache contents, and database primary keys excluded. Allow explicit requeueing from the detail page. The list fetches only existing images for current versions in a batch. Titles, abstracts, links, search, and filters remain available without cached thumbnails.
+- [ ] A fake renderer covers success, invalid PNG, failure, timeout, and lease expiry. Verify valid images, repair of corrupt cache entries, and rejection of writes from old attempts.
 
-## 性能、容量与稳定性门槛
+## Performance, Capacity, and Stability Gates
 
-性能报告记录代码提交、CPU、内存、磁盘、SQLite 构建、数据集版本、样本量和冷暖缓存条件。数据访问层和 HTTP 查询均先预热，每种固定输入至少测量 20 次，报告 p50、p95、错误数和执行计划。
+Performance reports record the commit, CPU, memory, storage, SQLite build, dataset version, sample size, and cold and warm cache conditions. Warm up data access and HTTP queries first. Measure each fixed input at least 20 times, recording p50, p95, error counts, and query plans.
 
-| 指标 | 数据规模 | 目标 |
+| Metric | Data scale | Target |
 | --- | --- | --- |
-| 首屏关键词查询 | 30,000 篇和 100,000 篇，各 10 个固定查询 | 每条查询的热缓存 p95 ≤ 300 ms，返回最多 25 条，错误数为 0 |
-| 时间排序与翻页 | 100,000 篇 | 热缓存 p95 ≤ 150 ms，查询由时间索引支持 |
-| 论文详情加载 | 100,000 篇 | 热缓存 p95 ≤ 100 ms，不加载全库 |
-| 30,000 篇全量 TF-IDF 构建 | 固定基准机 | ≤ 60 秒，RSS ≤ 1.5 GiB |
-| 单标签 SVM 推荐训练 | 30,000 篇固定稀疏语料 | ≤ 10 秒，RSS ≤ 1.5 GiB |
-| 后端任务提交与两种模式的只读状态请求 | 任意论文 | 热缓存 p95 ≤ 500 ms，提交后的模型调用由 worker 异步处理 |
-| 预览推进请求 | 单次模型调用 | 默认 provider 超时 ≤ 45 秒，总请求超时 ≤ 60 秒，正常结果与错误由本次推进返回 |
-| 并发可靠性 | 20 个并发读请求与 2 个后台写任务 | 核对写入成功数、标签关联与 SQLite 完整性，意外 HTTP 5xx 数为 0 |
+| First-page keyword queries | 30,000 and 100,000 papers, with 10 fixed queries each | Warm-cache p95 ≤ 300 ms for each query, up to 25 results, 0 errors |
+| Time sorting and pagination | 100,000 papers | Warm-cache p95 ≤ 150 ms, using a time index |
+| Paper detail load | 100,000 papers | Warm-cache p95 ≤ 100 ms, with no full database load |
+| Full TF-IDF build for 30,000 papers | Fixed benchmark machine | ≤ 60 seconds, RSS ≤ 1.5 GiB |
+| Single-tag SVM recommendation training | Fixed sparse corpus of 30,000 papers | ≤ 10 seconds, RSS ≤ 1.5 GiB |
+| Backend job submission and read-only status requests in both modes | Any paper | Warm-cache p95 ≤ 500 ms, with the worker handling model calls asynchronously after submission |
+| Preview advance requests | One model call | Default provider timeout ≤ 45 seconds and total request timeout ≤ 60 seconds. Return results and errors in the same advance response |
+| Concurrent reliability | 20 concurrent reads and 2 background write jobs | Check successful write counts, tag associations, and SQLite integrity. 0 unexpected HTTP 5xx responses |
 
-目标参考机为 Linux 2 vCPU、4 GiB RAM、SSD。阶段 3 用 `cargo bench --locked --bench fts` 调用生产数据访问层，在两个规模上通过首屏搜索门槛和 FTS5 `MATCH` 执行计划检查。基准报告附语料 SHA-256、每个固定查询的结果、导入与重建耗时、索引及数据库体积和审计结果。开发机数字作为对照。阶段 8 和发布候选通过 HTTP 重测。[基准执行与产物](adr/0010-benchmarks.md#阶段-3-fts-基准交付)
+The reference machine runs Linux with 2 vCPU, 4 GiB RAM, and SSD storage. In Stage 3, `cargo bench --locked --bench fts` calls the production data access layer and passes the first-page search gate and FTS5 `MATCH` query plan checks at both scales. The benchmark report includes the corpus SHA-256, results for each fixed query, import and rebuild times, index and database sizes, and audit results. Development machine numbers serve as a comparison. Retest over HTTP in Stage 8 and for release candidates. [Benchmark execution and artifacts](adr/0010-benchmarks.md#phase-3-fts-benchmark-deliverable)
 
-## 测试矩阵与发布门禁
+## Test Matrix and Release Gates
 
-| 测试层级 | 覆盖内容 | 门禁 |
+| Test level | Coverage | Gate |
 | --- | --- | --- |
-| 格式与静态检查 | `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings` | 每个 PR 必须通过 |
-| 单元测试 | 查询解析、日期、tokenizer、TF-IDF、Schema、重试策略和权限检查 | 每个 PR 必须通过 |
-| SQLite 集成测试 | migration、事务、外键、FTS 同步、索引审计、标签并发和恢复 | 每个 PR 必须通过 |
-| HTTP 集成测试 | 页面状态码、输入错误、CSRF、会话隔离、分页与过滤组合 | 每个 PR 必须通过 |
-| AI provider mock | 成功、失败、限流、超时、缓存和任务恢复 | 每个 PR 必须通过 |
-| 浏览器测试 | 核心页面、交互、无水平溢出和移动布局 | UI 变更及发布候选必须通过 |
-| 兼容性测试 | 旧版 Python 参考向量和 SVM 排序 | 推荐逻辑变更及发布候选必须通过 |
-| 性能测试 | 30k/100k 数据规模和并发场景 | 阶段 3 通过 FTS，阶段 5 通过 TF-IDF 构建与 SVM 训练，阶段 8 和发布候选通过完整矩阵 |
-| 安全检查 | secret scan、依赖审计、身份与 CSRF 回归 | 每个 PR 执行，严重问题阻止发布 |
-| 独立代理质量抽检 | 固定公开论文样本的事实忠实度、输出语言、缺省标记与主题标签 | 首次发布及参考模型、提示词、Schema 或主题表变化时复验 |
+| Formatting and static checks | `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` | Pass on every PR |
+| Unit tests | Query parsing, dates, tokenizer, TF-IDF, Schema, retry strategy, and permission checks | Pass on every PR |
+| SQLite integration tests | Migrations, transactions, foreign keys, FTS sync, index audit, concurrent tag operations, and recovery | Pass on every PR |
+| HTTP integration tests | Page status codes, input errors, CSRF, session isolation, and combinations of pagination and filters | Pass on every PR |
+| AI provider mock | Success, failure, rate limits, timeouts, caching, and job recovery | Pass on every PR |
+| Browser tests | Core pages, interactions, horizontal overflow checks, and mobile layouts | Pass for UI changes and release candidates |
+| Compatibility tests | Legacy Python reference vectors and SVM rankings | Pass for recommendation changes and release candidates |
+| Performance tests | 30k/100k paper scales and concurrent scenarios | Stage 3 passes FTS. Stage 5 passes TF-IDF builds and SVM training. Stage 8 and release candidates pass the full matrix |
+| Security checks | Secret scanning, dependency audits, and identity and CSRF regression | Run on every PR. Serious issues block release |
+| Independent-agent quality sampling | Factual fidelity, output language, missing-evidence markers, and topic labels on a fixed sample of public papers | Verify for the first release and again when the reference model, prompt, Schema, or taxonomy changes |
 
-## 缺陷等级
+## Defect Severity
 
-| 等级 | 处置规则 |
+| Severity | Handling |
 | --- | --- |
-| Blocker | 数据丢失、跨用户数据访问、迁移破坏、生产不可启动或关键验收失败，阻止合并与发布 |
-| Critical | 核心功能不可用或必选验收项失败，修复并复验后发布 |
-| Major | 次要页面或异常恢复受影响，进入当前里程碑并有明确责任人与复验记录 |
-| Minor | 文案、轻微样式或低概率边缘问题，进入后续迭代并保持 issue 追踪 |
+| Blocker | Data loss, cross-user data access, migration damage, failed production startup, or failed key acceptance checks block merge and release |
+| Critical | Core functionality is unavailable or a required acceptance check fails. Fix and verify before release |
+| Major | A secondary page or error recovery is affected. Address in the current milestone with an assigned owner and a retest record |
+| Minor | Copy issues, minor styling problems, or unlikely edge cases go into a later iteration with an issue for tracking |

@@ -1,69 +1,71 @@
-# ADR-0004：TF-IDF 与线性 SVM 实现
+# ADR-0004 — TF-IDF and Linear SVM Implementation
 
-- 状态：已决定（阶段 0）
-- 日期：2026-12-10
+[简体中文](../zh-CN/adr/0004-tfidf-svm.md)
 
-## 上下文
+- Status — Accepted (phase 0)
+- Date — 2026-12-10
 
-AC-004 要求 Rust 特征管线与 Python 参考值对齐：词项映射一致，IDF 与非零分量绝对误差 ≤ `1e-5`，行 L2 范数误差 ≤ `1e-5`，至少 10 组查询的 Spearman ≥ `0.90`、Top 20 平均 Jaccard ≥ `0.75`；30,000 篇 TF-IDF 构建 ≤ 60 秒且 RSS ≤ 1.5 GiB，单标签 SVM 训练 ≤ 10 秒。风险表要求在阶段 0 完成 crate 或自实现的技术验证。
+## Context
 
-## 决定
+AC-004 requires the Rust feature pipeline to match the Python reference. Term mappings must agree, absolute errors for IDF and nonzero components must be ≤ `1e-5`, and the row L2 norm error must be ≤ `1e-5`. Across at least 10 query sets, Spearman correlation must be ≥ `0.90` and mean top-20 Jaccard similarity must be ≥ `0.75`. Building TF-IDF for 30,000 papers must take ≤ 60 seconds with RSS ≤ 1.5 GiB. Single-tag SVM training must take ≤ 10 seconds. The risk register requires phase 0 to verify either a library or an in-house implementation.
 
-- **自实现**，不引入机器学习 crate。管线为：预处理 → 分词 → 停用词 → 词与二元词组 → 词表（首次出现顺序 → 字母序 → 文档频次掩码 → `max_features` 截断）→ 平滑 IDF → `1 + ln(tf)` → L2 归一化 → 以 `float32` 存储并训练。
-- 语义严格对齐 scikit-learn 1.0.1：
-  - 预处理先小写再去除重音；纯 ASCII 直接返回，否则 NFKD 并丢弃规范组合类非零的字符；小写按字符逐个映射（不做希腊词尾 sigma 的上下文规则）。
-  - 分词用 `(?u)\b[a-zA-Z_][a-zA-Z0-9_]+\b` 的 `findall` 语义，`\b` 为 Unicode 词边界。
-  - 停用词在构造 n-gram **之前**过滤，二元词组用单空格连接。
-  - `max_features` 存在时先按词项字母序排序再截断，保留项按字母序重新编号。
-  - IDF 为 `ln((N + 1) / (df + 1)) + 1`；先次线性 TF，再乘 IDF，最后按行 L2 归一化。
-- `max_features` 截断使用**确定性平局规则**：按总词频降序，平局按词项字母序升序。sklearn 使用不稳定的 `argsort`，在平局边界可能选出不同集合。
-- SVM 采用与 liblinear solver 1（L2R_L2LOSS_SVC_DUAL）一致的对偶坐标下降：正则化平方 hinge、合成偏置特征（值为 1 且参与正则化）、类别权重 `n / (2 * n_class)`、参数 `C`、带种子的每轮洗牌（MT19937 + Lemire 有界随机，种子取自 `random_state`）、shrinking、停止准则 `PGmax - PGmin <= tol`。目标函数严格凹，解唯一。
-- 参考环境固定为 Windows x64 CPython 3.9.13 + `numpy==1.21.4`、`scikit-learn==1.0.1`、`scipy==1.7.3`、`joblib==1.1.0`、`threadpoolctl==3.0.0`，参考输出固定 `random_state=0`（sklearn 默认 `None` 会让 liblinear 种子随机，两次拟合系数差约 `6.5e-6`）。
-- 随仓库提交：`tools/reference/make_fixture.py`、`tools/reference/gen_reference.py` 与 `tests/fixtures/tfidf/{corpus.jsonl,tags.json,params.json,english_stop_words.txt,reference.json}`。夹具规模 300 篇，使 `max_features` 不生效，从而可以验证词表完全一致。
+## Decision
 
-## 替代方案
+- **Implement the pipeline in-house, without a machine learning crate.** Preprocess text, tokenize it, filter stop words, and generate unigrams and bigrams. Build the vocabulary in order of first occurrence, sort it alphabetically, apply the document-frequency mask, and truncate at `max_features`. Apply smoothed IDF, `1 + ln(tf)`, and L2 normalization. Store the data and train in `float32`.
+- Match scikit-learn 1.0.1 semantics in the following steps.
+  - Lowercase before stripping accents. Return ASCII input directly after lowercasing. For other input, apply NFKD and drop characters with a nonzero canonical combining class. Lowercase each character independently, skipping the contextual rule for Greek final sigma.
+  - Tokenize using the `findall` semantics of `(?u)\b[a-zA-Z_][a-zA-Z0-9_]+\b`, with `\b` as a Unicode word boundary.
+  - Filter stop words **before** forming n-grams. Join bigrams with one space.
+  - When `max_features` is set, sort terms alphabetically before truncating, then reassign indices to retained terms in alphabetical order.
+  - Compute IDF as `ln((N + 1) / (df + 1)) + 1`. Apply sublinear TF, multiply by IDF, then L2-normalize each row.
+- The `max_features` cutoff uses a **deterministic tie-breaking rule**. Sort by descending total term frequency and break ties by ascending alphabetical term order. sklearn uses an unstable `argsort`, which can select a different set at a tied cutoff.
+- The SVM uses dual coordinate descent matching liblinear solver 1 (L2R_L2LOSS_SVC_DUAL). Use regularized squared hinge loss, a regularized synthetic bias feature with value 1, class weights `n / (2 * n_class)`, parameter `C`, seeded shuffling on each pass (MT19937 with Lemire's bounded sampling and a seed derived from `random_state`), shrinking, and the stopping criterion `PGmax - PGmin <= tol`. The objective is strictly concave and has a unique solution.
+- Pin the reference environment to Windows x64 CPython 3.9.13 with `numpy==1.21.4`, `scikit-learn==1.0.1`, `scipy==1.7.3`, `joblib==1.1.0`, and `threadpoolctl==3.0.0`. Reference output fixes `random_state=0`. The sklearn default `None` randomizes the liblinear seed, and coefficients from two fits differ by about `6.5e-6`.
+- Track `tools/reference/make_fixture.py`, `tools/reference/gen_reference.py`, and `tests/fixtures/tfidf/{corpus.jsonl,tags.json,params.json,english_stop_words.txt,reference.json}` in the repository. The 300-paper fixture stays below `max_features`, allowing an exact vocabulary comparison.
 
-- **linfa-linear 0.9 / smartcore 0.8**：阶段 0 只核对了能力范围，未做基准；两者的目标函数、类别权重与收敛行为都不保证与 sklearn 一致，且 30,000 篇稀疏规模下的速度未知。选择自实现以保证语义可控。
-- **按文档顺序的对偶坐标下降**：在 30,000 篇语料上 10,000 次迭代、62 秒仍未收敛；liblinear 式的带种子洗牌 15 次迭代、0.30 秒收敛。因此顺序必须与参考一致。
+## Alternatives
 
-## 后果
+- **linfa-linear 0.9 or smartcore 0.8.** Phase 0 reviewed capabilities without running benchmarks. Neither library guarantees sklearn's objective, class weighting, or convergence behavior, and performance on 30,000 sparse documents is unknown. An in-house implementation gives the project control over these semantics.
+- **Dual coordinate descent in document order.** On 30,000 papers, this reached 10,000 iterations and 62 seconds without converging. liblinear-style seeded shuffling converged in 15 iterations and 0.30 seconds. The training order must match the reference.
 
-- 当 `max_features` 生效时（30,000 篇语料有 128,866 个候选特征），Rust 与 sklearn 的词表会有平局边界差异：30,000 篇上 20,000 个特征中有 189 个不同。此时逐分量比较不再有意义，AC-004 的 `1e-5` 分量门槛在固定参考语料（夹具）上验证，排序质量在大语料上用 Spearman 与 Top 20 Jaccard 验证。
-- 训练顺序依赖 `random_state`，缓存键必须包含 `C`、正样本集合、特征代次与标签修订号（与开发计划一致）。
+## Consequences
 
-## 验证
+- When `max_features` applies, Rust and sklearn can break ties differently at the vocabulary cutoff. The 30,000-paper corpus has 128,866 candidate features, and 189 of the 20,000 retained features differ. Since the vocabularies differ, compare individual components against the `1e-5` AC-004 threshold on the fixed reference fixture. Evaluate ranking on the larger corpus using Spearman correlation and top-20 Jaccard similarity.
+- Training order depends on `random_state`. As specified in the development plan, cache keys must include `C`, the positive sample set, feature generation, and tag revision.
 
-原型 `spikes/src/bin/tfidf_svm_spike.rs`，参考由 `tools/reference/gen_reference.py` 生成。
+## Verification
 
-夹具（300 篇，1,619 个特征，17,006 个非零分量，13 组查询）：
+The prototype is `spikes/src/bin/tfidf_svm_spike.rs`, with reference output generated by `tools/reference/gen_reference.py`.
 
-- 词表完全一致（共享 1,619，仅参考 0，仅 Rust 0，索引错位 0）。
-- 最大绝对误差：IDF `4.441e-16`，非零分量 `1.665e-16`，行 L2 范数 `6.661e-16`，结构不匹配 0。
-- 13 组查询 Spearman 均为 `1.000000`，Top 20 Jaccard 均为 `1.000`，Top 20 顺序在两种平局规则下均一致；权重误差 `2.0e-9` 至 `2.0e-8`。
+The fixture has 300 papers, 1,619 features, 17,006 nonzero components, and 13 query sets.
 
-30,000 篇语料（20,000 个特征，截断生效）：
+- The vocabularies match exactly. All 1,619 terms are shared, with 0 terms exclusive to either implementation and 0 index mismatches.
+- Maximum absolute errors were `4.441e-16` for IDF, `1.665e-16` for nonzero components, and `6.661e-16` for row L2 norms. There were 0 structural mismatches.
+- Across 13 query sets, all Spearman correlations were `1.000000` and all top-20 Jaccard scores were `1.000`. Both tie-breaking rules produced the same top-20 order. Weight errors ranged from `2.0e-9` to `2.0e-8`.
 
-- TF-IDF 构建 3.07–3.50 秒，进程峰值工作集 451.5 MiB。
-- 13 组查询 SVM 训练 0.21–0.31 秒，峰值工作集同上。
-- 词表重叠 19,811 / 20,000；IDF 误差 `8.882e-16`，行范数误差 `1.110e-15`。
-- Spearman 最小 `0.999265`、平均 `0.999893`；Top 20 Jaccard 最小 `0.818`、平均 `0.964`。
+The 30,000-paper corpus retained 20,000 features after truncation.
 
-阶段 0 原型通过上述门槛。100,000 篇的生产构建与训练耗时纳入阶段 5 基准。
+- TF-IDF build time was 3.07–3.50 seconds, and peak process working set was 451.5 MiB.
+- SVM training for the 13 query sets took 0.21–0.31 seconds, with the same peak working set.
+- Vocabulary overlap was 19,811 / 20,000. The IDF error was `8.882e-16`, and the row norm error was `1.110e-15`.
+- Spearman correlation had a minimum of `0.999265` and a mean of `0.999893`. Top-20 Jaccard had a minimum of `0.818` and a mean of `0.964`.
 
-## 阶段 5 生产工件与缓存
+The phase 0 prototype met these thresholds. Phase 5 benchmarks include production build and training times for 100,000 papers.
 
-- schema v5 新增 `users.tag_revision` 与 `derived_artifacts.format_version`。标签及关联的实际增删改在同一事务更新修订号，导入和级联删除使用相同的触发器。标签写入独立于语料代次。发布回滚使用 v4 的一致快照，并按工作流对账切换后的用户写入。[备份与回滚](../WORKFLOW.md#10-回滚监控与事件处理)
-- v1 工件将默认 TF-IDF 参数绑定到格式版本。文件依次保存魔数、格式版本、语料代次、矩阵维度、稳定递增的论文 ID、词项和 IDF、稀疏行偏移量、列索引、`f32` 分量和前述字节的 SHA-256。读取限制在 512 MiB，校验结构、代次、哈希和行范数。空语料和空词表都可发布，后者保留论文 ID 及空行。
-- `arxide features build` 和服务维护共用 `features.lock`。构建从 SQLite 的同一读快照读取代次和按 `paper_id` 排列的输入，作者按 `position` 拼接。工件在 `DATA_DIR/features/` 写成临时文件，校验后改名为带实例 ID、代次和随机标识的不可变文件。短写事务复核代次后更新当前 `(kind, generation)` 指针。清理只处理当前实例的工件名，成功发布后保留活动工件。已取得内存快照的请求可用该代次完成。
-- `features build` 输出一行 JSON，包含 `status`、`generation`、`format_version`、`papers`、`terms`、`nonzero` 和 `bytes`。新发布为 `built`，验明工件已有效为 `current`，二者退出 `0`。语料在操作期间推进则报告 `superseded` 并退出 `1`。SQLite、锁和 schema 错误使用维护命令通用退出码。
-- 服务启动后立即探测，随后每两秒核对指针和文件元数据，每三十秒对未变化的文件重新执行流式校验。推荐以独立只读快照获取标签、修订号和过滤数据，同时处理最多四个此类请求，同一时间拟合一个模型。最近八次拟合的结果按访问顺序保留，同键并发共享一次拟合。缓存键包含工件格式、代次和文件标识、用户或论文作用域、正样本集合、标签修订号及 `C`。
-- 主页按决策分数、`paper_id` 依次降序，同一模型的分数乘 `100` 展示。时间、已收藏和分页条件在同一请求快照中应用。`all` 选择当前用户的全部标签，逗号分隔选项按原始标签名匹配。缺失的选项会提示，可用选项继续参与训练。[生产基准](0010-benchmarks.md#阶段-5-生产推荐基准)
+## Phase 5 Production Artifacts and Cache
 
-## 阶段 5 验收结果
+- Schema v5 adds `users.tag_revision` and `derived_artifacts.format_version`. Actual additions, deletions, and changes to tags and their associations update the revision in the same transaction. Import and cascading deletion use the same triggers. Tag writes are independent of corpus generation. Release rollback uses a consistent v4 snapshot and reconciles user writes after cutover as specified in the workflow. [Backup and rollback](../WORKFLOW.md#10-rollback-monitoring-and-incident-handling)
+- The v1 artifact binds the default TF-IDF parameters to the format version. It stores, in order, a magic number, format version, corpus generation, matrix dimensions, paper IDs in stable ascending order, terms and IDF, sparse row offsets, column indices, `f32` components, and the SHA-256 of all preceding bytes. Reads are capped at 512 MiB and validate structure, generation, checksum, and row norms. Empty corpora and empty vocabularies can both be published. An empty vocabulary retains paper IDs and empty rows.
+- `arxide features build` and service maintenance share `features.lock`. The build reads the generation and input in `paper_id` order from one SQLite read snapshot, concatenating authors in `position` order. It writes a temporary file under `DATA_DIR/features/`, validates it, and renames it to an immutable file named with the instance ID, generation, and a random identifier. A short write transaction rechecks the generation before updating the current `(kind, generation)` pointer. Cleanup covers artifact names belonging to the current instance and retains the active artifact after publication. Requests that already obtained an in-memory snapshot can finish using its generation.
+- `features build` writes one JSON line with `status`, `generation`, `format_version`, `papers`, `terms`, `nonzero`, and `bytes`. A newly published artifact reports `built`, and an artifact already verified as valid reports `current`. Both exit `0`. If the corpus generation advances during the operation, the command reports `superseded` and exits `1`. SQLite, lock, and schema errors use the maintenance CLI's standard exit codes.
+- The service checks for artifacts immediately after startup. It checks the pointer and file metadata every two seconds and repeats streaming validation of unchanged files every thirty seconds. Recommendations read tags, revisions, and filter data in an independent read-only snapshot. At most four such requests run concurrently, with one model fit at a time. The cache keeps the eight most recent fit results in access order. Concurrent requests with the same key share one fit. The key includes artifact format, generation and file identity, user or paper scope, positive samples, tag revision, and `C`.
+- The home page sorts by descending decision score, then descending `paper_id`. Scores from the same model are multiplied by `100` for display. Time, existing favorites, and pagination filters use the same request snapshot. `all` selects every tag belonging to the current user, and comma-separated selections match original tag names. The page reports missing selections and trains with the available ones. [Production benchmarks](0010-benchmarks.md#phase-5-production-recommendation-benchmark)
 
-候选 `a3a5118815a99ed1cb91723aa4ebd5e2339063d0` 通过 AC-004、AC-002 的工件校验项及 AC-103、AC-104 的推荐与词项解释项。固定 Python 夹具的 300 篇论文具有完全相同的 1,619 项词表和非零分量位置。生产实现的最大 IDF、非零分量和行范数绝对误差依次为 `4.441e-16`、`1.486e-8`、`1.604e-8`。13 组 Spearman 和 Top 20 Jaccard 均为 `1.000000`。真实 30,000 篇与 100,000 篇结果已记录。[性能与真实语料对照](0010-benchmarks.md#阶段-5-验收结果)
+## Phase 5 Acceptance Results
 
-- 干净源码的 Windows Rust 1.99.1 和 Ubuntu 24.04.5 Rust 1.100.1 均通过 `cargo fmt --all -- --check`、锁定构建、`cargo clippy --workspace --locked --all-targets -- -D warnings` 和 `cargo test --workspace --locked`，分别通过 121 和 122 项测试。验收使用两个 Cargo 编译作业。空库迁移至 schema v5，`db migrate --check` 和 `index audit` 通过，复跑 `features build` 从 `built` 变为 `current`。
-- 专项测试覆盖 v4 到 v5 升级、迁移与工件发布失败回滚、导入幂等、标签增删与论文级联清理、同键并发拟合、缓存失效及其容量。构建中推进语料时拒绝发布旧代次，并保留已打开的旧工件供进行中的请求使用。文件损坏、缺失、版本不符和重启后落后代次均验证可重建。
-- Playwright 1.65.2 在 Chromium 159 与 WebKit 27.2 分别验证 360×800、390×844、768×1024 和 1280×800。人工审阅筛选、推荐和词项权重截图。浏览器验证标签与单篇推荐、过滤和分页、当前账号范围、词项权重、并发请求及两种运行模式的工件恢复。阶段 4 的身份、标签和 200% 缩放场景通过回归。[浏览器与恢复结果](../verification/phase5-browser.json)
-- 阶段 5 候选的 Gitleaks 扫描无命中，RustSec 审计退出 0。审计仍报告可选 PDF 原型依赖 `ttf-parser` 停止维护。[依赖通告](https://rustsec.org/advisories/RUSTSEC-2026-0192)
+Candidate `a3a5118815a99ed1cb91723aa4ebd5e2339063d0` passed AC-004, the artifact checks in AC-002, and the recommendation and term explanation checks in AC-103 and AC-104. For the fixed 300-paper Python fixture, the 1,619 vocabulary entries and the positions of all nonzero components match exactly. Maximum absolute errors in the production implementation were `4.441e-16` for IDF, `1.486e-8` for nonzero components, and `1.604e-8` for row norms. Spearman correlation and top-20 Jaccard were both `1.000000` across all 13 query sets. Results for the real 30,000- and 100,000-paper corpora are recorded separately. [Performance and real-corpus comparisons](0010-benchmarks.md#phase-5-acceptance-results)
+
+- Clean checkouts on Windows with Rust 1.99.1 and Ubuntu 24.04.5 with Rust 1.100.1 passed `cargo fmt --all -- --check`, the locked build, `cargo clippy --workspace --locked --all-targets -- -D warnings`, and `cargo test --workspace --locked`, with 121 and 122 passing tests, respectively. The acceptance run used two Cargo build jobs. An empty database migrated to schema v5 and passed `db migrate --check` and `index audit`. Rerunning `features build` changed the result from `built` to `current`.
+- Targeted tests covered upgrading from v4 to v5, rolling back failed migrations and artifact publications, import idempotency, adding and deleting tags, cascading paper cleanup, concurrent fits sharing a key, and cache invalidation and capacity. A corpus update during a build prevents publication of the old generation while letting in-flight requests use already-open artifacts. Rebuilds were verified for corrupt, missing, or version-incompatible files and for stale generations after restart.
+- Playwright 1.65.2 tested Chromium 159 and WebKit 27.2 at 360×800, 390×844, 768×1024, and 1280×800. Reviewers examined screenshots of filtering, recommendations, and term weights. Browser checks covered tag-based and single-paper recommendations, filters and pagination, account isolation, term weights, concurrent requests, and artifact recovery in both runtime modes. Phase 4 identity, tag, and 200% zoom regressions passed. [Browser and recovery results](../verification/phase5-browser.json)
+- Gitleaks reported zero findings for the phase 5 candidate, and RustSec audit exited with 0. The audit still reported that `ttf-parser`, a dependency of the optional PDF prototype, was unmaintained. [Dependency advisory](https://rustsec.org/advisories/RUSTSEC-2026-0192)
