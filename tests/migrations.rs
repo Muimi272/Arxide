@@ -309,12 +309,12 @@ fn applying_the_first_migration_then_migrating_reaches_the_latest_version() {
 
     let full = migrations::default_set().expect("default migration set");
     let second = db.migrate_with(&full).expect("apply remaining migrations");
-    assert_eq!(second.applied, vec![2, 3, 4, 5, 6]);
+    assert_eq!(second.applied, vec![2, 3, 4, 5, 6, 7]);
     assert_eq!(
         db.schema_version().expect("schema version"),
         full.latest_version()
     );
-    assert_eq!(common::count_rows(&db, "schema_migrations"), 6);
+    assert_eq!(common::count_rows(&db, "schema_migrations"), 7);
     assert_eq!(common::count_rows(&db, "paper_fts"), 0);
     assert!(db.check_migrations_with(&full).expect("check").is_clean());
 }
@@ -526,8 +526,9 @@ fn a_tampered_migration_file_is_detected() {
 fn v6_upgrade_and_failed_migration_preserve_the_v5_ai_tables() {
     let directory = tempfile::tempdir().unwrap();
     let db = Db::open_path(&directory.path().join("v5.db"), 1).unwrap();
-    let full = MigrationSet::embedded().unwrap();
-    let v5 = MigrationSet::from_migrations(full.migrations()[..5].to_vec()).unwrap();
+    let embedded = MigrationSet::embedded().unwrap();
+    let full = MigrationSet::from_migrations(embedded.migrations()[..6].to_vec()).unwrap();
+    let v5 = MigrationSet::from_migrations(embedded.migrations()[..5].to_vec()).unwrap();
     assert_eq!(db.migrate_with(&v5).unwrap().current_version, 5);
     let paper = db
         .write(|tx| tx.upsert_paper(&common::sample_paper("2401.00001")))
@@ -604,6 +605,69 @@ fn v6_upgrade_and_failed_migration_preserve_the_v5_ai_tables() {
 }
 
 #[test]
+fn v7_upgrade_preserves_ai_and_user_data_and_adds_empty_optional_queues() {
+    let directory = tempfile::tempdir().unwrap();
+    let db = Db::open_path(&directory.path().join("v6.db"), 1).unwrap();
+    let embedded = MigrationSet::embedded().unwrap();
+    let v6 = MigrationSet::from_migrations(embedded.migrations()[..6].to_vec()).unwrap();
+    let full = embedded.clone();
+    assert_eq!(db.migrate_with(&v6).unwrap().current_version, 6);
+    let paper = db
+        .write(|tx| tx.upsert_paper(&common::sample_paper("2401.00001")))
+        .unwrap();
+    db.write_tx(|connection| {
+        connection.execute_batch(
+            "INSERT INTO users (user_id, issuer, subject, username, email, created_at)
+                VALUES (1, 'test', 'one', 'one', 'private@example.test', 0);
+             INSERT INTO tags (tag_id, user_id, name, created_at) VALUES (1, 1, 'saved', 0);",
+        )?;
+        connection.execute(
+            "INSERT INTO paper_ai_results (paper_id, prompt_version, schema_version, input_source, input_sha256,
+                provider_adapter_id, model, topic_table_version, generated_at, result_json, status,
+                paper_version, mode, config_version, expires_at)
+             VALUES (?1, 1, 1, 'original_abstract', ?, 'openai_chat_completions', 'private-model', 1, 1, '{}',
+                'succeeded', NULL, 'legacy', NULL, NULL)",
+            params![paper, "a".repeat(64)],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+
+    let mut broken = full.migrations().to_vec();
+    broken
+        .last_mut()
+        .unwrap()
+        .sql
+        .push_str("\nCREATE TABLE papers (failed INTEGER);");
+    let broken = MigrationSet::from_migrations(broken).unwrap();
+    assert_eq!(
+        db.migrate_with(&broken).unwrap_err().code(),
+        "migration_error"
+    );
+    assert!(db.check_migrations_with(&v6).unwrap().is_clean());
+    assert!(!common::schema_objects(&db).contains("table:mail_digest_jobs"));
+    assert_eq!(common::count_rows(&db, "paper_ai_results"), 1);
+
+    assert_eq!(db.migrate_with(&full).unwrap().applied, [7]);
+    assert!(db.check_migrations_with(&full).unwrap().is_clean());
+    assert_eq!(common::count_rows(&db, "papers"), 1);
+    assert_eq!(common::count_rows(&db, "paper_fts"), 1);
+    assert_eq!(common::count_rows(&db, "paper_ai_results"), 1);
+    for table in ["mail_digest_jobs", "thumbnail_jobs", "fts_operations"] {
+        assert_eq!(common::count_rows(&db, table), 0);
+    }
+    db.read(|connection| {
+        let (email, model, mode): (String, String, String) = connection.query_row(
+            "SELECT u.email, r.model, r.mode FROM users u JOIN paper_ai_results r ON r.owner_user_id IS NULL WHERE u.user_id = 1",
+            [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
+        assert_eq!((email.as_str(), model.as_str(), mode.as_str()), ("private@example.test", "private-model", "legacy"));
+        assert!(connection.prepare("PRAGMA foreign_key_check")?.query([])?.next()?.is_none());
+        Ok(())
+    }).unwrap();
+}
+
+#[test]
 fn migrate_check_reports_pending_and_incompatible_states_without_writing() {
     let directory = tempfile::tempdir().expect("create temporary directory");
     let migrations_dir = directory.path().join("migrations");
@@ -614,7 +678,7 @@ fn migrate_check_reports_pending_and_incompatible_states_without_writing() {
     let missing = migrations::check_path(&db_path, &set).expect("check missing database");
     assert!(missing.database_missing);
     assert!(!missing.is_clean());
-    assert_eq!(missing.pending, vec![1, 2, 3, 4, 5, 6]);
+    assert_eq!(missing.pending, vec![1, 2, 3, 4, 5, 6, 7]);
     assert!(!db_path.exists(), "the check must not create the database");
 
     let db = Db::open_path(&db_path, 1).expect("open database");
@@ -628,13 +692,13 @@ fn migrate_check_reports_pending_and_incompatible_states_without_writing() {
 
     let pending = db.check_migrations_with(&set).expect("check pending");
     assert!(!pending.is_clean());
-    assert_eq!(pending.pending, vec![2, 3, 4, 5, 6]);
+    assert_eq!(pending.pending, vec![2, 3, 4, 5, 6, 7]);
     assert!(pending.incompatible.is_empty());
     assert_eq!(pending.settings_schema_version, Some(1));
 
     let read_only = migrations::check_path(&db_path, &set).expect("read-only check");
     assert!(!read_only.database_missing);
-    assert_eq!(read_only.pending, vec![2, 3, 4, 5, 6]);
+    assert_eq!(read_only.pending, vec![2, 3, 4, 5, 6, 7]);
 
     assert_eq!(common::count_rows(&db, "schema_migrations"), applied_before);
     assert_eq!(

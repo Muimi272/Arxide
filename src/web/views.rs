@@ -59,7 +59,7 @@ impl IntoResponse for WebError {
                 (StatusCode::NOT_FOUND, "Paper not found", message)
             }
             Self::App(error) => {
-                tracing::error!(error.code = error.code(), error.detail = %error.detail(), "page request failed");
+                tracing::error!(error.code = error.code(), "page request failed");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "Page unavailable",
@@ -81,8 +81,8 @@ impl IntoResponse for WebError {
 pub(super) fn render(template: &impl Template) -> Response {
     match template.render() {
         Ok(markup) => Html(markup).into_response(),
-        Err(error) => {
-            tracing::error!(error = %error, "render page failed");
+        Err(_error) => {
+            tracing::error!("render page failed");
             (StatusCode::INTERNAL_SERVER_ERROR, "Page unavailable").into_response()
         }
     }

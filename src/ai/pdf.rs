@@ -53,11 +53,7 @@ impl PaperText for ArxivPdf {
         deadline: Instant,
     ) -> NetworkFuture<'a, Option<String>> {
         Box::pin(async move {
-            let url = paper_url(&paper.arxiv_id, version)?;
-            let download_deadline = deadline.min(Instant::now() + DOWNLOAD_LIMIT);
-            let bytes = timeout_at(download_deadline, self.download(url))
-                .await
-                .ok()??;
+            let bytes = self.load(&paper.arxiv_id, version, deadline).await?;
             let deadline = deadline.min(Instant::now() + EXTRACTION_LIMIT);
             let permit = timeout_at(deadline, self.extraction.clone().acquire_owned())
                 .await
@@ -74,6 +70,17 @@ impl PaperText for ArxivPdf {
 }
 
 impl ArxivPdf {
+    pub(crate) async fn load(
+        &self,
+        arxiv_id: &str,
+        version: i64,
+        deadline: Instant,
+    ) -> Option<Vec<u8>> {
+        let url = paper_url(arxiv_id, version)?;
+        let deadline = deadline.min(Instant::now() + DOWNLOAD_LIMIT);
+        timeout_at(deadline, self.download(url)).await.ok()?
+    }
+
     async fn download(&self, mut url: Url) -> Option<Vec<u8>> {
         let client = Client::builder()
             .https_only(true)

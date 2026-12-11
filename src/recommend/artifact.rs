@@ -189,6 +189,12 @@ impl ArtifactStore {
         }
     }
 
+    /// Verify a persisted generation for a read-only digest snapshot.
+    pub(super) fn load_snapshot(&self, head: &Head) -> Result<Available> {
+        self.load_current(head)?;
+        self.get(head)
+    }
+
     pub async fn run(self: Arc<Self>, db: Arc<Db>, mut stop: watch::Receiver<bool>) {
         let mut ticker = tokio::time::interval(PROBE_INTERVAL);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -213,9 +219,9 @@ impl ArtifactStore {
                 }
                 Ok(Err(AppError::Lock { .. })) => {}
                 Ok(Err(error)) => {
-                    tracing::warn!(error.code = error.code(), error.detail = %error.detail(), "TF-IDF maintenance failed")
+                    tracing::warn!(error.code = error.code(), "TF-IDF maintenance failed")
                 }
-                Err(error) => tracing::error!(error = %error, "TF-IDF maintenance task failed"),
+                Err(_) => tracing::error!("TF-IDF maintenance task failed"),
             }
         }
     }
@@ -317,7 +323,7 @@ impl ArtifactStore {
             }
             Err(error) => {
                 self.set_state(State::Invalid(head.clone()))?;
-                tracing::warn!(generation = head.generation, error = %error, "TF-IDF file rejected");
+                tracing::warn!(generation = head.generation, category = ?error.kind(), "TF-IDF file rejected");
                 Ok(None)
             }
         }
@@ -404,7 +410,10 @@ impl ArtifactStore {
             Ok::<_, AppError>(())
         })();
         if let Err(error) = result {
-            tracing::warn!(error.code = error.code(), error.detail = %error.detail(), "could not clean old TF-IDF files");
+            tracing::warn!(
+                error.code = error.code(),
+                "could not clean old TF-IDF files"
+            );
         }
     }
 }

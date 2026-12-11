@@ -8,7 +8,10 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use arxide::cli::{Cli, Command, DbCommand, FeaturesCommand, FetchArgs, IndexCommand, MailCommand};
+use arxide::cli::{
+    Cli, Command, DbCommand, FeaturesCommand, FetchArgs, IndexCommand, MailCommand,
+    ThumbnailCommand,
+};
 use arxide::config::{Config, ConfigOverrides};
 use arxide::db::migrations::{self, MigrationStatus};
 use arxide::db::{self, Db, TaskLock, TaskLockKind, fts};
@@ -17,9 +20,9 @@ use arxide::ingest::{
     fetch,
     import::{self, ExportPackage, IdentityMap, ImportMode},
 };
-use arxide::logging;
 use arxide::recommend;
 use arxide::web::server;
+use arxide::{logging, mail, thumbs};
 use clap::Parser;
 use serde::Serialize;
 
@@ -29,11 +32,7 @@ fn main() -> ExitCode {
         Ok(code) => ExitCode::from(code),
         Err(err) => {
             eprintln!("error [{}]: {}", err.code(), err);
-            tracing::error!(
-                error.code = err.code(),
-                error.detail = %err.detail(),
-                "command failed"
-            );
+            tracing::error!(error.code = err.code(), "command failed");
             ExitCode::from(err.exit_code())
         }
     }
@@ -76,10 +75,35 @@ fn dispatch(command: &Command, config: &Arc<Config>) -> Result<u8> {
             FeaturesCommand::Build => build_features(config),
         },
         Command::Mail { command } => match command {
-            MailCommand::Digest { dry_run } => Err(AppError::not_implemented(format!(
-                "mail digest (dry_run={dry_run}) is implemented in phase 7"
-            ))),
+            MailCommand::Digest {
+                retry: Some(id), ..
+            } => {
+                let report = mail::retry(config, *id)?;
+                print_json(&report)?;
+                Ok(report.exit_code())
+            }
+            MailCommand::Digest {
+                dry_run,
+                from,
+                to,
+                retry: None,
+            } => {
+                let window = mail::Window::parse(from.as_deref(), to.as_deref())?;
+                let report = mail::digest(config, window, *dry_run)?;
+                print_json(&report)?;
+                Ok(report.exit_code())
+            }
         },
+        Command::Thumbs { command } => {
+            let (action, paper) = match command {
+                ThumbnailCommand::Build(paper) => (thumbs::Action::Build, paper),
+                ThumbnailCommand::Clean(paper) => (thumbs::Action::Clean, paper),
+                ThumbnailCommand::Rebuild(paper) => (thumbs::Action::Rebuild, paper),
+            };
+            let report = thumbs::manage(config, action, &paper.paper)?;
+            print_json(&report)?;
+            Ok(report.exit_code())
+        }
     }
 }
 
@@ -109,11 +133,14 @@ fn index(config: &Config, command: &IndexCommand) -> Result<u8> {
     match command {
         IndexCommand::Audit => {
             let report = fts::audit(&db)?;
+            fts::record_audit(&db, &report);
             print_json(&report)?;
             Ok(if report.is_clean() { 0 } else { 7 })
         }
         IndexCommand::Rebuild { paper } => {
-            print_json(&fts::rebuild(&db, paper.as_deref())?)?;
+            let report = fts::rebuild(&db, paper.as_deref())?;
+            fts::record_rebuild(&db, &report);
+            print_json(&report)?;
             Ok(0)
         }
     }
@@ -124,6 +151,7 @@ fn build_features(config: &Config) -> Result<u8> {
     db::ensure_required_directories(config)?;
     let db = Db::open(config)?;
     let report = recommend::build_features(&db, &config.data_dir)?;
+    tracing::info!(status = ?report.status, generation = report.generation, papers = report.papers, terms = report.terms, "TF-IDF build finished");
     print_json(&report)?;
     Ok(report.exit_code())
 }

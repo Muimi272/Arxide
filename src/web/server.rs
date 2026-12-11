@@ -12,6 +12,7 @@ use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 
+use crate::ai::pdf::ArxivPdf;
 use crate::ai::service::AiService;
 use crate::config::{Config, SecretPresenceEntry};
 use crate::db::{self, BlockingGate, Db, InstanceLock};
@@ -26,6 +27,7 @@ use super::{AppState, router_with_ai};
 pub struct Server {
     state: AppState,
     ai: AiService,
+    pdf: Arc<ArxivPdf>,
     listener: TcpListener,
     local_addr: SocketAddr,
 }
@@ -53,6 +55,22 @@ impl Server {
             let _lock = worker_lock;
             worker.run(worker_receiver).await;
         });
+        let mail_lock = self.state.instance_lock.clone();
+        let mail_config = self.state.config.clone();
+        let mail_db = self.state.db.clone();
+        let mail_stop = receiver.clone();
+        let mail_worker = tokio::spawn(async move {
+            let _lock = mail_lock;
+            crate::mail::run(mail_config, mail_db, mail_stop).await;
+        });
+        let thumbnail_lock = self.state.instance_lock.clone();
+        let thumbnail_config = self.state.config.clone();
+        let thumbnail_db = self.state.db.clone();
+        let thumbnail_stop = receiver.clone();
+        let thumbnail_worker = tokio::spawn(async move {
+            let _lock = thumbnail_lock;
+            crate::thumbs::run(thumbnail_config, thumbnail_db, self.pdf, thumbnail_stop).await;
+        });
         let maintenance = tokio::spawn(
             self.state
                 .recommendations
@@ -71,11 +89,17 @@ impl Server {
         })
         .await;
         let _ = stop.send(true);
-        if let Err(error) = maintenance.await {
-            tracing::error!(%error, "TF-IDF maintenance stopped unexpectedly");
+        if let Err(_error) = maintenance.await {
+            tracing::error!("TF-IDF maintenance stopped unexpectedly");
         }
         if ai_worker.await.is_err() {
             tracing::error!("AI worker stopped unexpectedly");
+        }
+        if mail_worker.await.is_err() {
+            tracing::error!("mail worker stopped unexpectedly");
+        }
+        if thumbnail_worker.await.is_err() {
+            tracing::error!("thumbnail worker stopped unexpectedly");
         }
         result.map_err(|err| AppError::internal(format!("http server failed: {err}")))
     }
@@ -101,7 +125,18 @@ pub async fn prepare(config: Arc<Config>) -> Result<Server> {
 
     let report = db.health()?;
     for detail in &report.details {
-        tracing::info!(detail = %detail, "startup health check");
+        let category = if detail.contains("FTS5") {
+            "fts5"
+        } else if detail.contains("foreign key") {
+            "foreign_keys"
+        } else if detail.contains("writable") {
+            "writable"
+        } else if detail.contains("schema") {
+            "schema"
+        } else {
+            "database"
+        };
+        tracing::info!(category, "startup health check");
     }
     report.ensure_healthy()?;
 
@@ -119,7 +154,8 @@ pub async fn prepare(config: Arc<Config>) -> Result<Server> {
         recommendations: RecommendationService::new(&config.data_dir),
         instance_lock: Some(Arc::new(lock)),
     };
-    let ai = AiService::new(state.config.clone(), state.db.clone());
+    let pdf = Arc::new(ArxivPdf::default());
+    let ai = AiService::with_pdf(state.config.clone(), state.db.clone(), pdf.clone());
 
     let listener = TcpListener::bind(config.bind_addr)
         .await
@@ -136,6 +172,7 @@ pub async fn prepare(config: Arc<Config>) -> Result<Server> {
     Ok(Server {
         state,
         ai,
+        pdf,
         listener,
         local_addr,
     })

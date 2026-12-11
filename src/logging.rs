@@ -6,6 +6,8 @@
 //! such as the `db import` reconciliation report. Startup logs report secret
 //! presence only and never print secret values, cookies or full user input.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt;
 use tracing_subscriber::prelude::*;
@@ -15,6 +17,25 @@ use crate::error::{AppError, Result};
 
 /// Maximum number of characters of user input that may appear in a log record.
 pub const MAX_LOG_INPUT_CHARS: usize = 64;
+
+static SQLITE_BUSY: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn record_sqlite_error(error: &rusqlite::Error) {
+    let Some(code) = error.sqlite_error_code() else {
+        return;
+    };
+    let category = match code {
+        rusqlite::ErrorCode::DatabaseBusy => "busy",
+        rusqlite::ErrorCode::DatabaseLocked => "locked",
+        _ => return,
+    };
+    SQLITE_BUSY.fetch_add(1, Ordering::Relaxed);
+    tracing::warn!(category, "SQLite contention surfaced");
+}
+
+pub(crate) fn sqlite_busy_count() -> u64 {
+    SQLITE_BUSY.load(Ordering::Relaxed)
+}
 
 /// Install the global `tracing` subscriber for `config`.
 pub fn init(config: &Config) -> Result<()> {
@@ -83,8 +104,6 @@ pub fn log_startup(config: &Config) {
         environment = %config.environment,
         preview_mode = config.enable_preview_mode,
         bind_addr = %config.bind_addr,
-        data_dir = %config.data_dir.display(),
-        database_path = %config.database_path.display(),
         db_pool_size = config.db_pool_size,
         log_format = %config.log_format,
         llm_enabled = config.llm_enabled,

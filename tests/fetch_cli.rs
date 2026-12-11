@@ -151,8 +151,8 @@ fn empty_and_clock_skew_reports_use_stdout_and_log_to_stderr() {
             "page_start": null, "retry_after_seconds": null}})
     );
     let logs = String::from_utf8(skew.stderr).unwrap();
-    assert!(logs.contains("round upper bound"));
-    assert!(logs.contains(pending_to));
+    assert!(logs.contains("clock_before_pending_window"));
+    assert!(!logs.contains(pending_to));
 }
 
 #[cfg(unix)]

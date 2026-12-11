@@ -27,6 +27,24 @@
   </nav>
   {% if !viewer.signed_in %}<p class="sign-in-hint"><a href="/profile">Sign in</a> to save this paper to a tag.</p>{% endif %}
   {% include "tag-editor.html" %}
+  {% if paper.thumbnail.is_some() || thumbnail_request %}
+  <section id="paper-thumbnail" class="detail-section" aria-labelledby="thumbnail-heading">
+    <h2 id="thumbnail-heading">PDF thumbnail</h2>
+    {% if let Some(url) = paper.thumbnail %}<img class="paper-thumbnail" src="{{ url }}" alt="" decoding="async">{% endif %}
+    {% if thumbnail_request %}
+      {% if thumbnail_state == "queued" %}<p role="status">Thumbnail queued. Refresh to check its progress.</p>
+      {% else if thumbnail_state == "running" %}<p role="status">Rendering the first page. Refresh to check its progress.</p>
+      {% else %}
+      {% if thumbnail_state == "failed" %}<p role="status">Thumbnail generation failed.</p>{% endif %}
+      <form action="/thumbnails" method="post">
+        <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+        <input type="hidden" name="paper_id" value="{{ paper.arxiv_id }}">
+        <button type="submit">{% if thumbnail_state == "failed" %}Retry thumbnail{% else if thumbnail_state == "ready" %}Check thumbnail{% else %}Generate thumbnail{% endif %}</button>
+      </form>
+      {% endif %}
+    {% endif %}
+  </section>
+  {% endif %}
   <section class="detail-section" aria-labelledby="abstract-heading">
     <h2 id="abstract-heading">Abstract</h2>
     <p class="paper-abstract">{{ paper.abstract_text }}</p>

@@ -320,7 +320,7 @@ fn validate_tag(tag: &str) -> Result<()> {
     Ok(())
 }
 
-fn signed_form_session(
+pub(super) fn signed_form_session(
     sessions: &SessionStore,
     headers: &HeaderMap,
     csrf: &str,

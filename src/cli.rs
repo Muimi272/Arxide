@@ -52,6 +52,11 @@ pub enum Command {
         #[command(subcommand)]
         command: MailCommand,
     },
+    /// Manage the optional PDF thumbnail cache.
+    Thumbs {
+        #[command(subcommand)]
+        command: ThumbnailCommand,
+    },
 }
 
 /// Arguments of `arxide fetch`.
@@ -127,10 +132,36 @@ pub enum FeaturesCommand {
 /// Subcommands of `arxide mail`.
 #[derive(Debug, Subcommand)]
 pub enum MailCommand {
-    /// Preview or send the optional recommendation digest.
+    /// Preview or queue the optional recommendation digest.
     Digest {
-        /// Only render the preview, never send mail.
-        #[arg(long)]
+        /// Render a local HTML preview for each eligible digest.
+        #[arg(long, conflicts_with = "retry")]
         dry_run: bool,
+        /// Inclusive RFC3339 UTC start of the recommendation window.
+        #[arg(long, requires = "to", conflicts_with = "retry", value_name = "UTC")]
+        from: Option<String>,
+        /// Exclusive RFC3339 UTC end of the recommendation window.
+        #[arg(long, requires = "from", conflicts_with = "retry", value_name = "UTC")]
+        to: Option<String>,
+        /// Requeue one delivery with a deterministic pre-transfer failure.
+        #[arg(long, value_parser = clap::value_parser!(i64).range(1..), value_name = "JOB_ID")]
+        retry: Option<i64>,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ThumbnailCommand {
+    /// Queue a preview of the current paper version.
+    Build(ThumbnailPaper),
+    /// Remove every cached version of a paper thumbnail.
+    Clean(ThumbnailPaper),
+    /// Remove cached versions and queue the current version again.
+    Rebuild(ThumbnailPaper),
+}
+
+#[derive(Debug, Args)]
+pub struct ThumbnailPaper {
+    /// Versionless arXiv ID.
+    #[arg(long, value_name = "ARXIV_ID")]
+    pub paper: String,
 }

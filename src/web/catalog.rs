@@ -208,6 +208,8 @@ struct DetailPage {
     return_to: String,
     max_tag_chars: usize,
     reading: super::ai::ReadingPanel,
+    thumbnail_request: bool,
+    thumbnail_state: &'static str,
     keywords: std::result::Result<Vec<KeywordWeight>, &'static str>,
 }
 
@@ -246,6 +248,7 @@ impl Viewer {
 }
 
 struct PaperCard {
+    paper_id: i64,
     arxiv_id: String,
     version: i64,
     title: String,
@@ -261,6 +264,7 @@ struct PaperCard {
     summary: String,
     similar: String,
     score: Option<f64>,
+    thumbnail: Option<String>,
 }
 
 impl PaperCard {
@@ -274,6 +278,7 @@ impl PaperCard {
         let detail = query_url("/inspect", &[("pid", paper.arxiv_id.as_str())])?;
         let similar = query_url("/", &[("rank", "pid"), ("pid", paper.arxiv_id.as_str())])?;
         Ok(Self {
+            paper_id: paper.paper_id,
             arxiv_id: paper.arxiv_id,
             version: paper.version,
             title: paper.title,
@@ -293,6 +298,7 @@ impl PaperCard {
             detail,
             similar,
             score: None,
+            thumbnail: None,
         })
     }
 }
@@ -333,72 +339,87 @@ fn list_page(
     viewport: CatalogOptions,
 ) -> Result<CatalogPage> {
     let options = viewport.options(session.user_id);
-    let (cards, has_next, tag_counts, recommendation) = match viewport.rank {
-        Rank::Search => {
-            let page = search::search(&state.db, &viewport.query.q, options)?;
-            let cards = page
-                .hits
-                .into_iter()
-                .map(|hit| {
-                    PaperCard::new(papers::PaperDetails {
-                        paper: hit.paper,
-                        associations: papers::PaperAssociations {
-                            authors: hit.authors,
-                            categories: hit.categories,
-                            tags: hit.tags,
-                        },
+    let (mut cards, has_next, tag_counts, recommendation): (Vec<PaperCard>, _, _, _) =
+        match viewport.rank {
+            Rank::Search => {
+                let page = search::search(&state.db, &viewport.query.q, options)?;
+                let cards = page
+                    .hits
+                    .into_iter()
+                    .map(|hit| {
+                        PaperCard::new(papers::PaperDetails {
+                            paper: hit.paper,
+                            associations: papers::PaperAssociations {
+                                authors: hit.authors,
+                                categories: hit.categories,
+                                tags: hit.tags,
+                            },
+                        })
                     })
-                })
-                .collect::<Result<_>>()?;
-            (
-                cards,
-                page.has_next,
-                catalog_tags(state, session)?,
-                Recommendation::default(),
-            )
-        }
-        Rank::Time | Rank::Random => {
-            let order = if viewport.rank == Rank::Time {
-                papers::SortOrder::Time
-            } else {
-                papers::SortOrder::Random {
-                    seed: viewport.seed,
+                    .collect::<Result<_>>()?;
+                (
+                    cards,
+                    page.has_next,
+                    catalog_tags(state, session)?,
+                    Recommendation::default(),
+                )
+            }
+            Rank::Time | Rank::Random => {
+                let order = if viewport.rank == Rank::Time {
+                    papers::SortOrder::Time
+                } else {
+                    papers::SortOrder::Random {
+                        seed: viewport.seed,
+                    }
+                };
+                let page = papers::list(&state.db, order, options)?;
+                let cards = page
+                    .papers
+                    .into_iter()
+                    .map(PaperCard::new)
+                    .collect::<Result<_>>()?;
+                (
+                    cards,
+                    page.has_next,
+                    catalog_tags(state, session)?,
+                    Recommendation::default(),
+                )
+            }
+            Rank::Tags | Rank::Paper => {
+                let source = if viewport.rank == Rank::Tags {
+                    RecommendationSource::Tags(&viewport.query.tags)
+                } else {
+                    RecommendationSource::Paper(&viewport.query.pid)
+                };
+                let mut page =
+                    state
+                        .recommendations
+                        .page(&state.db, source, viewport.svm_c, options)?;
+                let cards = std::mem::take(&mut page.papers)
+                    .into_iter()
+                    .map(|(details, score)| {
+                        let mut card = PaperCard::new(details)?;
+                        card.score = Some(score);
+                        Ok(card)
+                    })
+                    .collect::<Result<_>>()?;
+                (cards, page.has_next, std::mem::take(&mut page.tags), page)
+            }
+        };
+    if state.config.thumbs_enabled && !cards.is_empty() {
+        let ids: Vec<_> = cards.iter().map(|card| card.paper_id).collect();
+        if let Ok(ready) = state
+            .db
+            .read_snapshot(|connection| crate::thumbs::ready_for_page(connection, &ids))
+        {
+            for card in &mut cards {
+                if ready.contains(&(card.paper_id, card.version)) {
+                    card.thumbnail =
+                        Some(super::thumbnails::image_url(card.paper_id, card.version));
                 }
-            };
-            let page = papers::list(&state.db, order, options)?;
-            let cards = page
-                .papers
-                .into_iter()
-                .map(PaperCard::new)
-                .collect::<Result<_>>()?;
-            (
-                cards,
-                page.has_next,
-                catalog_tags(state, session)?,
-                Recommendation::default(),
-            )
+            }
         }
-        Rank::Tags | Rank::Paper => {
-            let source = if viewport.rank == Rank::Tags {
-                RecommendationSource::Tags(&viewport.query.tags)
-            } else {
-                RecommendationSource::Paper(&viewport.query.pid)
-            };
-            let mut page =
-                state
-                    .recommendations
-                    .page(&state.db, source, viewport.svm_c, options)?;
-            let cards = std::mem::take(&mut page.papers)
-                .into_iter()
-                .map(|(details, score)| {
-                    let mut card = PaperCard::new(details)?;
-                    card.score = Some(score);
-                    Ok(card)
-                })
-                .collect::<Result<_>>()?;
-            (cards, page.has_next, std::mem::take(&mut page.tags), page)
-        }
-    };
+    }
     let return_to = viewport.query.page_url(viewport.page)?;
     let next = viewport
         .page
@@ -454,15 +475,36 @@ pub(super) async fn inspect(
     let (page, cookie) = gate
         .run(move || {
             let session = state.resolve_session(&headers)?;
-            let (details, keywords) = state.db.read_snapshot(|connection| {
+            let (details, keywords, thumbnail_state) = state.db.read_snapshot(|connection| {
                 let details = papers::detail(connection, &query.pid, session.user_id)?
                     .ok_or_else(|| AppError::not_found("That arXiv paper is unavailable."))?;
                 let keywords = state
                     .recommendations
                     .keywords(connection, details.paper.paper_id)?;
-                Ok((details, keywords))
+                let thumbnail_state = if state.config.thumbs_enabled {
+                    crate::thumbs::status(connection, details.paper.paper_id, details.paper.version)
+                        .unwrap_or("missing")
+                } else {
+                    "missing"
+                };
+                Ok((details, keywords, thumbnail_state))
             })?;
-            let paper = PaperCard::new(details)?;
+            let mut paper = PaperCard::new(details)?;
+            let thumbnail_state = if thumbnail_state == "ready"
+                && crate::thumbs::read(&state.config, &state.db, paper.paper_id, paper.version)
+                    .ok()
+                    .flatten()
+                    .is_none()
+            {
+                "failed"
+            } else {
+                thumbnail_state
+            };
+            if thumbnail_state == "ready" {
+                paper.thumbnail = Some(super::thumbnails::image_url(paper.paper_id, paper.version));
+            }
+            let thumbnail_request =
+                session.user_id.is_some() && crate::thumbs::availability(&state.config) == "ready";
             let (reading, cookie) = super::ai::panel(&state, &headers, &session)?;
             Ok((
                 DetailPage {
@@ -471,6 +513,8 @@ pub(super) async fn inspect(
                     viewer: Viewer::from_session(&state, &session),
                     max_tag_chars: MAX_TAG_CHARS,
                     reading,
+                    thumbnail_request,
+                    thumbnail_state,
                     keywords: keywords.map_err(keyword_message),
                 },
                 cookie,

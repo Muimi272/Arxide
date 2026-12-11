@@ -1,6 +1,7 @@
 //! Shared execution for one preview advance or one backend worker attempt.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
@@ -28,16 +29,16 @@ struct Runtime {
     permits: Arc<Semaphore>,
     provider: Arc<dyn ProviderTransport>,
     pdf: Arc<dyn PaperText>,
+    heartbeat: AtomicI64,
 }
 
 impl AiService {
     pub fn new(config: Arc<Config>, db: Arc<Db>) -> Self {
-        Self::with_adapters(
-            config,
-            db,
-            Arc::new(HttpProvider),
-            Arc::new(ArxivPdf::default()),
-        )
+        Self::with_pdf(config, db, Arc::new(ArxivPdf::default()))
+    }
+
+    pub(crate) fn with_pdf(config: Arc<Config>, db: Arc<Db>, pdf: Arc<ArxivPdf>) -> Self {
+        Self::with_adapters(config, db, Arc::new(HttpProvider), pdf)
     }
 
     pub(crate) fn with_adapters(
@@ -55,12 +56,18 @@ impl AiService {
                 permits,
                 provider,
                 pdf,
+                heartbeat: AtomicI64::new(0),
             }),
         }
     }
 
     pub fn mode(&self) -> Mode {
         Mode::from_preview(self.inner.config.enable_preview_mode)
+    }
+
+    pub(crate) fn heartbeat(&self) -> Option<i64> {
+        let timestamp = self.inner.heartbeat.load(Ordering::Relaxed);
+        (timestamp != 0).then_some(timestamp)
     }
 
     pub fn try_permit(&self) -> Option<OwnedSemaphorePermit> {
@@ -124,9 +131,11 @@ impl AiService {
                     }
                 }
                 _ = metrics.tick() => {
-                    if let Ok(counts) = self.read(move |connection| worker::metrics(connection, mode, unix_now())).await {
+                    let now = unix_now();
+                    if let Ok(counts) = self.read(move |connection| worker::metrics(connection, mode, now)).await {
+                        self.inner.heartbeat.store(now, Ordering::Relaxed);
                         tracing::info!(mode = mode.as_str(), queued = counts.queued, running = counts.running,
-                            retry_wait = counts.retry_wait, utc_day_calls = counts.utc_day_calls, "AI queue metrics");
+                            retry_wait = counts.retry_wait, utc_day_calls = counts.utc_day_calls, heartbeat_at = now, "AI queue metrics");
                     }
                 }
                 _ = poll.tick(), if mode == Mode::Backend && self.inner.config.llm_enabled => {

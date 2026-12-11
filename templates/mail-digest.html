@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Arxide paper recommendations</title></head>
+<body style="color:#242424;font-family:system-ui,sans-serif;line-height:1.5">
+  <main style="max-width:40rem;margin:1.5rem auto;padding:0 1rem">
+    <h1 style="font-family:Georgia,serif;font-weight:normal">Arxide paper recommendations</h1>
+    <p><time datetime="{{ from }}">{{ from }}</time> to <time datetime="{{ to }}">{{ to }}</time></p>
+    <ol>
+      {% for paper in papers %}
+      <li style="margin:0.65rem 0"><a href="https://arxiv.org/abs/{{ paper.arxiv_id }}" style="color:#1b5670">{{ paper.title }}</a></li>
+      {% endfor %}
+    </ol>
+  </main>
+</body>
+</html>

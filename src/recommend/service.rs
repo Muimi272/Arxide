@@ -12,11 +12,17 @@ use tokio::sync::watch;
 use crate::db::accounts::{self, TagCount};
 use crate::db::papers::{self, PaperDetails, PaperPageOptions};
 use crate::db::{BlockingGate, Db};
+use crate::domain::paper::is_canonical_arxiv_id;
+use crate::domain::user::valid_email;
 use crate::{AppError, Result};
 
 use super::artifact::{ArtifactStore, Available, Head};
 use super::cache::{Key, ModelCache, Scope};
 use super::svm::{self, DISPLAY_FACTOR, FitStatus, Model, TermWeight};
+
+const DIGEST_C: f64 = 0.01;
+const DIGEST_LIMIT: usize = 20;
+const DIGEST_MIN_TAGGED: usize = 1;
 
 #[derive(Clone)]
 pub struct RecommendationService {
@@ -62,6 +68,47 @@ impl From<FitStatus> for Status {
     }
 }
 
+impl Status {
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::SignIn => "sign_in_required",
+            Self::SelectTags => "select_tags",
+            Self::SelectPaper => "select_paper",
+            Self::UnknownTags => "unknown_tags",
+            Self::MissingPaper => "missing_paper",
+            Self::Pending => "features_pending",
+            Self::InvalidArtifact => "invalid_artifact",
+            Self::EmptyCorpus => "empty_corpus",
+            Self::EmptyVocabulary => "empty_vocabulary",
+            Self::EmptyRow => "empty_row",
+            Self::NoPositiveSamples => "no_positive_samples",
+            Self::NoNegativeSamples => "no_negative_samples",
+            Self::InvalidC => "invalid_c",
+            Self::DidNotConverge => "did_not_converge",
+        }
+    }
+}
+
+#[derive(serde::Deserialize, Serialize)]
+pub(crate) struct DigestPaper {
+    pub arxiv_id: String,
+    pub title: String,
+}
+
+pub(crate) struct DigestSelection {
+    pub user_id: i64,
+    pub papers: Vec<DigestPaper>,
+}
+
+#[derive(Default)]
+pub(crate) struct Digests {
+    pub selections: Vec<DigestSelection>,
+    pub invalid_email: usize,
+    pub insufficient_tags: usize,
+    pub no_candidates: usize,
+    pub fit_failures: std::collections::BTreeMap<&'static str, usize>,
+}
+
 #[derive(Default)]
 pub(crate) struct Recommendation {
     pub papers: Vec<(PaperDetails, f64)>,
@@ -79,6 +126,15 @@ pub(crate) struct KeywordWeight {
     pub idf: f64,
 }
 
+#[derive(Serialize)]
+pub(crate) struct Diagnostics {
+    status: &'static str,
+    corpus_generation: i64,
+    format_version: Option<u32>,
+    cached_models: usize,
+    pending_models: usize,
+}
+
 impl RecommendationService {
     pub fn new(data_dir: &Path) -> Self {
         Self {
@@ -90,6 +146,103 @@ impl RecommendationService {
 
     pub(crate) async fn maintain(self, db: Arc<Db>, stop: watch::Receiver<bool>) {
         self.store.run(db, stop).await;
+    }
+
+    pub(crate) fn diagnostics(&self, connection: &Connection) -> Result<Diagnostics> {
+        let head = Head::read(connection)?;
+        let status = match self.store.get(&head)? {
+            Available::Ready(_) => "ready",
+            Available::Pending => "pending",
+            Available::Invalid => "invalid_artifact",
+        };
+        let (cached_models, pending_models) = self.cache.counts(head.generation)?;
+        Ok(Diagnostics {
+            status,
+            corpus_generation: head.generation,
+            format_version: head.pointer.map(|pointer| pointer.format_version),
+            cached_models,
+            pending_models,
+        })
+    }
+
+    /// Generate each recipient's digest against one generation and tag snapshot.
+    pub(crate) fn digests(
+        &self,
+        db: &Db,
+        from: i64,
+        to: i64,
+    ) -> Result<std::result::Result<Digests, Status>> {
+        db.read_dedicated_snapshot(|connection| {
+            let head = Head::read(connection)?;
+            let artifact = match self.store.load_snapshot(&head)? {
+                Available::Ready(artifact) => artifact,
+                Available::Pending => return Ok(Err(Status::Pending)),
+                Available::Invalid => return Ok(Err(Status::InvalidArtifact)),
+            };
+            let mut users = connection.prepare("SELECT user_id, email, tag_revision FROM users ORDER BY user_id")?;
+            let mut users = users.query([])?;
+            let mut digests = Digests::default();
+            while let Some(user) = users.next()? {
+                let email: Option<String> = user.get(1)?;
+                if !email.as_deref().is_some_and(valid_email) {
+                    digests.invalid_email += 1;
+                    continue;
+                }
+                let user_id: i64 = user.get(0)?;
+                let revision = user.get(2)?;
+                let tagged = digest_tags(connection, user_id)?;
+                if tagged.values().flatten().copied().collect::<HashSet<_>>().len() < DIGEST_MIN_TAGGED {
+                    digests.insufficient_tags += 1;
+                    continue;
+                }
+                let mut candidates = connection.prepare_cached(
+                    "SELECT p.paper_id FROM papers p WHERE p.updated_at >= ?1 AND p.updated_at < ?2
+                     AND NOT EXISTS (SELECT 1 FROM tagged_papers tp JOIN tags t ON t.tag_id = tp.tag_id
+                     WHERE tp.paper_id = p.paper_id AND t.user_id = ?3)",
+                )?;
+                let candidates = candidates.query_map(params![from, to, user_id], |row| row.get(0))?
+                    .collect::<rusqlite::Result<HashSet<i64>>>()?;
+                if candidates.is_empty() {
+                    digests.no_candidates += 1;
+                    continue;
+                }
+                let mut scores = HashMap::<i64, f64>::new();
+                for positives in tagged.into_values() {
+                    let key = Key {
+                        instance: head.instance.clone(), generation: head.generation,
+                        pointer: head.pointer.clone().expect("ready features have a pointer"),
+                        scope: Scope::User(user_id), tag_revision: revision, positives,
+                        c_bits: DIGEST_C.to_bits(),
+                    };
+                    match &*self.cache.get(key, &artifact)? {
+                        Ok(model) => {
+                            for paper in model.ranked.iter().filter(|paper| candidates.contains(&paper.paper_id)) {
+                                scores.entry(paper.paper_id).and_modify(|score| *score = score.max(paper.score))
+                                    .or_insert(paper.score);
+                            }
+                        }
+                        Err(status) => *digests.fit_failures.entry(Status::from(*status).code()).or_default() += 1,
+                    }
+                }
+                let mut scores: Vec<_> = scores.into_iter().collect();
+                scores.sort_unstable_by(|(a_id, a), (b_id, b)| b.total_cmp(a).then(b_id.cmp(a_id)));
+                let ids: Vec<_> = scores.iter().take(DIGEST_LIMIT).map(|(id, _)| *id).collect();
+                if ids.is_empty() {
+                    digests.no_candidates += 1;
+                    continue;
+                }
+                let papers = papers::details_for_ids(connection, None, &ids)?.into_iter()
+                    .filter(|details| is_canonical_arxiv_id(&details.paper.arxiv_id))
+                    .map(|details| DigestPaper { arxiv_id: details.paper.arxiv_id, title: details.paper.title })
+                    .collect::<Vec<_>>();
+                if papers.is_empty() {
+                    digests.no_candidates += 1;
+                } else {
+                    digests.selections.push(DigestSelection { user_id, papers });
+                }
+            }
+            Ok(Ok(digests))
+        })
     }
 
     pub(crate) fn page(
@@ -222,6 +375,22 @@ impl RecommendationService {
         weights.sort_unstable_by(|a, b| b.tfidf.total_cmp(&a.tfidf).then(a.text.cmp(&b.text)));
         Ok(Ok(weights))
     }
+}
+
+fn digest_tags(
+    connection: &Connection,
+    user_id: i64,
+) -> Result<std::collections::BTreeMap<i64, Vec<i64>>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT t.tag_id, tp.paper_id FROM tags t JOIN tagged_papers tp ON tp.tag_id = t.tag_id
+         WHERE t.user_id = ?1 ORDER BY t.tag_id, tp.paper_id",
+    )?;
+    let mut groups = std::collections::BTreeMap::<i64, Vec<i64>>::new();
+    let mut rows = statement.query([user_id])?;
+    while let Some(row) = rows.next()? {
+        groups.entry(row.get(0)?).or_default().push(row.get(1)?);
+    }
+    Ok(groups)
 }
 
 struct SelectedTags {

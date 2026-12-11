@@ -9,10 +9,10 @@
 
 ## 决定
 
-- provider 为通用 SMTP，支持 STARTTLS，凭据来自配置层（`MAIL_SMTP_HOST`、`MAIL_SMTP_PORT`、`MAIL_SMTP_USERNAME`、`MAIL_SMTP_PASSWORD`、`MAIL_FROM`）。未配置时邮件功能整体停用，核心运行不受影响。
-- 推荐逻辑沿用上游结构：按用户每个标签训练标签 SVM（`C=0.01`、类别平衡），排除该用户任意标签中已有的论文，按时间窗口过滤，多标签按论文取最大分数合并后取前 N。
-- `arxide mail digest --dry-run` 只渲染模板并输出预览，不建立外部连接。
-- 发送任务以 `(user_id, 窗口起点, 窗口终点)` 为幂等键，已成功的任务不重发；失败任务可单独重试。
+- provider 为 `lettre` Tokio/rustls SMTP，支持 mandatory STARTTLS 与认证，凭据来自配置层（`MAIL_SMTP_HOST`、`MAIL_SMTP_PORT`、`MAIL_SMTP_USERNAME`、`MAIL_SMTP_PASSWORD`、`MAIL_FROM`）。连接及传输各有有限超时，限制并发为一个。未配置或 `MAIL_ENABLED=false` 时，邮件发送队列停止领取且核心运行不受影响。
+- 推荐逻辑沿用上游结构：读取同代 TF-IDF 工件并使用生产标签拟合缓存。每个用户非空标签独立训练 SVM（`C=0.01`、类别平衡），先过滤 `[from,to)` 时间窗，再排除该用户任意标签中已有的论文。多标签按论文取最高分，以评分和 `paper_id` 降序稳定排序后取前 20。用户至少有一篇不同已标记论文，邮箱须符合账户已有校验。
+- `arxide mail digest --dry-run [--from UTC --to UTC]` 可没有 SMTP 配置，使用只读数据库生成序号对应的 Askama HTML 预览。缺省时间窗锚定 UTC 日期，取最近三个完整自然日，不连接外网、写任务或输出收件人。
+- 发送任务以 `(user_id, 窗口起点, 窗口终点)` 为唯一键。事务内写入 `sending`、attempt 与租约，事务外检查租约再连接 SMTP。开始提交 message body 前的明确 SMTP permanent/transient 拒绝归为 `failed`，只允许管理员或 cron 以 `--retry job_id` 指定重试。超时、断线或不明 SMTP 响应一律进入 `unknown`，成功与未知均不允许该入口重发。租约回收将旧发送标为未知，旧尝试不能更新结果。
 - 日志与指标只记录任务状态、错误类别与脱敏标识，不写完整邮箱地址、provider 密钥或邮件正文。
 
 ## 替代方案

@@ -354,6 +354,8 @@ pub struct Config {
     pub mail_from: Option<String>,
     /// Whether optional thumbnail generation is enabled.
     pub thumbs_enabled: bool,
+    /// Administrator-provided absolute path to `pdftoppm`.
+    pub thumbs_pdftoppm: Option<PathBuf>,
     /// `tracing` filter directive, from `RUST_LOG`.
     pub rust_log: String,
     /// Log record encoding.
@@ -516,11 +518,14 @@ impl Config {
                 .number("ARXIV_MIN_INTERVAL_MS", DEFAULT_ARXIV_MIN_INTERVAL_MS)?,
             mail_enabled: source.bool("MAIL_ENABLED", false)?,
             mail_smtp_host: source.optional("MAIL_SMTP_HOST"),
-            mail_smtp_port: source.number("MAIL_SMTP_PORT", DEFAULT_MAIL_SMTP_PORT)?,
+            mail_smtp_port: source
+                .number("MAIL_SMTP_PORT", DEFAULT_MAIL_SMTP_PORT)
+                .unwrap_or(0),
             mail_smtp_username: source.optional("MAIL_SMTP_USERNAME"),
             mail_smtp_password: source.optional("MAIL_SMTP_PASSWORD").map(SecretString::new),
             mail_from: source.optional("MAIL_FROM"),
             thumbs_enabled: source.bool("THUMBS_ENABLED", false)?,
+            thumbs_pdftoppm: source.optional("THUMBS_PDFTOPPM").map(PathBuf::from),
             rust_log,
             log_format,
             db_pool_size,

@@ -94,6 +94,7 @@
           {% include "paper-categories.html" %}
         </div>
         <h2><a href="{{ paper.detail }}">{{ paper.title }}</a></h2>
+        {% if let Some(url) = paper.thumbnail %}<img class="paper-thumbnail" src="{{ url }}" alt="" loading="lazy" decoding="async">{% endif %}
         {% if !paper.authors.is_empty() %}<p class="authors">{{ paper.authors }}</p>{% endif %}
         <p class="paper-abstract">{{ paper.abstract_text }}</p>
         <div class="paper-links">

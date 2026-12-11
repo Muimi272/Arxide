@@ -7,8 +7,10 @@
 mod account;
 mod ai;
 mod catalog;
+mod diagnostics;
 pub mod server;
 pub mod session;
+mod thumbnails;
 mod views;
 
 use std::collections::BTreeMap;
@@ -168,12 +170,15 @@ pub(super) fn router_with_ai(state: AppState, service: AiService) -> Router {
         .route("/profile", get(account::profile))
         .route("/stats", get(catalog::stats))
         .route("/about", get(catalog::about))
+        .route("/thumbnails", post(thumbnails::generate))
+        .route("/thumbnails/{id}/{image}", get(thumbnails::image))
         .route("/login", post(account::login))
         .route("/logout", post(account::logout))
         .route("/register_email", post(account::update_email))
         .route("/add", post(account::add_tag))
         .route("/sub", post(account::remove_tagged_paper))
         .route("/del", post(account::delete_tag))
+        .merge(diagnostics::routes(state.clone(), service.clone()))
         .merge(ai::routes(state.clone(), service))
         .route("/static/{*path}", get(static_asset))
         .fallback(not_found)
@@ -299,7 +304,7 @@ async fn response_headers(request: Request, next: Next) -> Response {
     );
     response.headers_mut().insert(
         header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static("default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
+        HeaderValue::from_static("default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
     );
     response
 }

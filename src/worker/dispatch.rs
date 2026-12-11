@@ -151,11 +151,37 @@ fn usage(connection: &Connection, day: i64, scope: &str, owner: &str) -> Result<
     Ok(count as u64)
 }
 
+#[derive(serde::Serialize)]
 pub(crate) struct QueueMetrics {
     pub queued: u64,
     pub running: u64,
     pub retry_wait: u64,
     pub utc_day_calls: u64,
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct AttemptMetrics {
+    pub completed: i64,
+    pub retries: i64,
+    pub provider_errors: i64,
+    pub invalid_credentials: i64,
+    pub unknown: i64,
+}
+
+pub(crate) fn attempt_metrics(
+    connection: &Connection,
+    mode: Mode,
+    since: i64,
+) -> Result<AttemptMetrics> {
+    Ok(connection.query_row(
+        "SELECT count(*), count(*) FILTER (WHERE a.outcome = 'retry_wait'),
+            count(*) FILTER (WHERE a.error_code IN ('provider_error', 'provider_timeout', 'provider_unavailable', 'rate_limited')),
+            count(*) FILTER (WHERE a.error_code = 'invalid_api_key'), count(*) FILTER (WHERE a.outcome = 'result_unknown')
+         FROM ai_job_attempts a JOIN jobs j ON j.job_id = a.job_id WHERE a.finished_at >= ?1
+            AND j.mode = ?2 AND j.kind = 'ai_reading'",
+        params![since, mode.as_str()], |row| Ok(AttemptMetrics { completed: row.get(0)?, retries: row.get(1)?,
+            provider_errors: row.get(2)?, invalid_credentials: row.get(3)?, unknown: row.get(4)? }),
+    )?)
 }
 
 pub(crate) fn metrics(connection: &Connection, mode: Mode, now: i64) -> Result<QueueMetrics> {

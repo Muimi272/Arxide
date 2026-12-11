@@ -27,6 +27,10 @@ fn every_command_renders_help() {
         vec!["features", "build"],
         vec!["mail"],
         vec!["mail", "digest"],
+        vec!["thumbs"],
+        vec!["thumbs", "build"],
+        vec!["thumbs", "clean"],
+        vec!["thumbs", "rebuild"],
     ] {
         let mut command = Cli::command();
         for name in &path {
@@ -172,7 +176,7 @@ fn the_documented_subcommand_surface_parses() {
             .expect("mail digest")
             .command,
         Command::Mail {
-            command: MailCommand::Digest { dry_run: true }
+            command: MailCommand::Digest { dry_run: true, .. }
         }
     ));
 }

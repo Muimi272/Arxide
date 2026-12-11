@@ -195,8 +195,12 @@ impl<T: Transport> Requester<T> {
                     detail,
                 ));
             };
-            tracing::warn!(attempt = attempt + 1, delay_seconds = delay, page_start = request.start,
-                error = %detail, "retrying arXiv request");
+            tracing::warn!(
+                attempt = attempt + 1,
+                delay_seconds = delay,
+                page_start = request.start,
+                "retrying arXiv request"
+            );
             cancel.wait(Duration::from_secs(delay)).await?;
         }
         unreachable!("last arXiv attempt has no retry budget")

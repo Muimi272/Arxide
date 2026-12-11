@@ -81,6 +81,7 @@ impl AppError {
 
     /// Build a database error with the operation that failed.
     pub fn database(message: impl Into<String>, source: rusqlite::Error) -> Self {
+        crate::logging::record_sqlite_error(&source);
         Self::Database {
             message: message.into(),
             source,

@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::domain::paper::is_canonical_arxiv_id;
 use crate::{AppError, Result};
 
-use super::Db;
+use super::{Db, unix_now};
 
 const SAMPLE_LIMIT: usize = 20;
 const INSERT_DOCUMENT: &str = "INSERT INTO paper_fts (rowid, title, authors, abstract, categories) VALUES (?1, ?2, ?3, ?4, ?5)";
@@ -51,6 +51,90 @@ pub struct RebuildReport<'a> {
 /// Audit the index and roll back the write transaction used by `integrity-check`.
 pub fn audit(db: &Db) -> Result<AuditReport> {
     db.inspect_writer(audit_connection)
+}
+
+/// Publish last-successful audit diagnostics after the audit transaction rolls back.
+pub fn record_audit(db: &Db, report: &AuditReport) {
+    let differences = report
+        .missing_in_fts
+        .saturating_add(report.extra_in_fts)
+        .saturating_add(report.content_mismatch);
+    tracing::info!(
+        state = report.status,
+        integrity = report.integrity_check,
+        differences,
+        "FTS audit finished"
+    );
+    let state = if report.is_clean() {
+        "clean"
+    } else {
+        "differences"
+    };
+    record_operation(db, "audit", state, differences, "all");
+}
+
+/// Publish diagnostics independently of the already committed rebuild.
+pub fn record_rebuild(db: &Db, report: &RebuildReport<'_>) {
+    tracing::info!(
+        state = report.status,
+        scope = report.scope,
+        rebuilt = report.rebuilt_rows,
+        "FTS rebuild finished"
+    );
+    record_operation(
+        db,
+        "rebuild",
+        report.status,
+        report.rebuilt_rows,
+        report.scope,
+    );
+}
+
+fn record_operation(db: &Db, name: &str, state: &str, affected: u64, scope: &str) {
+    let result = db.write_tx(|connection| {
+        connection.execute(
+            "INSERT INTO fts_operations (operation, state, completed_at, affected, scope) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (operation) DO UPDATE SET state = excluded.state, completed_at = excluded.completed_at,
+                affected = excluded.affected, scope = excluded.scope",
+            params![name, state, unix_now(), i64::try_from(affected).unwrap_or(i64::MAX), scope],
+        )?;
+        Ok(())
+    });
+    if let Err(error) = result {
+        tracing::warn!(
+            operation = name,
+            code = error.code(),
+            "FTS diagnostics could not be saved"
+        );
+    }
+}
+
+#[derive(Serialize)]
+pub(crate) struct OperationStatus {
+    pub state: String,
+    pub completed_at: i64,
+    pub affected: i64,
+    pub scope: String,
+}
+
+pub(crate) fn last_operation(
+    connection: &Connection,
+    name: &str,
+) -> Result<Option<OperationStatus>> {
+    Ok(connection
+        .query_row(
+            "SELECT state, completed_at, affected, scope FROM fts_operations WHERE operation = ?1",
+            [name],
+            |row| {
+                Ok(OperationStatus {
+                    state: row.get(0)?,
+                    completed_at: row.get(1)?,
+                    affected: row.get(2)?,
+                    scope: row.get(3)?,
+                })
+            },
+        )
+        .optional()?)
 }
 
 /// Validate the optional versionless identifier accepted by `index rebuild`.

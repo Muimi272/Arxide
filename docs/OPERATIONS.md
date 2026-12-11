@@ -1,0 +1,78 @@
+# Arxide 运维
+
+## 可选服务配置
+
+完整环境变量列在仓库根目录的 [.env.example](../.env.example)。改动配置前保留已经存在的密钥和白名单设置。邮件与缩略图默认停用。
+
+| 配置 | 默认值 | 用途 |
+| --- | --- | --- |
+| `MAIL_ENABLED` | `false` | 关闭邮件领取与投递，不影响 Web、抓取或推荐 |
+| `MAIL_SMTP_HOST` / `MAIL_SMTP_PORT` | 空 / `587` | SMTP 主机与端口。连接必须支持 STARTTLS，证书按操作系统 webpki 公共根验证 |
+| `MAIL_SMTP_USERNAME` / `MAIL_SMTP_PASSWORD` | 空 | STARTTLS 后认证 |
+| `MAIL_FROM` | 空 | 可通过既有邮箱校验的发件人 |
+| `THUMBS_ENABLED` | `false` | 启用明确触发的缩略图任务 |
+| `THUMBS_PDFTOPPM` | 空 | 本机 Poppler `pdftoppm` 可执行文件的绝对路径 |
+
+邮件设置缺少任一必要字段时，core 仍启动，诊断及队列命令报告 `smtp_unconfigured`。`arxide mail digest --dry-run` 可在未配置 SMTP 时读取本机推荐工件并渲染 Askama HTML。它不入队、不建立网络连接，不在报告中写入收件人地址。渲染需要已构建且与语料代次一致的 `data/features/` 工件。无效或缺失工件可运行 `arxide features build` 重建。
+
+SMTP 运维凭据由部署环境注入，`.env` 文件只存于受控主机。web worker 仅在 `MAIL_ENABLED=true` 且设置完整时领取任务。发生发送结果不明时需通过 SMTP 提供方的投递审计确定是否收到邮件，程序不会自动重试。`arxide mail digest --retry <job_id>` 只接受确定失败的任务。成功或 unknown 状态需人工查清后再按业务流程安排后续窗口。
+
+缩略图生成依赖本机 `pdftoppm`，但应用不会从 `PATH` 猜测程序，也不会把部署凭据转交给 renderer。绝对路径只配置到受管理员控制的 `.exe` 或可执行二进制。版本化 PNG 位于 `DATA_DIR/thumbs/<arxiv-id-sha256>/<version>.png`。论文页只显示已经验证且对应数据库当前版本的缓存。显式生成入口是登录用户在论文详情发起的 CSRF 保护操作。任务以一页、最长边 320 px、图像 1 MiB、原始 PDF 25 MiB、40 页和 10 秒 renderer 时间为边界。
+
+```text
+arxide thumbs build --paper 2401.00001
+arxide thumbs rebuild --paper hep-th/9901001
+arxide thumbs clean --paper hep-th/9901001
+```
+
+`build` 与 `rebuild` 仅入队，web worker 执行下载和渲染。`clean` 同时移除该规范 ID 的所有版本。缓存损坏时论文文本仍可浏览，详情提供明确重试按钮。数据目录只包含应用管理的功能子目录，不要把未校验的文件链接进缓存。
+
+## 数据、迁移与恢复
+
+阶段 7 数据库 schema 为 v7。升级先暂停服务写入，再运行 `arxide db migrate`，以 `arxide db migrate --check` 核对。`serve` 持有 `DATA_DIR/arxide.lock` 和 SQLite 同目录的 `<数据库文件名>.serve.lock`，确保两个不同数据目录指向同一 SQLite 文件时也只能启动一个写服务。
+
+同一个实例通常会有以下数据。
+
+| 位置 | 内容 | 备份与恢复行为 |
+| --- | --- | --- |
+| `DATABASE_PATH` 与其 SQLite WAL | 论文、会话、邮箱、任务、投稿与摘要快照、AI 结果及加密 provider 密文 | 使用 SQLite Backup API 建立一致快照。不要单独复制活动数据库文件 |
+| `DATA_DIR/features/` | 按语料代次校验的 TF-IDF 工件 | 可由论文和标签输入重建，建议记录校验值与代次 |
+| `DATA_DIR/thumbs/` | PDF 派生 PNG | 可删除或按论文重建 |
+| `SESSION_SECRET` | 签名会话密钥 | 通过部署 secret 管理恢复 |
+| `LLM_MASTER_KEY` 与历史密钥版本 | AES-256-GCM 后端 Base URL 和 API key 密文 | 与数据库快照一同恢复，并保留密文中每个 `LLM_MASTER_KEY_VERSION`。历史 key 使用 `LLM_MASTER_KEY_HISTORY=版本=密钥,...` |
+| SMTP 环境密钥 | 邮件认证 | 独立于数据库，单独备份并按部署策略轮换 |
+
+备份必须使用 WORKFLOW 第 7 节的 SQLite Backup API 快照步骤，并记录快照 SHA-256、schema 版本和派生工件代次。恢复时将数据库放入新目录，保留原库副本，运行 `arxide db migrate --check`，逐步检查 `PRAGMA foreign_key_check`、论文和用户/标签计数、FTS 审计，然后执行 `arxide features build` 重建当前特征工件。标签与论文数据仍在数据库，因此 SVM 模型可重拟合。缩略图按需求重建。恢复后确认所需 LLM 历史密钥版本可解密设置，并检查受信任管理员页面 `/health/diagnostics`。
+
+两个数据库实例的恢复目录不要同时启用写服务。备份恢复和主密钥回滚流程遵循 [WORKFLOW 第 7 节](WORKFLOW.md#7-sqlite-migration-与数据导入) 和 [回滚及事件处理](WORKFLOW.md#10-回滚监控与事件处理)。
+
+## 邮件与 API 配额
+
+默认邮件窗从今天 UTC 零点向前取三个完整日，写作半开 `[from,to)`。调度系统每天调用 `arxide mail digest` 时任务键为用户和 UTC 窗口，重跑相同日期不重复排队。自定义日期须一起提供且使用整秒 UTC RFC3339。
+
+```text
+arxide mail digest --from 2026-12-01T00:00:00Z --to 2026-12-04T00:00:00Z
+arxide mail digest --retry 42
+```
+
+后端 LLM 使用 `LLM_DAILY_CALL_LIMIT`、`LLM_OWNER_DAILY_CALL_LIMIT` 和 `LLM_MAX_CONCURRENCY` 控制实例、用户与并发上限，默认为每日 200 次、每用户 20 次和并发 2。过度长的 PDF、节选及请求有各自固定体积上限。仅成功到达 provider 派发阶段的调用计入用量表。缩略图并发上限为 1，不对全文请求调用模型。
+
+## 诊断、日志与故障排查
+
+健康探针 `/health/live` 适合进程存活检查，`/health/ready` 检查数据库和 FTS 启动条件。受信任实例管理员登录后可用 `GET /health/diagnostics` 查看当前模式下的抓取状态和最后成功时间、FTS 审计/重建状态、SQLite busy/locked 次数、TF-IDF 工件和拟合状态、过去 24 小时 AI 尝试与队列、mail 队列及 thumbnail 队列。该端点只读，匿名用户和非管理员得到一致的 not-found 响应。结果不包含文件路径、上游分类完整来源、用户名、邮箱、论文内容或部署密钥。
+
+用 `RUST_LOG=info,arxide=info` 保留固定状态与错误类别，使用 `ARXIDE_LOG_FORMAT=json` 得到结构化日志。抓取报告仍包含 CLI 需要的分页统计，但错误日志不会写 HTTP 原始响应、请求 URL、邮箱、AI 输入或 provider secret。不要为了调试直接提升 `reqwest`、SMTP、hyper、rustls 和 PDF parser 依赖的 trace 日志。
+
+| 现象 | 检查 |
+| --- | --- |
+| 邮件报告 `disabled` | 检查 `MAIL_ENABLED` |
+| 邮件报告 `smtp_unconfigured` | 核对 host、端口、认证账号、密码和 sender 地址。不能提供 STARTTLS 的服务器不可使用 |
+| 投递 `unknown` | 不重复排队，先在 SMTP 服务查收件人与时间，再决定是否发起新业务窗口 |
+| 预览提示 `features_pending` 或 `invalid_artifact` | 用当前论文库执行 `arxide features build`，确认 `DATA_DIR/features` 由服务账号读写 |
+| 缩略图 `renderer_unconfigured` | 确认开关开启并设置绝对 `THUMBS_PDFTOPPM` 路径。非标准输入 PDF 或 renderer 失败时详情可重试 |
+| 缩略图持续失败或图片 404 | 检查 `GET /health/diagnostics` 的固定状态与数据目录空间，再用 `arxide thumbs rebuild --paper <ID>` 重建 |
+| AI 队列增长、provider 错误或无效 key | 检查管理员诊断的固定模式计数、尝试错误类别与实例 heartbeat。在管理员设置页验证配置版本。用量计数按 UTC 日期滚动 |
+| SQLite busy/locked 增长 | 检查并发运维写入和队列积压。保留 WAL、busy timeout 和实例锁，避免在运行中直接操作数据库 |
+| FTS 诊断存在 differences | 留存一致快照，再运行 `arxide index rebuild` 并使用 `arxide index audit` 验证 |
+
+故障处置先保留原始库一致快照和发布 artifact，确认诊断与日志不包含凭据后再修复。发生密钥暴露疑虑时关闭相应入口并轮换独立部署密钥。需要恢复旧版时使用与旧版支持的 schema 一致快照，不要在被更新 schema 改写的库上直接降级二进制。

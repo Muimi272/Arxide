@@ -70,12 +70,40 @@ impl Flight {
 impl ModelCache {
     pub fn get(&self, key: Key, artifact: &Artifact) -> Result<Arc<Fit>> {
         self.get_or_fit(key, |key| {
-            Ok(svm::fit(
+            let began = std::time::Instant::now();
+            let fit = svm::fit(
                 &artifact.features,
                 &key.positives,
                 f64::from_bits(key.c_bits),
-            ))
+            );
+            let status = fit
+                .as_ref()
+                .err()
+                .map(|status| super::service::Status::from(*status).code())
+                .unwrap_or("converged");
+            tracing::info!(
+                status,
+                generation = key.generation,
+                elapsed_ms = began.elapsed().as_millis(),
+                "SVM fit finished"
+            );
+            Ok(fit)
         })
+    }
+
+    pub fn counts(&self, generation: i64) -> Result<(usize, usize)> {
+        let entries = lock(&self.entries)?;
+        let ready = entries
+            .ready
+            .iter()
+            .filter(|(key, result)| key.generation == generation && result.is_ok())
+            .count();
+        let fitting = entries
+            .in_flight
+            .keys()
+            .filter(|key| key.generation == generation)
+            .count();
+        Ok((ready, fitting))
     }
 
     fn get_or_fit(&self, key: Key, run: impl FnOnce(&Key) -> Result<Fit>) -> Result<Arc<Fit>> {

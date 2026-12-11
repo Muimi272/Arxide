@@ -55,7 +55,7 @@ cargo run --locked -- serve
 
 ## LLM 运行模式（阶段 6）
 
-从阶段 5 升级时，先在维护窗口执行 `arxide db migrate` 应用迁移 `0006_ai_reading.sql`。`serve` 持有数据目录和数据库的两个实例锁。给同一数据库切换模式时，先停服，再用新配置启动。启动时取消另一模式的未完成任务，各模式的已有结果仍由原所有者在对应模式下读取。
+从阶段 5 升级时，先在维护窗口执行 `arxide db migrate` 应用迁移。`serve` 持有数据目录和数据库的两个实例锁。给同一数据库切换模式时，先停服，再用新配置启动。启动时取消另一模式的未完成任务，各模式的已有结果仍由原所有者在对应模式下读取。
 
 - `EnablePreviewMode=false` 为默认值。设置 `LLM_MASTER_KEY` 和 `LLM_ALLOWED_HOSTS` 后，管理员从 `/profile` 打开 `/settings/llm`，填写 Base URL、API key 和模型。保存会生成一版 AES-256-GCM 加密配置。使用 `LLM_MASTER_KEY_VERSION` 和 `LLM_MASTER_KEY_HISTORY` 轮换主密钥，保留已保存配置所需的版本。登录用户可从论文详情提交任务并查看进度。相同输入和配置版本的任务复用通过校验的结果。[加密存储](docs/adr/0008-aead-credential-storage.md)
 - `EnablePreviewMode=true` 时，部署方通过 `PREVIEW_ALLOWED_HOSTS` 配置允许的 HTTPS 主机。访客或登录用户在论文详情填写 Base URL、API key 和模型。每次推进使用本次请求的凭据。浏览器刷新后可通过历史任务恢复进度，需重新填入凭据才能继续。默认预览任务及结果在创建后 24 小时过期。公开部署使用 HTTPS，代理、应用和 APM 禁用推进请求体及出站凭据采集。[预览模式](docs/adr/0007-preview-credentials.md)
@@ -63,6 +63,12 @@ cargo run --locked -- serve
 默认输出格式为严格 JSON Schema。可在设置或预览表单显式选择 **JSON prompt**，两种格式共用输出校验。界面显示论文版本和实际使用的全文、节选或原始摘要。登录用户可保存自己的主题修订。浏览器按 `Retry-After` 继续允许重试的任务。认证失败终止任务，结果未知时页面会提示重新发起可能重复计费。每日调用与并发上限见配置样例。[接口契约](docs/DEVELOPMENT_PLAN.md#api-契约) · [配置样例](.env.example)
 
 使用 `LLM_ENABLED=false` 可关闭 AI 入口。LLM 缺少凭据、禁用或故障时，论文浏览、用户标签、FTS 搜索与 TF-IDF + SVM 推荐照常可用。
+
+## 邮件、缩略图与诊断
+
+默认关闭的邮件使用 SMTP STARTTLS。配置 `MAIL_ENABLED`、`MAIL_SMTP_HOST`、`MAIL_SMTP_USERNAME`、`MAIL_SMTP_PASSWORD` 和 `MAIL_FROM` 后，web worker 会从持久队列投递。`arxide mail digest --dry-run` 不需 SMTP 且不会发送或入队。默认邮件窗是最近三个完整 UTC 日。SMTP 结果不明时不会盲目重试。完整的密钥保护、schema v7 迁移、快照恢复和故障排查步骤见[运维说明](docs/OPERATIONS.md)。
+
+按需缩略图需要 `THUMBS_ENABLED=true` 及 `THUMBS_PDFTOPPM` 指向受控 Poppler 可执行文件。登录用户可从论文详情明确排入首页面缩略图。服务检查当前论文版本的缓存，缺失或损坏图片不会影响论文文本。管理员的运营视图位于 `/health/diagnostics`。
 
 ## 上游项目
 

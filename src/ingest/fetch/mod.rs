@@ -12,7 +12,7 @@ use std::sync::{
 };
 use std::time::{Duration, SystemTime};
 
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Serialize, Serializer};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use tokio::sync::Notify;
@@ -416,7 +416,7 @@ async fn run<T: Transport>(
     } else {
         "incremental"
     };
-    tracing::info!(mode, source = %options.source, "starting arXiv fetch");
+    tracing::info!(mode, "starting arXiv fetch");
     let mut round = Round {
         db,
         options,
@@ -470,6 +470,7 @@ async fn run<T: Transport>(
         }
     };
     tracing::info!(
+        mode,
         status,
         inserted = round.counts.inserted,
         updated = round.counts.updated,
@@ -504,9 +505,47 @@ fn log_stop(stop: &Stop) {
     }
 }
 
-fn log_failure(error: &FetchError, detail: &str) {
-    tracing::error!(error.code = error.code, error.detail = %detail, window = ?error.window,
+fn log_failure(error: &FetchError, _detail: &str) {
+    tracing::error!(error.code = error.code, window = ?error.window,
         page_start = ?error.page_start, retry_after_seconds = ?error.retry_after_seconds, "arXiv fetch failed");
+}
+
+#[derive(Serialize)]
+pub(crate) struct Diagnostics {
+    state: &'static str,
+    last_success_at: Option<i64>,
+    updated_at: Option<i64>,
+    pending_window: bool,
+}
+
+pub(crate) fn diagnostics(connection: &Connection, categories: &[String]) -> Result<Diagnostics> {
+    let mut diagnostics = Diagnostics {
+        state: "never_run",
+        last_success_at: None,
+        updated_at: None,
+        pending_window: false,
+    };
+    let Ok(options) = Options::parse(categories, None, None, SystemTime::now()) else {
+        diagnostics.state = "invalid_configuration";
+        return Ok(diagnostics);
+    };
+    let row = connection.query_row(
+        "SELECT state, last_success_at, updated_at, pending_window_start IS NOT NULL FROM ingest_state WHERE source = ?1",
+        [options.source], |row| Ok((row.get::<_, String>(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+    ).optional()?;
+    if let Some((state, last_success_at, updated_at, pending_window)) = row {
+        diagnostics.state = match state.as_str() {
+            "idle" => "idle",
+            "running" => "running",
+            "failed" => "failed",
+            "cancelled" => "cancelled",
+            _ => "unknown",
+        };
+        diagnostics.last_success_at = last_success_at;
+        diagnostics.updated_at = updated_at;
+        diagnostics.pending_window = pending_window;
+    }
+    Ok(diagnostics)
 }
 
 #[derive(Clone, Copy)]

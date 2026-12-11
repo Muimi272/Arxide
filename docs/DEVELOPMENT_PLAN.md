@@ -85,7 +85,13 @@ HTTP handler 验证请求后调用领域服务。SQLite 查询使用参数绑定
 | `arxide index audit` | 校验 FTS 文档与关系表的一致性，输出 JSON。通过退出 `0`，发现差异退出 `7` |
 | `arxide index rebuild [--paper <arXiv ID>]` | 按源表原子重建全库或指定论文的 FTS 文档，输出 JSON。成功退出 `0`，规范论文 ID 查无记录时退出 `3` |
 | `arxide features build` | 为当前语料代次构建并发布 TF-IDF 工件 |
-| `arxide mail digest --dry-run` | 预览可选的邮件推荐 |
+| `arxide mail digest [--dry-run] [--from <UTC> --to <UTC>]` | 预览邮件（dry-run）或为具备 SMTP 配置的用户排队。默认覆盖最近三个完整 UTC 日 |
+| `arxide mail digest --retry <job_id>` | 仅为明确的传输前失败排队，不重发成功或结果未知的投递 |
+| `arxide thumbs build --paper <ARXIV_ID>` | 为论文当前版本排入按需的首页面缩略图 |
+| `arxide thumbs clean --paper <ARXIV_ID>` | 清理该论文所有版本的缩略图 |
+| `arxide thumbs rebuild --paper <ARXIV_ID>` | 清理旧版本并为当前论文版本排队 |
+
+`GET /health/diagnostics` 使用已签名的实例管理员会话提供只读运营诊断。未启用或缺少可选 provider 配置不会阻止核心服务启动。
 
 备份与恢复使用 SQLite Backup API，由运维流程独立执行。[快照与恢复步骤](WORKFLOW.md#7-sqlite-migration-与数据导入)
 
@@ -381,7 +387,7 @@ SQLite 或 I/O 等操作错误退出 `1`，配置、锁、schema 错误沿用现
 - 提供日志字段、抓取/索引/模型/LLM 指标、队列积压和健康端点。
 - 编写配置、数据目录、备份、恢复、API 配额和故障排查说明。
 
-退出条件是邮件或缩略图 provider 未配置时，核心运行无错误，运营指标可用于排障。
+退出条件是未配置邮件或缩略图 provider 时，核心服务无错误启动。dry-run 无配置时仍可生成本地邮件预览。可见诊断报告不含设置、凭据、邮箱和用户数据，队列与抓取状态可用于排障。
 
 ### 阶段 8 — 发布加固与切换
 

@@ -26,7 +26,9 @@ getrandom = "0.4"
 hmac = { version = "0.12", features = ["std"] }
 httpdate = "1"
 ipnet = "2"
+lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
 pdf-extract = "0.12.1"
+png = "0.18.1"
 quick-xml = "0.42"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"] }
@@ -46,14 +48,18 @@ tokio = { version = "1", features = [
     "sync",
     "time",
     "fs",
+    "process",
 ] }
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 unicode-normalization = "0.1"
 
 [dev-dependencies]
 rusqlite = { version = "0.43", features = ["functions"] }
-tempfile = "3"
 tokio = { version = "1", features = ["test-util"] }
 
 [[bench]]
