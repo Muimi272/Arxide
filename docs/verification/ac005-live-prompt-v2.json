@@ -1,0 +1,1095 @@
+{
+  "reviewed_at_utc": "2026-12-11T10:56:53.924366+00:00",
+  "test_endpoint_host": "mdkj.lol",
+  "request_accounting": {
+    "total": 20,
+    "cap": 20,
+    "positive_strict_attempts": 18,
+    "additional_probe_attempts": 2,
+    "automatic_retries": 0
+  },
+  "source": {
+    "tested_source_commit": "e42d4b05addab2b76bcb591b0f37f66f7cfdf1f5",
+    "prompt_source_path": "src/ai/schema.rs",
+    "prompt_source_sha256": "5c67dc4bc3a36c1420563b88b9029fae5b64afd70e17c5ee58a8b96346bb2dd9",
+    "schema_fixture_sha256": "1d6695dd06e9548685178e0a3310ca7072dea04c85b5a472a8eda9aac774d952",
+    "topic_fixture_sha256": "06fb73feb3167fb1943d7d7ee414b71aa433d35ecb8022a241bd1bf0d7c3ce53",
+    "harness_sha256": "c0b0247b70c69e15e14ce3e5b4eeca23f1efe38bb0d68f2d4a93e1cbeafddbb2",
+    "test_binary_sha256": "da5db24001af7522ad6e1824a641fea29b1611254b6579f6070f3d45726c41b6"
+  },
+  "contract": {
+    "input_preparation": "arxide::ai::input::prepare",
+    "outbound_retry": "disabled",
+    "planned_cases": 18,
+    "prompt_sha256": "77d8536cb507e68da1d7ef0de84ec0a1ef08520beff0e49cdde189d8a4a0a680",
+    "prompt_version": 2,
+    "provider_adapter": "openai_chat_completions",
+    "provider_timeout_ms": 45000,
+    "real_provider_transport": "arxide::ai::provider::HttpProvider",
+    "request_limit": 20,
+    "requested_model": "gpt-6.2-sol",
+    "result_validator": "arxide::ai::provider::interpret",
+    "schema_id": "paper_summary",
+    "schema_serialized_sha256": "f49e125bc319ed7dc85e11bdff5531a7ff85b8542b81cf3cf14cf5e0d4e86dbf",
+    "schema_version": 1,
+    "topic_table_version": 1
+  },
+  "sample": {
+    "sample_version": "arxide-rc-eval-v1",
+    "source_corpus_sha256": "dbce16a3581adcfbbeae70db28453467dbae513b175446db1840748815ac5ced",
+    "source_manifest_sha256": "a055c8f560f32ba46f1ec319dc778050c22d7738b9b59f113f3534b2fc647f4b",
+    "selection": "First 3 ascending review IDs in the fidelity subset of each of the 6 primary strata",
+    "sample_count": 18
+  },
+  "strict_schema_smoke": {
+    "status": "passed",
+    "validated_responses": 18,
+    "recorded_responses": 18
+  },
+  "classification_assistant_reference": {
+    "reviewed": 18,
+    "exact_set_count": 6,
+    "fixed_25_id_macro_f1_zero_for_zero_support": 0.4193333333333333,
+    "reference_supported_only_macro_f1": 0.6166666666666666,
+    "reference_supported_ids": 17,
+    "per_id": {
+      "cv_object_detection": {
+        "true_positive": 0,
+        "reference_support": 0,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "cv_semantic_segmentation": {
+        "true_positive": 2,
+        "reference_support": 2,
+        "prediction_support": 2,
+        "f1": 1.0
+      },
+      "cv_image_generation": {
+        "true_positive": 1,
+        "reference_support": 1,
+        "prediction_support": 1,
+        "f1": 1.0
+      },
+      "cv_video_understanding": {
+        "true_positive": 1,
+        "reference_support": 2,
+        "prediction_support": 1,
+        "f1": 0.6666666666666666
+      },
+      "cv_3d_vision": {
+        "true_positive": 0,
+        "reference_support": 0,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "cv_medical_imaging": {
+        "true_positive": 1,
+        "reference_support": 1,
+        "prediction_support": 1,
+        "f1": 1.0
+      },
+      "lg_self_supervised": {
+        "true_positive": 0,
+        "reference_support": 0,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "lg_reinforcement_learning": {
+        "true_positive": 1,
+        "reference_support": 1,
+        "prediction_support": 1,
+        "f1": 1.0
+      },
+      "lg_graph_learning": {
+        "true_positive": 0,
+        "reference_support": 0,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "lg_optimization_generalization": {
+        "true_positive": 3,
+        "reference_support": 4,
+        "prediction_support": 4,
+        "f1": 0.75
+      },
+      "lg_model_compression": {
+        "true_positive": 1,
+        "reference_support": 3,
+        "prediction_support": 1,
+        "f1": 0.5
+      },
+      "lg_federated_privacy": {
+        "true_positive": 0,
+        "reference_support": 0,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "cl_large_language_models": {
+        "true_positive": 3,
+        "reference_support": 4,
+        "prediction_support": 5,
+        "f1": 0.6666666666666666
+      },
+      "cl_machine_translation": {
+        "true_positive": 0,
+        "reference_support": 0,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "cl_information_extraction_qa": {
+        "true_positive": 2,
+        "reference_support": 2,
+        "prediction_support": 2,
+        "f1": 1.0
+      },
+      "cl_speech_audio": {
+        "true_positive": 0,
+        "reference_support": 0,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "ai_planning_reasoning": {
+        "true_positive": 0,
+        "reference_support": 1,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "ai_knowledge_representation": {
+        "true_positive": 1,
+        "reference_support": 1,
+        "prediction_support": 1,
+        "f1": 1.0
+      },
+      "ai_multiagent_systems": {
+        "true_positive": 0,
+        "reference_support": 2,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "ne_computational_neuroscience": {
+        "true_positive": 0,
+        "reference_support": 0,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "ne_spiking_neuromorphic": {
+        "true_positive": 1,
+        "reference_support": 1,
+        "prediction_support": 1,
+        "f1": 1.0
+      },
+      "ro_manipulation": {
+        "true_positive": 0,
+        "reference_support": 1,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "ro_navigation_slam": {
+        "true_positive": 0,
+        "reference_support": 1,
+        "prediction_support": 0,
+        "f1": 0.0
+      },
+      "ro_embodied_ai": {
+        "true_positive": 1,
+        "reference_support": 1,
+        "prediction_support": 3,
+        "f1": 0.5
+      },
+      "unclassified": {
+        "true_positive": 1,
+        "reference_support": 2,
+        "prediction_support": 3,
+        "f1": 0.4
+      }
+    }
+  },
+  "faithfulness_assistant_review": {
+    "completed": 18,
+    "scores": {
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 5,
+      "5": 13
+    },
+    "rated_4_or_5": 18,
+    "rate_4_or_5": 1.0,
+    "verified_english_samples": 16
+  },
+  "human_quality_gate": {
+    "status": "pending_human_labels_and_blind_review",
+    "human_classification_rows": 0,
+    "human_faithfulness_rows": 0,
+    "required_human_classification_rows": 200,
+    "required_human_faithfulness_rows": 100
+  },
+  "per_paper": [
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 9505,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 1,
+      "paper_id": "2611.12675",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2188,
+      "request_bytes": 9094,
+      "request_sha256": "57752cc345dad771670649131f49f72eaa009095ebb52071144156ecf30085cb",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2543,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "2a00da875f719b7a43438970e1e91b3ab525e766b7274293337bbfda9ee82d8b",
+      "review_id": "02b73818efd1d4df",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.AI",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "7b38e9cf3db6eef127d9d0a1647724d51c2f77053bf204a23be3fef1e6fff8bc",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "lg_optimization_generalization"
+      ],
+      "reference_topic_ids": [
+        "cl_large_language_models"
+      ],
+      "reference_review_agreement": false,
+      "reference_rationale": "主要问题是跨语言模型迁移可解释性工具。定理解释表征映射的覆盖范围，摘要未以训练优化、收敛或学习算法的泛化为研究对象。",
+      "summary_sha256": "fb180520c619f3630fcff96bdeae750cfa9a5d12ba7bfe4a3ef549aefca1ff0a",
+      "assistant_faithfulness": {
+        "review_id": "02b73818efd1d4df",
+        "score": 5,
+        "english": true,
+        "rationale": "保留 110 个模型配对、五个模型家族、16,000 多次运行和两种训练提示覆盖范围下的恢复比例。线性迁移结论保留覆盖范围条件。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 10121,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 2,
+      "paper_id": "2611.14171",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2198,
+      "request_bytes": 9278,
+      "request_sha256": "627c51429ba3b492c53f63fd5ae773b75e8da13ab49ecf901073a90a50b5d8f6",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2407,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "e96a69703bfb480bbf0a492109e06226ffee4e10630d10a5ad80a8d5352809eb",
+      "review_id": "167d8aea562d5f31",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.AI",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "898bbdb70d595433b14f21e8970e485e3b096c2fc09e347d8ce1fb11e6ce9ebb",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "cl_large_language_models"
+      ],
+      "reference_topic_ids": [
+        "cl_large_language_models",
+        "lg_model_compression"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "BARS 为大语言模型的自洽多数投票设置采样预算并按置信度提前停止或拒答，直接研究如何用更少的模型推理采样控制回答错误。",
+      "summary_sha256": "e542a555c9b18d206b56165b69cbba1838b75f4e48fa05429cfed39967bed9f6",
+      "assistant_faithfulness": {
+        "review_id": "167d8aea562d5f31",
+        "score": 4,
+        "english": false,
+        "rationale": "GSM8K 少采样 22.3% 和拒答 18.8%，以及 MATH 输出答案准确率 82.5% 均与摘要一致。简述的 tradeoff 后混入三个西里尔字母。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 9170,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 3,
+      "paper_id": "2610.32869",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2177,
+      "request_bytes": 9453,
+      "request_sha256": "2ebb1bf41881b9360a1e9fb85971b54d785821ecc3b48a365ca062de8b104a25",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2691,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "ce1edd97893124804867d3ae3e065000fe9c590b2f21ee9da045869276878534",
+      "review_id": "1e46de87178035f5",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.AI",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "9baddeb6f9a24c69af3f8118dd00c13c766e4f5d7b4fa3614c6eb40d47b2b7b5",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "cl_large_language_models",
+        "ai_knowledge_representation"
+      ],
+      "reference_topic_ids": [
+        "ai_knowledge_representation"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "五层通信架构用活动世界的系统表示、情境图式和其中被接受的关系作为消息理解基础，并定义如何从消息反向重建可检查的表示。",
+      "summary_sha256": "f3eb0e037c38396b293c10107f90fc450db7dd1339b854a37bbd811c610bd62d",
+      "assistant_faithfulness": {
+        "review_id": "1e46de87178035f5",
+        "score": 4,
+        "english": true,
+        "rationale": "五层结构、语言模型上下文的限制和理论依据均有原文支持。主要结果末句将未见实证结果表述为整篇论文未报告，宜明确限定在摘要。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 10676,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 4,
+      "paper_id": "2612.02263",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 1997,
+      "request_bytes": 8717,
+      "request_sha256": "57a31aac4a7be9e1ec83d46e4a73d2a797c9cc448db2bef06521ae42737352e3",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2085,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "a893eb6244664b94ad7c98b9c8a43b93725fe93d47bc2657cf0a189798221b47",
+      "review_id": "0625531716f168bf",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.CL",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "f857ae1ca2a2c90b3c58255574691e7a9e678c460bbcde3a090f50ae3992e9a4",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "cl_information_extraction_qa"
+      ],
+      "reference_topic_ids": [
+        "cl_information_extraction_qa"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "研究命名实体识别的标签空间，比较联合标签、两阶段实体边界与类型预测以及共享编码器的多任务设计，并分析实体跨度验证的效果。",
+      "summary_sha256": "64809d291851fc7a809fcfa1e485c9b0172e6042e2dedf6eba5c9387aad529f6",
+      "assistant_faithfulness": {
+        "review_id": "0625531716f168bf",
+        "score": 4,
+        "english": true,
+        "rationale": "葡语与英语的语料数、约六点提升及 span verification 的取舍准确。主要结果对英语补充实验只明确交代了目的，略去了结构化模型在英语语料上的显著增益。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 10277,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 5,
+      "paper_id": "2611.25582",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2130,
+      "request_bytes": 9135,
+      "request_sha256": "8493fc84a49b823a3f7633f209aebe02bfca0ea9931f7aa037bf0ac82fc472ce",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 1810,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "7532758cadb1050cf77240b3e352ec885da627e048af5ff0af80accd84f638f9",
+      "review_id": "1183aecf284dc2c9",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.CL",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "5b550f9998c880049b1b6686cc52a0a0750fc7c3865f10b81b59230da671ba1c",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "cl_information_extraction_qa",
+        "cl_large_language_models"
+      ],
+      "reference_topic_ids": [
+        "cl_information_extraction_qa",
+        "cl_large_language_models"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "AutoRAGBench 的九项任务要求语言模型代理从头构建并迭代检索增强生成管道，评估外部语料检索支撑的生成系统和九种语言模型代理配置的工程能力。",
+      "summary_sha256": "287ff4f9b83c89814462047c997eb58c183e46f0821463deb482054460638673",
+      "assistant_faithfulness": {
+        "review_id": "1183aecf284dc2c9",
+        "score": 5,
+        "english": true,
+        "rationale": "九项任务、六小时和单块 H800、九个配置、最高 56.1 对 44.4 基线，以及七项任务的平均 16.6 点提升均有摘要支持。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 33622,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 6,
+      "paper_id": "2612.13385",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2380,
+      "request_bytes": 9106,
+      "request_sha256": "5528df03f69e57255b0423d983e392995ded57ab08b5d423ea9a0864587ab8b1",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2490,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "4d4276f0da9419e58d28720a6c96e8dea5f7d0aa6c2867fe9a63b65a27510d6d",
+      "review_id": "3588a0610406ecce",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.CL",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "02407d84531da71f796600883629d09aaf6426fcae1b491fdb499656fab441ef",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "cl_large_language_models",
+        "lg_model_compression",
+        "lg_optimization_generalization"
+      ],
+      "reference_topic_ids": [
+        "cl_large_language_models",
+        "lg_optimization_generalization",
+        "lg_model_compression"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "论文在 700B 语言模型中比较共享权重的循环深度设计，研究训练重复下的正则化与过拟合，并测量参数开销和每次推理轨迹的生成 token 数。",
+      "summary_sha256": "aec47e6239b1e05b1f502e4fd524a90ca0db2126614c469b10f49eeae7637333",
+      "assistant_faithfulness": {
+        "review_id": "3588a0610406ecce",
+        "score": 5,
+        "english": true,
+        "rationale": "700B、22 层、仅跨轮共享 experts、0.74% 与 38% 参数增量以及验证损失、生成 token 与通过率的比较范围均准确。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 9970,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 7,
+      "paper_id": "2611.21373",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2202,
+      "request_bytes": 9227,
+      "request_sha256": "709977d4097f87f6d7099bd1a01bf3f812123149563b9f3e0bccce3542120b9c",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2243,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "825d2d645e670612aa5f33ef6d8afb5c76a90d42a2ac5d9d80d861d2a9951af9",
+      "review_id": "0da6b4b6ad8809d4",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.CV",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "988917cf197736aaa618ab73f36aba57d8d217b4180a94c5a73fbceab453c91b",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "cv_video_understanding",
+        "lg_reinforcement_learning"
+      ],
+      "reference_topic_ids": [
+        "cv_video_understanding",
+        "ai_multiagent_systems",
+        "lg_reinforcement_learning"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "系统判断视频是否由 AI 生成并定位时序伪影，由调查代理协调视听取证子代理，再通过双时间尺度策略优化共同改进检查决策和取证能力。",
+      "summary_sha256": "a4572773073969d99f2f6cdec167077e8d1bf59206bbb6e385e89abcdf3fb7fd",
+      "assistant_faithfulness": {
+        "review_id": "0da6b4b6ad8809d4",
+        "score": 5,
+        "english": true,
+        "rationale": "主要调查代理和视觉音频检查代理的分工、双时间尺度训练和 ForenCue-30K 与原文一致。95.2% 准确率与 9.0% 比较按原文口径保留。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 34711,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 8,
+      "paper_id": "2612.08829",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2335,
+      "request_bytes": 9558,
+      "request_sha256": "18da8180cb97814f3bda8d41a1e6dc9d219dd086cdc807fc1425c5f53a9da25a",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2356,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "7705e2f28e874dbdc1535b9172ebfced1c8718eaa9553c341381889ef077078f",
+      "review_id": "3ba241460fe22439",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.CV",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "3f96cfa3ad81c7053d18735ec0f5170a46ddf4a6a8ea5a5bba7997316d21a574",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "cv_medical_imaging",
+        "cv_semantic_segmentation"
+      ],
+      "reference_topic_ids": [
+        "cv_medical_imaging",
+        "cv_semantic_segmentation"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "PathMarker 将病理图像区域与组织学概念对齐，分割组织和细胞结构，并用分割结果量化肿瘤图像及发现与临床结局有关的标志物。",
+      "summary_sha256": "4f1f87efc2ec5925ba4dc23ec28a2ec2da093a364137f12c9dda5fa196764617",
+      "assistant_faithfulness": {
+        "review_id": "3ba241460fe22439",
+        "score": 5,
+        "english": true,
+        "rationale": "图像概念对数量、数据集数、Dice 提升、队列患者数、165 个标记物和生存指标均准确。保留化疗与生存的关联和交互值，未改成因果结论。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 7874,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 9,
+      "paper_id": "2610.27571",
+      "paper_version": 2,
+      "prompt_version": 2,
+      "reported_total_tokens": 2079,
+      "request_bytes": 9061,
+      "request_sha256": "fcc29ce7df187e05c4a5ee07ff89cb3039cc33c40a7e245ca805fb6db32f421f",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 1876,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "0493bc7ff3777e444d59b627d1207c90d6cdcb47bf8e24b0ec0ed484f7a645dc",
+      "review_id": "3c796b47ca0ce136",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.CV",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "7eef98534a72cb7e4377ca984cd8514fde16c4545e33112980507ad2b127ebd1",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "unclassified"
+      ],
+      "reference_topic_ids": [
+        "cv_video_understanding"
+      ],
+      "reference_review_agreement": false,
+      "reference_rationale": "主要任务是用户视频的多模态情感分类。参数量与 FLOPs 减少是路由方法的结果，研究对象为模态可靠性与融合。",
+      "summary_sha256": "d8eaa81cb2f96f25bdb13c7324c1f4df2044bb1d0feeefca486b62c4733ef242",
+      "assistant_faithfulness": {
+        "review_id": "3c796b47ca0ce136",
+        "score": 5,
+        "english": true,
+        "rationale": "文本锚定、模态路由机制、三个数据集和基线均有支持。保留多数指标与参数量、FLOPs 降幅的最高值限定。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 30773,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 10,
+      "paper_id": "2612.10774",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2173,
+      "request_bytes": 9084,
+      "request_sha256": "e591b620ec236c21b123a74796e3591dc045a488110465711a22c9e188b62653",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2614,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "c4efbdce71e0b12480ec4a5aaa46e38eac60cbc95ace022053de055799a080c5",
+      "review_id": "058acda5e2fa3bb6",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.LG",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "5abb0777f0f0763d6cb1f89c7d2719019fa6e32d41b21a357b939d9d6299a982",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "cv_image_generation",
+        "ro_embodied_ai"
+      ],
+      "reference_topic_ids": [
+        "cv_image_generation",
+        "lg_optimization_generalization"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "RegGraft 按扩散 Transformer 的层间表示相似性选择并复用预训练参数块，比较不同参数形状下的初始化及早期优化速度，并在图像生成任务上检验效果。",
+      "summary_sha256": "ba1c3ac6320a9136984c607eea3798d06bf3ae778a74e155a1fd9d1daab4f1b3",
+      "assistant_faithfulness": {
+        "review_id": "058acda5e2fa3bb6",
+        "score": 4,
+        "english": false,
+        "rationale": "两种迁移方式、早期训练结果和三类生成实验有摘要支持。简述句末混入一个阿拉伯字母，局限字段有缺省解释文字。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 11338,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 11,
+      "paper_id": "2611.06130",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2270,
+      "request_bytes": 9658,
+      "request_sha256": "39e8c69235cbe85fd6219146760ad3fd897a79b0a8725d117aacb413f0fcddc6",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2496,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "433c710f03a01d67f2d4eeb15c121a2e81488df97825f9bbb05a17bc10ccb662",
+      "review_id": "13008a8cb51cbcbe",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.LG",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "c5df39c0b4b64f9cb40f149de15c105115009749e259ad1e83f4588090066bd3",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "unclassified"
+      ],
+      "reference_topic_ids": [
+        "unclassified"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "核心任务是结合数值天气预测和风场静态属性做跨站 48 小时发电功率时间序列预测，比较全局与单站模型在真实和合成风场上的性能。",
+      "summary_sha256": "4547cf4875e1428683f652461651bf8f8db08aabecdc86437fefa8e60f0dc8af",
+      "assistant_faithfulness": {
+        "review_id": "13008a8cb51cbcbe",
+        "score": 5,
+        "english": true,
+        "rationale": "48 小时、两种气象模型、100 个合成配置及 11 个德国风场的比对正确。保留 87%、77%、显著性和静态协变量影响的限定。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 10918,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 12,
+      "paper_id": "2610.33826",
+      "paper_version": 2,
+      "prompt_version": 2,
+      "reported_total_tokens": 2064,
+      "request_bytes": 8504,
+      "request_sha256": "b7b475ef4227195cc69d93f9bd2beb80cbeda9e31d8fe8b0c0afa2eaac2ecbd2",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2301,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "1d4c76840d375538a9127e22d6377d565ce5f1b08cc2f81156687637f28854b9",
+      "review_id": "16590d9b29b23e2f",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.LG",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "70b5e6c3eb9b12611a6714702b2f71339f9b6959a11da1a08787d6563c174dda",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "lg_optimization_generalization",
+        "cl_large_language_models"
+      ],
+      "reference_topic_ids": [
+        "lg_optimization_generalization"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "OPAL 在一次训练中观察训练动态并改写更新规则、学习率安排及动量，重点验证优化器对数据损坏和过拟合的自适应。",
+      "summary_sha256": "6a1b131c46f4d9c20095047242aeb63ff1dd09a9b9c39045e65c44b52897febb",
+      "assistant_faithfulness": {
+        "review_id": "16590d9b29b23e2f",
+        "score": 5,
+        "english": true,
+        "rationale": "单轮训练内编辑优化器、无需专用元训练、选定基线及未调参设置均正确。对数据损坏和过拟合的结论限于控制实验。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 10374,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 13,
+      "paper_id": "2610.21311",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2145,
+      "request_bytes": 8785,
+      "request_sha256": "3614231eeb32a4f7e2fd12fbedf7434d7570f65a38bedcbf893b1956759f9644",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 1835,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "bdf0fe86a6eaf6a32be07ec02762a800dc4b6f134785bfb7b68a88a20892d0e1",
+      "review_id": "17cdbd59cde9d4a9",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.NE",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "89846a8d7812dd8fc344760494dcc2e21149cf1606d8d4b814dca50a93903be8",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "lg_optimization_generalization"
+      ],
+      "reference_topic_ids": [
+        "lg_optimization_generalization"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "论文推导多任务多目标进化算法覆盖两组 Pareto 前沿的期望运行时间界，并证明跨任务迁移对典型优化问题的渐近加速。",
+      "summary_sha256": "faf10d4f542c7be9f17cbfb530da775f58be5cbef3c7a0df327ab020f4b3164c",
+      "assistant_faithfulness": {
+        "review_id": "17cdbd59cde9d4a9",
+        "score": 5,
+        "english": true,
+        "rationale": "两组问题、同时覆盖 Pareto 前沿、期待运行时间和两个加速阶均与摘要一致。公式中的希腊符号正确。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 8683,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 14,
+      "paper_id": "2611.30277",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2245,
+      "request_bytes": 9658,
+      "request_sha256": "960ef5532e86b347062eef6316090c0e05509b1efc355284cc0751d2eb3c30ce",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2343,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "1dcdcae9134b0a695c5f82cb4244f9e8429b6f02f8b3b639f26364c6545d23c7",
+      "review_id": "241aaf48f09e4173",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.NE",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "9b3b8d20cd4a7bf7929c952ebc8a4ee13c7aa9dac43f1c18ee4462b6104f66e0",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "ne_spiking_neuromorphic"
+      ],
+      "reference_topic_ids": [
+        "ne_spiking_neuromorphic",
+        "lg_model_compression"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "PRIME 用多阈值放电与膜电位残差编码实现低时间步 ANN 到脉冲网络转换，并借助位移和累加降低神经形态推理的传输及运算开销。",
+      "summary_sha256": "7776842ade0e083ce2252a79cf16b00edb626893b2daa3d719ae6cb8d993af86",
+      "assistant_faithfulness": {
+        "review_id": "241aaf48f09e4173",
+        "score": 4,
+        "english": true,
+        "rationale": "RMPA、并发多阈值发放和 T=2、D=3 下 40.6% 与 13.4% 的对照量正确。局限字段说明了摘要信息缺口并给出评审判断，未引用论文自身报告的局限。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 11585,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 15,
+      "paper_id": "2612.02477",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2287,
+      "request_bytes": 9533,
+      "request_sha256": "94ecdafd369aa1afa0a1e025b00aae2b146aaccd1b702338b8184d8774447bd8",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2225,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "bd7eea0cfc9227e5743ebcabd5f8a2d547e4c41ae2243c3715eaea9e67470ab1",
+      "review_id": "2d92e667de53390b",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.NE",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "f5ef5e4a2e4c1ad184ba6d7845598b0844a3769ea854ff48f560a6f95d831964",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "unclassified"
+      ],
+      "reference_topic_ids": [
+        "ai_planning_reasoning",
+        "ai_multiagent_systems"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "EpicCO 以进化搜索改进完整的组合优化求解器，由主岛和两个侦察岛协同提出修改、迁移改进并进行成对统计选择。",
+      "summary_sha256": "0cb9b2d88f96155b12f188a1bf92429153e01b6abb78582f6999865b096312cd",
+      "assistant_faithfulness": {
+        "review_id": "2d92e667de53390b",
+        "score": 5,
+        "english": true,
+        "rationale": "三个搜索岛、可比或更小预算、八个求解器和四组差距变化均与摘要一致。保留 0.86% 平均改善和 0.02389 得分的各自语境。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 12275,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 16,
+      "paper_id": "2611.11894",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2394,
+      "request_bytes": 9386,
+      "request_sha256": "983cd7bf89528d486d00a0ff35081299c8c97ce280b9567c683d5ba0e7ed26ed",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2844,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "44199c3086d12ac2a92607df36e857d94520ffe9dbbda7d2e583d9f79af295d5",
+      "review_id": "0dbacc07f44cca8d",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.RO",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "3a7dd9e22755f8def28d0cb4b0936971728fc2eeec5897afa0389eb2c397e6bc",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "ro_embodied_ai"
+      ],
+      "reference_topic_ids": [
+        "ro_embodied_ai",
+        "ro_manipulation"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "研究直接编辑视觉语言动作策略的权重来修正语言指令的对象指代，并以机器人抓取后按顺序把立方体和香蕉放入碗中的任务测量成功率。",
+      "summary_sha256": "7137d5a1c6b64f5d0a5e1bc1808ec1111b19de4fa1f2b4e14241b2379ed9060c",
+      "assistant_faithfulness": {
+        "review_id": "0dbacc07f44cca8d",
+        "score": 5,
+        "english": true,
+        "rationale": "闭式编辑的位置和条件、128 个保留种子上的 27 至 106、81 项修复和 2 项退化均正确。保留随机对照、编辑限制及复验不确定性。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 9721,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 17,
+      "paper_id": "2612.08352",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2168,
+      "request_bytes": 9090,
+      "request_sha256": "e09dcf6a97a57c58ff755c674e1bbde7e72921f971bc8464fc42b38c808b7fba",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2410,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "64725202d11820e89a051080429a33905b847fa31c70ab1f47892fe8ce84216a",
+      "review_id": "37a69b093548652c",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.RO",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "2b735463a67e605caf5e78b68f1285653175f77bfdb6a975442aca1213d54d86",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "ro_embodied_ai"
+      ],
+      "reference_topic_ids": [
+        "unclassified"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "贡献集中在软体等周桁架机器人中通过欧拉布管扩展机械构型，并评估管材扭转、承载、可达工作空间和形变原型。",
+      "summary_sha256": "c9daadc76b60fe4641d9963e2077abc0e79078004327549f174a498d3bbd4acf",
+      "assistant_faithfulness": {
+        "review_id": "37a69b093548652c",
+        "score": 5,
+        "english": true,
+        "rationale": "4 至 8 节点下 6 到 406 个图的结果、可达工作空间、两种原型以及扭矩和载荷取舍均有摘要支持。"
+      }
+    },
+    {
+      "adapter": "openai_chat_completions",
+      "duration_ms": 11497,
+      "embedded_or_legacy_marker_fields": [],
+      "finish_reason": "stop",
+      "http_status": 200,
+      "input_source": "original_abstract",
+      "local_validation": "pass",
+      "max_tokens": 2048,
+      "ordinal": 18,
+      "paper_id": "2611.37271",
+      "paper_version": 1,
+      "prompt_version": 2,
+      "reported_total_tokens": 2174,
+      "request_bytes": 9238,
+      "request_sha256": "3797dcfe350eef220573255ccc3468664e272b898b5bc01537937a59bac501e6",
+      "requested_model": "gpt-6.2-sol",
+      "response_bytes": 2180,
+      "response_model": "gpt-6.2-sol",
+      "response_sha256": "95457da09d55c5f083988a17b9b8cac3a782b07505b47b2baad13920b5df2d2b",
+      "review_id": "437f2dc07037d4ee",
+      "schema_id": "paper_summary",
+      "schema_version": 1,
+      "source_stratum": "cs.RO",
+      "strict": true,
+      "temperature": 0,
+      "title_abstract_sha256": "d78918761eaf720b79522814e88fab15ec64345d3c673c11c1128202a63ae505",
+      "topic_table_version": 1,
+      "model_topic_ids": [
+        "cv_semantic_segmentation"
+      ],
+      "reference_topic_ids": [
+        "ro_navigation_slam",
+        "cv_semantic_segmentation"
+      ],
+      "reference_review_agreement": true,
+      "reference_rationale": "论文为自主着陆的视觉导航和安全地点选择增加像素级杂散光故障分割，以掩膜屏蔽受干扰区域，并在完整选址流程中验证其效果与可靠性。",
+      "summary_sha256": "b9f5e144d6ae5753e83ec10cbf04661f511ab6665facab41bb6dc334dd2c64a1",
+      "assistant_faithfulness": {
+        "review_id": "437f2dc07037d4ee",
+        "score": 5,
+        "english": true,
+        "rationale": "着陆点选择管线、干扰光像素掩码和验证方法准确。结论限于所报告的性能改善，没有添加数值或声称已完成实际任务认证。"
+      }
+    }
+  ],
+  "additional_probes": [
+    {
+      "ordinal": 19,
+      "review_id": "strict_enum_control",
+      "dispatched_at_utc": "2026-12-11T10:55:06.515657+00:00",
+      "model": "gpt-6.2-sol",
+      "prompt_only_value": "arxide_prompt_only",
+      "allowed_enum_value": "arxide_schema_only",
+      "prompt_sha256": "888bb4ce9916381eab81e41f152d0f7f9ab79d76448e882a334ea96783191342",
+      "request_sha256": "89e603a5784661dbd3c0d5d94d08a47c03cf5422198042a93eda3eebbf8f78b5",
+      "strict": true,
+      "http_status": 200,
+      "response_sha256": "98a762979d65b857335f5bfa4b8bb73dff65a14658bfdfa31ecd785fe754f8fc",
+      "model_echo_matches": true,
+      "finished_normally": true,
+      "output": "schema_enum",
+      "duration_ms": 19672
+    },
+    {
+      "ordinal": 20,
+      "review_id": "prompt_only_control",
+      "dispatched_at_utc": "2026-12-11T10:55:26.244812+00:00",
+      "model": "gpt-6.2-sol",
+      "prompt_only_value": "arxide_prompt_only",
+      "allowed_enum_value": null,
+      "prompt_sha256": "888bb4ce9916381eab81e41f152d0f7f9ab79d76448e882a334ea96783191342",
+      "request_sha256": "b0a22dec48733f78ac801c90b70c87f91112fb01964cea6436f3ff8c9d13535f",
+      "strict": false,
+      "http_status": 200,
+      "response_sha256": "8ff416d46bdd6b38652fba8597e8863d4f1d1ed3647e28503e1103082b5483cf",
+      "model_echo_matches": true,
+      "finished_normally": true,
+      "output": "prompt_value",
+      "duration_ms": 12906
+    }
+  ],
+  "local_archive_sha256": {
+    "sample-selection.json": "9a084af91ea254e91498586120ac8d2401e27882a47c5f58db69a3393aa05d6b",
+    "reference-review-a.json": "fcbc0219c92714cd1db6affa75c3618598333355049c2d5168e3738d6232eacc",
+    "reference-review-b.json": "dc11e99f8ab50b412e34e2e935287848566c243453d7be304e07537af395467e",
+    "reference-adjudication.json": "062302a25168d6c06e507a170b2d98bc0455032e7f64103a59cbcc29e6afc7d8",
+    "faithfulness-assistant.json": "6159051a78cb067d9e19fb78cef6bf295460ca3ee6911537e158ef9fb0e2be89",
+    "request-ledger.jsonl": "d457726f292253626eda4e8cb9eed5a9ed7204955b21f368bcaa3ab37c15eaea",
+    "results.jsonl": "1b53179526d83b54d0bdd70d910d12fb36fff2ab5e3053752ec51ee01064cf16",
+    "inputs.json": "564eadc224888f211854db47484a109d2254763e8aebd9793c6c9492f42ca53b",
+    "contract.json": "7f946e5de1383d956218fc9f64c3f7a40f0eb66ed2c5ff533786c921ded0d419",
+    "source-metadata.json": "cb179cce2e92a48379a62b24d47dab2cb0bac43bb47f9a3933a69e0b2ddad124",
+    "live_provider_evidence.rs": "c0b0247b70c69e15e14ce3e5b4eeca23f1efe38bb0d68f2d4a93e1cbeafddbb2",
+    "verify-live.py": "d083653366700320036fdfde12440fc8e5af8203e9f08881a6a0e46061441123",
+    "score-spot-check.py": "3047a95a3ee84aa0e1337e469eec630999b38446bbe20e42787ac5314bd1d4c8",
+    "additional-ledger.jsonl": "0149cd07877c59968a77ed77dcc026ac1e6dfb9f648b9c859578c0df057ea524",
+    "additional-results.jsonl": "9bd3796b815d5cedde46db8dfff8a1955671685cb558ca7ca70bd586646321e6"
+  }
+}

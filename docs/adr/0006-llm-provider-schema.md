@@ -32,4 +32,4 @@
 
 ## 验证
 
-阶段 0 以进程内 mock 为必做项：用最终候选 Schema 验证 `response_format` 请求结构、合法输出与非法输出的本地校验。按部署方决定，真实模型冒烟在具备测试凭据时补做；当前状态为"mock 已通过，真实模型兼容性待验证"，阶段 6 启用实际部署模型前补验。具体 mock 场景与结果见 [ADR-0007](0007-preview-credentials.md)。
+阶段 0 用进程内 mock 验证了 `response_format` 请求结构，以及合法输出与非法输出的本地校验。提示词 v2 随后的真实模型验证和质量抽检单独记录。[Mock 验证](0007-preview-credentials.md) · [真实模型验证](../verification/ac005-live-prompt-v2.md)

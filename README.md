@@ -77,7 +77,7 @@ Cargo 依赖已下载时，可用 `cargo run --locked -- db import --input tests
 
 ### 启用 AI 速读
 
-两种模式均使用 OpenAI 兼容的 Chat Completions 接口，默认要求严格 JSON Schema，也可选 **JSON prompt**。新生成的速读使用英文，字段缺少原文依据时显示 `Not stated in the source`。论文详情的 **AI reading** 会标明使用的是全文、节选还是原始摘要。
+两种模式均使用 OpenAI 兼容的 Chat Completions 接口，默认要求严格 JSON Schema，也可选 **JSON prompt**。提示词要求生成英文速读，字段缺少原文依据时使用固定值 `Not stated in the source`。论文详情的 **AI reading** 会标明使用的是全文、节选还是原始摘要。
 
 - **后端模式**使用默认的 `ENABLE_PREVIEW_MODE=false`。部署方设置 `LLM_MASTER_KEY` 与 `LLM_ALLOWED_HOSTS`。管理员登录后在 `/settings/llm` 保存 Base URL、API key 和模型，登录用户可在论文详情发起速读。[凭据存储与轮换](docs/adr/0008-aead-credential-storage.md)
 - **预览模式**设置 `ENABLE_PREVIEW_MODE=true` 和 `PREVIEW_ALLOWED_HOSTS`。访客或登录用户可在论文详情填写允许的 HTTPS Base URL、API key 和模型。刷新后可查看历史任务，继续推进时需重新填写凭据。[预览模式](docs/adr/0007-preview-credentials.md)
@@ -109,7 +109,7 @@ cargo test --workspace --locked
 ```
 
 - 本地开发、接口契约及架构决策见文档索引。[文档导航](docs/README.md)
-- 发布候选的构建、校验值和阶段验收可在仓库中复核。当前候选 `0.1.0-rc.1` 已通过工程验收，真实模型的严格 Schema 验证与人工质量抽检仍待完成。[发布记录](docs/RELEASE_RECORD.md) · [阶段验收](docs/verification/README.md) · [性能基准](docs/benchmarks/README.md)
+- 发布候选 `0.1.0-rc.1` 已通过工程验收。后续英文提示词 v2 通过指定模型的严格 Schema 验证，正式人工质量验收待完成。[发布记录](docs/RELEASE_RECORD.md) · [阶段验收](docs/verification/README.md) · [性能基准](docs/benchmarks/README.md)
 
 ## 许可证
 

@@ -9,5 +9,6 @@
 | 6 | 持久任务、速读与分类、PDF 回退、两种 AI 模式与凭据隔离 | [验收说明](phase6.md) · [JSON](phase6.json) |
 | 7 | 邮件、PDF 缩略图、管理员诊断与 v6 至 v7 升级 | [验收说明](phase7.md) · [JSON](phase7.json) |
 | 8 | 原生候选包、SBOM、浏览器回归、性能与容量、迁移与回滚 | [验收说明](phase8.md) · [JSON](phase8.json) |
+| 8 后续 | AC-005 指定模型严格 Schema 验证、英文提示词 v2 与 18 篇质量抽检 | [验证结果](ac005-live-prompt-v2.md) · [JSON](ac005-live-prompt-v2.json) |
 
 报告中的候选提交、版本、命令和校验值用于复核。阶段 6 至 8 的验收说明也记录了原始日志、截图和归档的位置。阶段 3 和阶段 5 的生产性能结果可从基准索引查阅。[性能基准](../benchmarks/README.md)

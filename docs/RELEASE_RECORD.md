@@ -2,7 +2,7 @@
 
 ## 发布候选 0.1.0-rc.1
 
-2026-12-11 UTC，候选在提交 `6dfb09595bed570ae392c195c680557c71cecc39` 冻结并通过阶段 8 工程验收。SQLite schema 为 v7。生产切换待真实 provider 严格 Schema 验证与人工质量验收完成。[候选标签](https://github.com/Muimi272/Arxide/tree/v0.1.0-rc.1) · [阶段 8 验收](verification/phase8.md) · [机器可读证据](verification/phase8.json)
+2026-12-11 UTC，候选在提交 `6dfb09595bed570ae392c195c680557c71cecc39` 冻结并通过阶段 8 工程验收。SQLite schema 为 v7，冻结时真实 provider 严格 Schema 验证与人工质量验收仍待完成。[候选标签](https://github.com/Muimi272/Arxide/tree/v0.1.0-rc.1) · [阶段 8 验收](verification/phase8.md) · [机器可读证据](verification/phase8.json)
 
 ### 候选包与校验值
 
@@ -13,12 +13,14 @@
 
 校验值对应阶段 8 从冻结源码构建的原生包。两端通过逐文件校验、七份 migration 与 CycloneDX SBOM 复核。迁移演练覆盖旧库导入、批次失败回滚、SQLite 一致快照恢复、v5 到 v7 升级及恢复至 v5。[候选包构建与验证](OPERATIONS.md#候选构建与验证) · [原始证据位置](verification/phase8.md#复核位置) · [迁移与回滚演练](verification/phase8.md#迁移与回滚演练)
 
-### 生产发布待验项
+### 英文提示词 v2 的后续验证
+
+真实模型验证在提交 `e42d4b05addab2b76bcb591b0f37f66f7cfdf1f5` 的源码上运行。生产切换仍待完成 AC-005 的人工盲审与主题分类质量验收。[实测报告](verification/ac005-live-prompt-v2.md)
 
 | 验收项 | 状态 | 证据 |
 | --- | --- | --- |
-| AC-005 真实 provider 严格 JSON Schema 冒烟 | 待验 | 接口与输出校验已通过 provider mock，实际参考模型需用授权测试凭据验证 |
-| AC-005 人工盲审与主题分类质量 | 待验 | `arxide-rc-eval-v1` 已固定 210 篇分类和 108 篇忠实度样本，待补人工评审与真实模型结果 |
+| AC-005 真实 provider 严格 JSON Schema 冒烟 | 通过（提示词 v2） | `gpt-6.2-sol` 的 18 个速读结果通过本地校验，另外两次请求验证了 Schema 枚举约束 |
+| AC-005 人工盲审与主题分类质量 | 待验 | `arxide-rc-eval-v1` 已固定 210 篇分类和 108 篇忠实度样本。18 篇代理抽检报告已归档，正式人工评审待填写 |
 
 具体门槛及其余验收项可对照验收标准与阶段 8 的实测记录。[AC-005](ACCEPTANCE_CRITERIA.md#ac-005-llm-速读与分类) · [工程验收状态](verification/phase8.md#验收门槛)
 
