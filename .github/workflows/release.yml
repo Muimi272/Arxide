@@ -1,0 +1,330 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Build and verify the package
+        shell: bash
+        run: python tools/release/package.py --commit "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/dist"
+
+      - name: Smoke test the packaged executable
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/smoke.py" <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import sys
+          import tempfile
+          import time
+          import urllib.request
+          import zipfile
+          from pathlib import Path
+
+          dist, report = Path(sys.argv[1]), Path(sys.argv[2])
+          archive = next(dist.glob("*.zip"))
+          work = Path(tempfile.mkdtemp(prefix="arxide-smoke-"))
+          with zipfile.ZipFile(archive) as bundle:
+              bundle.extractall(work)
+          root = next(work.iterdir())
+          binary = root / ("arxide.exe" if os.name == "nt" else "arxide")
+          if os.name != "nt":
+              binary.chmod(0o755)
+          version = json.loads((root / "VERSION.json").read_text(encoding="utf-8"))["version"]
+          data = work / "data"
+          data.mkdir()
+          env = dict(os.environ, DATA_DIR=str(data), DATABASE_PATH=str(data / "arxide.db"), LLM_ENABLED="false")
+          checks = []
+
+
+          def arxide(*args):
+              command = [str(binary), *args]
+              return subprocess.run(command, cwd=work, env=env, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+
+
+          if arxide("--version") != f"arxide {version}":
+              raise SystemExit("the packaged executable reports a different version")
+          checks.append("version")
+          arxide("db", "migrate")
+          checks.append("migrate")
+          arxide("db", "migrate", "--check")
+          checks.append("migrate_check")
+          arxide("index", "audit")
+          checks.append("index_audit")
+
+          address = "127.0.0.1:18080"
+          server = subprocess.Popen([str(binary), "serve", "--bind", address], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          try:
+              def get(path):
+                  with urllib.request.urlopen(f"http://{address}{path}", timeout=10) as response:
+                      return response.status, response.headers.get("content-type", ""), response.read()
+
+              deadline = time.time() + 120
+              while True:
+                  try:
+                      if get("/health/ready")[0] == 200:
+                          break
+                  except OSError:
+                      pass
+                  if server.poll() is not None or time.time() > deadline:
+                      raise SystemExit("the packaged service did not become ready")
+                  time.sleep(1)
+              checks.append("readiness")
+              for name, path in (("catalog", "/"), ("statistics", "/stats"), ("account", "/profile"), ("about", "/about")):
+                  if get(path)[0] != 200:
+                      raise SystemExit(f"unexpected response for {path}")
+                  checks.append(name)
+              status, content_type, body = get("/static/arxide.png")
+              logo = hashlib.sha256((root / "static" / "arxide.png").read_bytes()).hexdigest()
+              if status != 200 or not content_type.startswith("image/png") or hashlib.sha256(body).hexdigest() != logo:
+                  raise SystemExit("the packaged service did not serve the packaged logo")
+              checks.append("embedded_logo")
+          finally:
+              server.terminate()
+              try:
+                  server.wait(timeout=30)
+              except subprocess.TimeoutExpired:
+                  server.kill()
+          report.write_text(json.dumps({"archive": archive.name, "checks": checks, "pass": True}, indent=2) + "\n", encoding="utf-8")
+          PY
+          python "$RUNNER_TEMP/smoke.py" "$RUNNER_TEMP/dist" "$RUNNER_TEMP/smoke-${{ matrix.target }}.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.target }}
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ matrix.target }}
+          path: ${{ runner.temp }}/smoke-${{ matrix.target }}.json
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: package-*
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: smoke
+          pattern: smoke-*
+          merge-multiple: true
+
+      - name: Verify the packages and write the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/release.py" <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
+          import zipfile
+          from pathlib import Path
+
+          dist, smoke, notes_path = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+          tag, repository = os.environ["TAG"], os.environ["REPOSITORY"]
+          repository_url = f"https://github.com/{repository}"
+
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True, encoding="utf-8").strip()
+
+
+          def digest(payload):
+              return hashlib.sha256(payload).hexdigest()
+
+
+          commit = git("rev-list", "-n", "1", tag)
+          try:
+              previous = git("describe", "--tags", "--abbrev=0", "--match", "v*", f"{commit}^")
+          except subprocess.CalledProcessError:
+              previous = None
+          # Version bumps and workflow-only commits are not user-facing changes.
+          changes = []
+          revisions = f"{previous}..{commit}" if previous else commit
+          for line in git("log", "--reverse", "--format=%H%x09%s", revisions).splitlines():
+              revision, subject = line.split("\t", 1)
+              paths = git("diff-tree", "--no-commit-id", "--name-only", "-r", revision).splitlines()
+              if paths and all(path in ("Cargo.toml", "Cargo.lock") or path.startswith(".github/") for path in paths):
+                  continue
+              changes.append(subject)
+
+          deadline = time.time() + 900
+          while True:
+              runs = json.loads(subprocess.check_output(
+                  ["gh", "api", f"repos/{repository}/actions/workflows/ci.yml/runs?head_sha={commit}&per_page=5"],
+                  text=True, encoding="utf-8",
+              ))["workflow_runs"]
+              if runs and runs[0]["status"] == "completed":
+                  if runs[0]["conclusion"] != "success":
+                      raise SystemExit(f"CI did not pass for {commit}: {runs[0]['html_url']}")
+                  ci = {"status": runs[0]["conclusion"], "url": runs[0]["html_url"]}
+                  break
+              if time.time() > deadline:
+                  raise SystemExit(f"no completed CI run for {commit}")
+              time.sleep(15)
+
+          reports = {}
+          for path in smoke.glob("*.json"):
+              report = json.loads(path.read_text(encoding="utf-8"))
+              reports[report["archive"]] = report
+
+          packages, logos = [], set()
+          for archive in sorted(dist.glob("*.zip")):
+              expected = (dist / f"{archive.name}.sha256").read_text(encoding="utf-8").split()[0]
+              actual = digest(archive.read_bytes())
+              if actual != expected:
+                  raise SystemExit(f"{archive.name} does not match its sidecar")
+              with zipfile.ZipFile(archive) as bundle:
+                  root = archive.stem
+                  info = json.loads(bundle.read(f"{root}/VERSION.json"))
+                  if info["commit"] != commit or info["version"] != tag.removeprefix("v"):
+                      raise SystemExit(f"{archive.name} was not built from {tag}")
+                  sums = bundle.read(f"{root}/SHA256SUMS").decode("utf-8").splitlines()
+                  for line in sums:
+                      checksum, relative = line.split("  ", 1)
+                      if digest(bundle.read(f"{root}/{relative}")) != checksum:
+                          raise SystemExit(f"{archive.name} has a modified file: {relative}")
+                  binary = info["binary"]
+                  sbom = json.loads(bundle.read(f"{root}/SBOM.cdx.json"))
+                  entry = bundle.getinfo(f"{root}/{binary}")
+                  logos.add(digest(bundle.read(f"{root}/static/arxide.png")))
+                  packages.append({
+                      "commit": commit,
+                      "target": info["target"],
+                      "version": info["version"],
+                      "schema": json.loads(bundle.read(f"{root}/MIGRATIONS.json"))["schema_version"],
+                      "archive": archive.name,
+                      "archive_sha256": actual,
+                      "binary_sha256": digest(bundle.read(f"{root}/{binary}")),
+                      "files_verified": len(sums),
+                      "cargo_dependencies_verified": sum(1 for item in sbom["components"] if item["type"] == "library"),
+                      "embedded_assets_in_sbom": sum(1 for item in sbom["components"] if item["type"] == "data"),
+                      "dependency_graph_nodes": len(sbom["dependencies"]),
+                      "executable_bit_in_archive": bool(entry.external_attr >> 16 & 0o111),
+                      "pass": reports[archive.name]["pass"],
+                      "smoke_checks": reports[archive.name]["checks"],
+                  })
+          targets = {package["target"] for package in packages}
+          if targets != {"x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"}:
+              raise SystemExit(f"unexpected package targets: {sorted(targets)}")
+          if len(logos) != 1:
+              raise SystemExit("the packages do not contain the same logo")
+
+          version = tag.removeprefix("v")
+          verification = f"arxide-{version}-verification.json"
+          (dist / verification).write_text(json.dumps({
+              "version": version,
+              "commit": commit,
+              "ci": ci,
+              "packages": packages,
+              "logo_sha256": logos.pop(),
+          }, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+          archives = {package["target"]: package["archive"] for package in packages}
+          windows, linux = archives["x86_64-pc-windows-msvc"], archives["x86_64-unknown-linux-gnu"]
+          schema = packages[0]["schema"]
+          changes_text = "\n".join(f"- {subject}" for subject in changes)
+          english_changes = f"### Changes\n\n{changes_text}\n\n" if changes else ""
+          chinese_changes = f"### 变更\n\n{changes_text}\n\n" if changes else ""
+          notes_path.write_text(f"""## Arxide {version}
+
+          {english_changes}### Install
+
+          | Platform | Archive |
+          | --- | --- |
+          | Windows x64 | `{windows}` |
+          | Linux x64 | `{linux}` |
+
+          Verify the download against its `.zip.sha256` file. Extract the archive, copy `.env.example` to `.env`, and create the `data` directory. Use `arxide db migrate`, `arxide fetch`, and `arxide serve` in that order, then open `http://127.0.0.1:8080`. On Windows, use `./arxide.exe` from PowerShell. On Linux, use `./arxide`. The native archives include both documentation languages, migration checksums, and a CycloneDX SBOM. [Package setup]({repository_url}/blob/{tag}/docs/OPERATIONS.md#start-from-a-release-package)
+
+          ### Verification
+
+          GitHub Actions built both native archives from the tagged source. Each archive matches its `.zip.sha256` sidecar and its per-file checksums, and the packaged executable started successfully with SQLite schema {schema}. The attached `{verification}` records the archive and binary checksums, the smoke checks, and the CI run. [Source commit]({repository_url}/commit/{commit})
+
+          ## 简体中文
+
+          {chinese_changes}### 安装
+
+          | 平台 | 发行包 |
+          | --- | --- |
+          | Windows x64 | `{windows}` |
+          | Linux x64 | `{linux}` |
+
+          下载后请用 `.zip.sha256` 文件校验。解压后把 `.env.example` 复制为 `.env` 并创建 `data` 目录，依次运行 `arxide db migrate`、`arxide fetch`、`arxide serve`，然后打开 `http://127.0.0.1:8080`。Windows 在 PowerShell 中使用 `./arxide.exe`，Linux 使用 `./arxide`。发行包内含双语文档、迁移校验值与 CycloneDX SBOM。[发行包启动说明]({repository_url}/blob/{tag}/docs/zh-CN/OPERATIONS.md#使用候选包)
+
+          ### 验证
+
+          两个平台的发行包均由 GitHub Actions 从标签源码构建，发行包与 `.zip.sha256` 及包内逐文件校验值一致，包内可执行文件成功启动，SQLite schema 为 {schema}。附件 `{verification}` 记录了发行包与可执行文件的校验值、冒烟检查和 CI 运行。[源码提交]({repository_url}/commit/{commit})
+          """, encoding="utf-8", newline="\n")
+          PY
+          python "$RUNNER_TEMP/release.py" dist smoke "$RUNNER_TEMP/notes.md"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          options=(--title "Arxide ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md")
+          if [[ "$GITHUB_REF_NAME" == *-rc* ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.zip.sha256 dist/*.json "${options[@]}"
